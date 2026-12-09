@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -48,6 +48,22 @@ Each is recorded in the session record; the shortest form:
   session-owned `SnapStore`. `World` stays byte-exact at 10296 B and `ForkRec` at 1000 B.
 - The room grammar's `kind` production gained `block`, and `speed=` is ticks per cell
   (`period = 2 * dist * speed`, dwell `period/8` at each sweep extreme).
+
+## Operational notes (wrap-up, 2026-12-09)
+
+- **The host has no git identity.** The first commit failed with `Author identity unknown`; the
+  repo now carries `user.name`/`user.email` locally, matching the upstream history. A dispatch
+  that commits must set or rely on it.
+- **The wiki evidence checker's 19 suspects are a known false-positive shape** — every one is a
+  sentence whose high-signal literal was a backticked identifier the checker strips, so it never
+  matches its raw. The pre-existing articles show the same shape; 0 evidence errors, 0
+  unreferenced raws. Lint was logged, nothing rewritten.
+- **The AROS v1 toolchain is exported but absent on this host.**
+  `AROS_ABI=v1 . scripts/aros_build_env.sh` points `AROS_CXX` at
+  `src/abi/v1/toolchain-core-x86_64/x86_64-aros-g++`, which does not exist here; the repo-root
+  toolchain holds binutils only. The cross-compile of the four new modules is a lane job.
+- **State:** `main` at `6099fa5`, tree clean, `origin/main` behind by the M1 commit and this
+  wiki work. M2 is next.
 
 ## See Also
 

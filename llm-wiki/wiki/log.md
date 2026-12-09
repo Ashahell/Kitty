@@ -408,3 +408,10 @@
 - Updated: Kitty: Core Awakening — project overview
 
 ## [2026-12-09] lint | 0 issues found, 0 auto-fixed
+
+## [2026-12-09] ingest | M1 implementation status (wrap-up)
+- Disposition: Update
+- Raw: raw/process/2026-12-09-m1-wrap-operational-2.md
+- Updated: M1 implementation status (operational notes; index row)
+
+## [2026-12-09] lint | 19 fidelity suspects (all the known backtick-stripping false-positive shape, pre-existing), 0 auto-fixed
