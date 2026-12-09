@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -58,12 +58,30 @@ Each is recorded in the session record; the shortest form:
   sentence whose high-signal literal was a backticked identifier the checker strips, so it never
   matches its raw. The pre-existing articles show the same shape; 0 evidence errors, 0
   unreferenced raws. Lint was logged, nothing rewritten.
-- **The AROS v1 toolchain is exported but absent on this host.**
-  `AROS_ABI=v1 . scripts/aros_build_env.sh` points `AROS_CXX` at
-  `src/abi/v1/toolchain-core-x86_64/x86_64-aros-g++`, which does not exist here; the repo-root
-  toolchain holds binutils only. The cross-compile of the four new modules is a lane job.
-- **State:** `main` at `6099fa5`, tree clean, `origin/main` behind by the M1 commit and this
-  wiki work. M2 is next.
+- **The AROS v1 cross-toolchain IS on this host** — in the Opencode build tree, not the
+  Vulkan4Aros one (see the AROS cross-compile section below). The earlier "absent" claim in this
+  page's first draft was a search-depth mistake and is superseded.
+- **State:** `main` at `6099fa5` plus the toolchain-discovery wiki work, tree clean, pushed.
+  M2 is next.
+
+## AROS cross-compile of the M1 modules (verified 2026-12-09)
+
+- Toolchain: `/home/miller/Work/Opencode/build/sdk/tools/crosstools` — `x86_64-aros-gcc`/`g++`
+  **10.5.0** (gnu family, with `collect-aros` and full binutils). Sysroot:
+  `~/Work/projects/Vulkan4Aros/src/abi/v1/AROS/bin/pc-x86_64/AROS/Developer`.
+  `aros_build_env.sh`'s v1 path (`src/abi/v1/toolchain-core-x86_64`) still does not exist, so a
+  consumer exports `AROS_TOOLCHAIN`/`AROS_CXX`/`AROS_CC` explicitly.
+- All four new modules compile with **0 warnings** under the M0b flag set plus `-fwrapv`; the
+  only undefined symbols are `memcpy`/`memset` and the sim-family cross-references.
+- A standalone link of the four objects with the plain driver passes the ELF gate:
+  `Type: REL`, `OS/ABI: AROS`, `ABI Version: 1`, **0 UND GLOBAL**. The gate's stale-r12 counter
+  reads 3 on that binary, but the sites are SDK dos-glue (`CallHook`, `DupFH`, `___showerror`) —
+  the [S46] libcall-glue nuance; **all five of our objects are r12=0**.
+- Still lane/owner work for M2: a full `make aros` needs the SDK at
+  `$(VK4A)/src/abi/v1/sdk/Developer/include` (the `aros-precheck` realpath compare), which is
+  the `sdk` provisioning stage's symlink set — and the repo rule forbids writing into the
+  Vulkan4Aros `src/abi/v1/AROS*` tree, so the lane runner creates it. The guest-side proof
+  (H7 hash equality, H2 on AROS) needs a boot grant.
 
 ## See Also
 

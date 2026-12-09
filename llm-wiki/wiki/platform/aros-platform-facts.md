@@ -1,8 +1,8 @@
 # AROS platform facts the engine depends on
 
-> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12
-> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md)
-> Updated: 2026-11-12
+> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09
+> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md)
+> Updated: 2026-12-09
 
 ## Overview
 
@@ -70,6 +70,32 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
 ## Guest clock against the host
 
 - The guest timer runs about 3 % slow against the host (1800 s against 1857 s, M0b.20 soak). Measured in the device's clock, a 20 ms tick lasts about 20.6 ms.
+
+## Where the v1 cross-toolchain actually lives (2026-12-09)
+
+- The gnu-family v1 toolchain is in the **Opencode build tree**:
+  `/home/miller/Work/Opencode/build/sdk/tools/crosstools` — `x86_64-aros-gcc`/`g++` **10.5.0**,
+  plus `collect-aros` and the full binutils. Its default sysroot is the v1 AROS tree's own
+  build output, `~/Work/projects/Vulkan4Aros/src/abi/v1/AROS/bin/pc-x86_64/AROS/Developer`.
+- `scripts/aros_build_env.sh` with `AROS_ABI=v1` still exports the *provisioned* path
+  `src/abi/v1/toolchain-core-x86_64/…`, which does not exist; a consumer points
+  `AROS_TOOLCHAIN`/`AROS_CXX`/`AROS_CC` at the Opencode crosstools explicitly. The v11 default
+  `src/toolchain-core-x86_64` has binutils but no gcc.
+- The v1 SDK does not appear at `$(VK4A)/src/abi/v1/sdk/Developer/include` (the Makefile's
+  `aros-precheck` realpath compare), so a full `make aros` still needs the lane's `sdk`
+  provisioning stage; writing the symlinks here is forbidden by the read-only rule on the
+  `src/abi/v1/AROS*` tree.
+- Verified with it: M1's four new modules cross-compile with 0 warnings, link through the
+  plain driver, and pass the ELF gate (`REL`/`AROS`/`1`, 0 UND GLOBAL), all r12-clean. See
+  [M1 implementation status](../process/m1-implementation.md).
+
+> **Status: Outdated** (2026-12-09)
+> The toolchain table above (and the M0b prompt's facts table) describes the v1 lane as clang
+> 20.1.0 with `--target=x86_64-unknown-aros`. The lane runner provided that toolchain in its
+> own environment; on this host the available v1 compiler is the gcc 10.5.0 crosstools above.
+> Both produce `Type: REL` / `OS/ABI: AROS` / `ABI Version: 1`; the flag sets differ
+> (`-ffixed-r12` is gnu-only, and the r12 print differs between objdump and llvm-objdump, as
+> the table's last row already records).
 
 ## UNVERIFIED (each with its M0 probe)
 
