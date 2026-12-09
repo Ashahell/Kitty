@@ -414,11 +414,17 @@
 - Raw: raw/process/2026-12-09-m1-wrap-operational-2.md
 - Updated: M1 implementation status (operational notes; index row)
 
-## [2026-12-09] lint | 19 fidelity suspects (all the known backtick-stripping false-positive shape, pre-existing), 0 auto-fixed
-
 ## [2026-12-09] ingest | The AROS v1 cross-toolchain is on this host
 - Disposition: New; Update; Disputed
 - Raw: raw/process/2026-12-09-aros-v1-toolchain-located-2.md
 - Updated: M1 implementation status (the "toolchain absent" operational note is superseded by the cross-compile section)
 - Updated: AROS platform facts the engine depends on (new section; the v1-clang toolchain row is marked Outdated for this host)
 - Note: the earlier wrap-up record's claim that the toolchain is absent is disputed by this record; it stays in raw/ for the record
+
+## [2026-12-09] ingest | The M1 AROS cross-check became a repo gate
+- Disposition: New; Update
+- Raw: raw/process/2026-12-09-m1-aros-crosscheck-script-2.md
+- Updated: M1 implementation status (cross-check gate section; index row)
+- Updated: AROS platform facts the engine depends on (the verification bullet now names the gate)
+
+## [2026-12-09] lint | 20 fidelity suspects (19 the known backtick-stripping false-positive shape + 1 metadata date), 0 auto-fixed

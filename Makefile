@@ -46,7 +46,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck clean
 
 all: linux tests tools
 
@@ -396,6 +396,13 @@ test: $(TESTS)
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
+
+# M2 preparation: cross-compile M1's modules for AROS x86-64 on a host that
+# has the toolchain (the lane's `make aros` is the full gate; this catches a
+# portability regression in any host commit first). Env-only toolchain,
+# nothing outside its own output dir. Not part of all/linux/tests/test.
+m1-crosscheck:
+	tests/aros/m1-crosscheck.sh
 
 tools: $(TOOLS)
 

@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -82,6 +82,14 @@ Each is recorded in the session record; the shortest form:
   the `sdk` provisioning stage's symlink set — and the repo rule forbids writing into the
   Vulkan4Aros `src/abi/v1/AROS*` tree, so the lane runner creates it. The guest-side proof
   (H7 hash equality, H2 on AROS) needs a boot grant.
+
+## The cross-check is a repo gate (2026-12-09)
+
+`tests/aros/m1-crosscheck.sh` (or `make m1-crosscheck`) keeps the verification above true for
+every future host commit: it resolves the toolchain from `$AROS_CXX` or the Opencode crosstools,
+compiles the four modules under the M0b warning set plus `-fwrapv`, links a small AROS main, and
+gates compile / link / ELF / r12. It is env-only, writes nothing outside its output dir, and is
+not part of `all`/`linux`/`tests`/`test`. Latest run: all four gates PASS, `make test` unchanged.
 
 ## See Also
 
