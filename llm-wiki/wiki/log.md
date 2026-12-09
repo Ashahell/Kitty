@@ -448,3 +448,13 @@
 - Updated: opencode dispatch lessons (M1-review section; index row)
 
 ## [2026-12-09] lint | 1 fidelity suspect (the metadata-date shape), 0 auto-fixed
+
+## [2026-12-09] ingest | M2 implementation status
+- Disposition: New; Update
+- Raw: raw/dispatch/2026-12-09-m2-aros-prompt.md
+- Updated: M1 implementation status (M2 handoff section)
+- Updated: opencode dispatch lessons (the rule is D98)
+- Updated: Kitty: Core Awakening — project overview (repo path, prompt location, M2 status)
+- Updated: Open owner questions (Fork/Join at M2 conflict)
+
+## [2026-12-09] lint | 0 issues found, 0 auto-fixed
