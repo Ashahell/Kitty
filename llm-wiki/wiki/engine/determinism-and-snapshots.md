@@ -1,7 +1,7 @@
 # Determinism and snapshots
 
-> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md)
+> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -58,6 +58,18 @@ Budgets stay provisional until M0 measures entity counts. Q07 defaults to full k
   sequence (8 ticks of a held direction, a 25-tick verb hold, or a 1-tick wait), and
   `kitty-hash --verbs` replays a solved room's 4 B/tick record log to the solver's hash.
   One flipped bit in the final record fails the synctest (H2 known-bad).
+
+## Review fixes (2026-12-09, `160a89f`)
+
+- The dense log is a ring indexed by tick (the line for tick t lives at `log[t % log_cap]`).
+  Before the fix it never shifted once full at 512 ticks, so a rewind after roll-off replayed
+  stale lines.
+- A rewind truncates the abandoned future: keyframes and log lines past the target are
+  dropped, so a second rewind cannot replay the discarded timeline, and a restore that cannot
+  replay refuses before overwriting the caller's World.
+- A semaphore permit is spent once on entering the cell (it was once per tick on it); a
+  forkjoin gate needs at least one arrived live clone and any dead clone keeps it shut; an odd
+  patrol period no longer overshoots endpoint B.
 
 ## See Also
 

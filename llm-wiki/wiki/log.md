@@ -433,3 +433,11 @@
 - Updated: M1 implementation status (can-fail paths; line-budget section)
 
 ## [2026-12-09] lint | 20 fidelity suspects (19 the known backtick-stripping false-positive shape + 1 metadata date), 0 auto-fixed
+
+## [2026-12-09] ingest | M1 review fixes
+- Disposition: Update
+- Raw: raw/reviews/2026-12-09-m1-review-fixes.md
+- Updated: M1 implementation status (review-fixes section; index row)
+- Updated: Determinism and snapshots (review-fixes section; index row)
+
+## [2026-12-09] lint | 6 fidelity suspects on the two touched pages (pre-existing backtick-stripping shape + the metadata-date shape), 0 auto-fixed

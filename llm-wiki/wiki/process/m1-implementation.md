@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; M1 line budgets, and proof the cross-check can fail, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [M1 line budgets, and proof the cross-check can fail](../../raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; M1 line budgets, and proof the cross-check can fail, 2026-12-09; M1 review fixes, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [M1 line budgets, and proof the cross-check can fail](../../raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -102,6 +102,20 @@ never FAIL — that fix came out of this test.
 Every M1 module is far inside the design's per-module LB: `sim/` 381 of 3.5k, `snapshot/` 147
 of 1.2k, `input/` 63 of 1.2k, `level/` 94 of 1.2k, `tools/` 1041 of 2.0k (host, excluded from
 the engine cap). Engine total 4293 lines against the 23k cap.
+
+## Review fixes (2026-12-09)
+
+A review of the M1 host work found five defects the gates did not cover, fixed in `160a89f`
+(pushed to `main`) with a failing test first for each: the dense log never shifted once full,
+a rewind did not truncate the abandoned future, one pass spent every semaphore permit, a
+forkjoin gate with no clones was open (and its dead-clone check was unreachable), and an odd
+patrol period overshot endpoint B. `RoomBin`'s padding is now an explicit field with its
+layout pinned by static_asserts. All gates green after: `make test`, `make test-ubsan`,
+`kitty-lint src`, `make linux`/`linux-debug`, rooms 41/0/0, `make m1-crosscheck`.
+
+Left open as design questions: `input/` drops `PEV_AXIS` joystick events, and `V_SEMA_PASS`
+spends a permit on top of the one spent on entering. `kitty-lint` matches comments and
+substrings (`new ` hits L7, `constexpr` hits L3 in the sim directories).
 
 ## See Also
 
