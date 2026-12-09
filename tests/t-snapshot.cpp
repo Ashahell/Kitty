@@ -130,6 +130,56 @@ int main() {
         check(old_back.head.tick == 50, "and clamps to the oldest keyframe");
     }
 
+    // --- the dense log rolls off: a rewind past 512 ticks replays the right lines
+    // and a rewind truncates the abandoned future (keyframes and log lines).
+    {
+        static SnapStore s7;
+        static World hist[720];
+        SnapRing r7;
+        snap_ring_init(r7, s7);
+        static const u8 dirs[4] = { DIR_N, DIR_E, DIR_S, DIR_W };
+        World w;
+        room_border(w, 40, 40);
+        w.player.cell_x = 20;
+        w.player.cell_y = 20;
+        for (u32 t = 0; t < 700; t++) {
+            hist[t] = w;
+            InputLine in;
+            in.dir = dirs[(t / 9) % 4];
+            in.fire = 0;
+            snap_log_input(r7, in);
+            tick(w, in);
+            if (w.head.tick % 25 == 0) keyframe(r7, w);
+        }
+        check(r7.log_start == 700 - SIM_LOG_TICKS, "the log window advances once full");
+        World back;
+        bool ok = restore_to_tick(r7, 662, back);
+        HashState hb, hh;
+        hash_state(back, &hb);
+        hash_state(hist[662], &hh);
+        check(ok && hb.fnv == hh.fnv, "a rewind after log roll-off replays the right lines");
+
+        // Rewind to 600, play a different future to 690, rewind to 640: the
+        // replay must follow the new timeline, not the abandoned one.
+        ok = restore_to_tick(r7, 600, w);
+        check(ok && r7.log_len == 600 - r7.log_start, "a rewind truncates the log at the target");
+        World ref = w;
+        for (u32 t = 600; t < 690; t++) {
+            hist[t] = ref;
+            InputLine in;
+            in.dir = dirs[(t / 9 + 1) % 4];
+            in.fire = 0;
+            snap_log_input(r7, in);
+            tick(w, in);
+            tick(ref, in);
+            if (w.head.tick % 25 == 0) keyframe(r7, w);
+        }
+        ok = restore_to_tick(r7, 640, back);
+        hash_state(back, &hb);
+        hash_state(hist[640], &hh);
+        check(ok && hb.fnv == hh.fnv, "a second rewind replays the new timeline, not the abandoned one");
+    }
+
     // --- FORK: record, read back, cap at 500, discard on rewind --------------
     {
         SnapStore s5;

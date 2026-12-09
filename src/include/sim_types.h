@@ -372,6 +372,7 @@ struct RoomBin {
     u32 crc32c;     // over everything after this field
     u16 w, h;
     u16 room_id;    // index in the level table (kitty-cc --id; 0 for one-room files)
+    u16 pad_id;     // explicit: keeps seed 4-aligned with no compiler padding in the file
     u32 seed;
     u32 par;        // ticks
     u16 par_verbs, par_clones;
@@ -383,6 +384,12 @@ struct RoomBin {
     RoomWindowBin win[MAX_WINDOWS];
     RoomRequesterBin req[MAX_REQUESTERS];
 };
+
+// The compiled file is the struct's bytes, CRC'd and loaded on both
+// platforms: pin the layout so a field change cannot shift it silently.
+static_assert(offsetof(RoomBin, seed) == 24 && offsetof(RoomBin, grid) == 52,
+              "RoomBin header layout is the on-disk format");
+static_assert(sizeof(RoomBin) == 4036, "RoomBin is the on-disk format");
 
 struct InputLog { const InputLine* lines; u32 count; };
 

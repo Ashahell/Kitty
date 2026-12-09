@@ -84,13 +84,17 @@ static bool gate_open(const World& w, u32 gi) {
     if (g.kind == G_SEMA) return g.count > 0;
     if (g.kind == G_MUTEX) return g.holders > 0;
     if (g.kind == G_FORKJOIN) {
+        // Death clears `active`, so the dead check must come first; and a join
+        // with no clone at all is closed (otherwise the gate is free).
+        u32 arrived = 0;
         for (u32 c = 0; c < MAX_CLONES; c++) {
-            if (!w.clone[c].active) continue;
             if (w.clone[c].state == 3) return false;               // died away: retry required
+            if (!w.clone[c].active) continue;
             u32 packed = w.clone[c].cur_x | (w.clone[c].cur_y << 16);
             if (packed != g.pos) return false;                     // still walking
+            arrived++;
         }
-        return true;
+        return arrived > 0;
     }
     return false;
 }
@@ -150,6 +154,7 @@ static void entity_step(World& w) {
         else if (t < dwell + sweep) num = t - dwell;
         else if (t < half + dwell) num = sweep;     // dwelling at B
         else num = e.period - t;                    // running back to A
+        if (num > sweep) num = sweep;               // odd period: never past B
         int64_t dx = (int64_t)e.bx - (int64_t)e.ax;
         int64_t dy = (int64_t)e.by - (int64_t)e.ay;
         i64 den = (i64)(sweep > 0 ? sweep : 1);
@@ -231,7 +236,10 @@ void tick(World& w, const InputLine& in) {
     // permit (permits are consumed, never returned); a requester opens its
     // dialog on enter; a forkjoin gate opens when every live clone arrived.
     u32 now_gi = gate_at(w, w.player.cell_x, w.player.cell_y);
-    if (now_gi < MAX_GATES && w.gate[now_gi].kind == G_SEMA && w.gate[now_gi].count > 0) {
+    bool entered = w.player.cell_x != w.player.prev_cell_x ||
+                   w.player.cell_y != w.player.prev_cell_y;
+    if (entered && now_gi < MAX_GATES && w.gate[now_gi].kind == G_SEMA &&
+        w.gate[now_gi].count > 0) {
         w.gate[now_gi].count--;
     }
     u32 ri = requester_at(w, w.player.cell_x, w.player.cell_y);

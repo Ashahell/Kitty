@@ -195,6 +195,62 @@ int main() {
         check(r.w.gate[0].count == 0, "entering spends the permit");
         run(r.w, line(DIR_W, 0), 32);
         check(r.w.player.cell_x == 4, "the spent cell is closed again behind the player");
+        // One pass spends exactly one permit, however long the player stands
+        // on the gate cell (the drain used to run once per tick on the cell).
+        Room r2;
+        room_init(r2, 8, 8);
+        r2.w.gate[0].kind = G_SEMA;
+        r2.w.gate[0].pos = 3 | (1 << 16);
+        r2.w.gate[0].count = 3;
+        run(r2.w, line(DIR_E, 0), 16);
+        check(r2.w.player.cell_x == 3, "the player stands on the semaphore cell");
+        run(r2.w, line(0, 0), 20);
+        check(r2.w.gate[0].count == 2, "standing on a semaphore cell spends one permit, not one per tick");
+        run(r2.w, line(DIR_E, 0), 32);
+        check(r2.w.gate[0].count == 2, "leaving a semaphore cell spends nothing");
+    }
+
+    // --- forkjoin: closed until a live clone stands on it; a dead clone shuts it
+    {
+        Room r;
+        room_init(r, 8, 8);
+        r.w.gate[0].kind = G_FORKJOIN;
+        r.w.gate[0].pos = 3 | (1 << 16);
+        run(r.w, line(DIR_E, 0), 32);
+        check(r.w.player.cell_x == 2, "a forkjoin gate with no clone blocks");
+        sim_clone_spawn(r.w, 0, r.w.head.tick, 10, (i32)(3 << 16), (i32)(1 << 16));
+        tick(r.w, line(0, 0));
+        check(r.w.gate[0].holders == 1, "a live clone on the gate opens it");
+        run(r.w, line(DIR_E, 0), 32);
+        check(r.w.player.cell_x == 6, "the joined gate lets the player through");
+        Room r2;
+        room_init(r2, 8, 8);
+        r2.w.gate[0].kind = G_FORKJOIN;
+        r2.w.gate[0].pos = 3 | (1 << 16);
+        sim_clone_spawn(r2.w, 0, 0, 10, (i32)(3 << 16), (i32)(1 << 16));
+        sim_clone_spawn(r2.w, 1, 0, 10, (i32)(5 << 16), (i32)(1 << 16));
+        r2.w.clone[1].active = 0;                         // clone death (clone_step's marks)
+        r2.w.clone[1].state = 3;
+        tick(r2.w, line(0, 0));
+        check(r2.w.gate[0].holders == 0, "a dead clone keeps the forkjoin closed (retry required)");
+    }
+
+    // --- patrol: an odd authored period never overshoots endpoint B ---------
+    {
+        Room r;
+        room_init(r, 16, 8);
+        Entity& e = r.w.ent[0];
+        e.kind = E_PATROL;
+        e.ax = (i32)(2 << 16); e.ay = (i32)(4 << 16);
+        e.bx = (i32)(8 << 16); e.by = (i32)(4 << 16);
+        e.x = e.ax; e.y = e.ay;
+        e.period = 9;
+        bool inside = true;
+        for (u32 t = 0; t < 27; t++) {
+            tick(r.w, line(0, 0));
+            if (e.x < e.ax || e.x > e.bx) inside = false;
+        }
+        check(inside, "a patrol stays between its endpoints for an odd period");
     }
 
     // --- mutex: claim opens, a second claim is refused ------------------------

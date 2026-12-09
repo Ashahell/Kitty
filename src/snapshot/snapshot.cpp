@@ -30,14 +30,15 @@ void ring_push(SnapRing& r, const TickRecord& tr) {
     if (r.rec_count < SIM_RECORDS) r.rec_count++;
 }
 
-// Dense per-tick log (§4.4). Line i is tick log_start + i; once the window is
-// full the oldest line rolls off and older restores clamp (§4.4 E).
+// Dense per-tick log (§4.4): a ring indexed by tick. The line for tick t
+// lives at log[t % log_cap]; the window is [log_start, log_start + log_len).
+// Once full, each incoming line overwrites the oldest and log_start advances
+// (older restores clamp, §4.4 E).
 void snap_log_input(SnapRing& r, const InputLine& in) {
     if (!r.log || r.log_cap == 0) return;
-    if (r.log_len >= r.log_cap) r.log_start += r.log_len - r.log_cap + 1;
-    if (r.log_len < r.log_cap) r.log[r.log_len] = in;
-    else r.log[r.log_cap - 1] = in;
+    r.log[(r.log_start + r.log_len) % r.log_cap] = in;
     if (r.log_len < r.log_cap) r.log_len++;
+    else r.log_start++;
 }
 
 void keyframe(SnapRing& r, const World& w) {
@@ -63,6 +64,27 @@ static i32 kf_before(const SnapRing& r, TickId target) {
     return best;
 }
 
+// Rewind truncates the timeline at the target: keyframes and log lines past
+// it belong to the abandoned future, and a later rewind must never replay
+// them. Stale slots are always the newest writes, so the write cursor steps
+// back over them; their tick is also poisoned in case the cursor had wrapped.
+static const TickId KF_STALE = 0xFFFFFFFFu;
+
+static void truncate_after(SnapRing& r, TickId target) {
+    u32 n = r.keyframes < RING_KEYFRAMES ? r.keyframes : RING_KEYFRAMES;
+    u32 stale = 0;
+    for (u32 i = 0; i < n; i++) {
+        if (r.tick_of[i] != KF_STALE && r.tick_of[i] > target) { r.tick_of[i] = KF_STALE; stale++; }
+    }
+    r.keyframes -= stale;
+    if (target < r.log_start) r.log_len = 0;
+    else if (target - r.log_start < r.log_len) r.log_len = target - r.log_start;
+    if (r.period) r.next_kf_tick = (target / r.period + 1) * r.period;
+    // Rewind closes any recording opened after the target tick (the M1 rule
+    // for the rev-2 critique's fork/rewind state-ownership gap).
+    snap_discard_recordings_after(r, target);
+}
+
 bool restore_to_tick(SnapRing& r, TickId target, World& w) {
     if (!r.slot || r.keyframes == 0) return false;
     i32 kf = kf_before(r, target);
@@ -75,19 +97,15 @@ bool restore_to_tick(SnapRing& r, TickId target, World& w) {
             if (r.tick_of[i] < oldest_tick) { oldest = i; oldest_tick = r.tick_of[i]; }
         }
         w = r.slot[oldest];
+        truncate_after(r, oldest_tick);
         return false;
     }
-    w = r.slot[kf];
     TickId from = r.tick_of[kf];
-    if (target <= from) return true;
-    if (target > r.log_start + r.log_len || target < r.log_start) return false;
-    for (TickId t = from; t < target; t++) {
-        InputLine& in = r.log[(t - r.log_start) % r.log_cap];
-        tick(w, in);
-    }
-    // Rewind closes any recording opened after the target tick (the M1 rule
-    // for the rev-2 critique's fork/rewind state-ownership gap).
-    snap_discard_recordings_after(r, target);
+    // The replay needs every line in [from, target); refuse before touching w.
+    if (target > from && (from < r.log_start || target > r.log_start + r.log_len)) return false;
+    w = r.slot[kf];
+    for (TickId t = from; t < target; t++) tick(w, r.log[t % r.log_cap]);
+    truncate_after(r, target);
     return true;
 }
 
