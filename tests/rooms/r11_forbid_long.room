@@ -1,0 +1,17 @@
+; r11_forbid_long — the long sweep: park it at the far extreme, cross the
+; whole band while the tasks are frozen, release in time to slip past the
+; north wall gap. Starvation is the budget.
+ROOM r11_forbid_long 14 6 ch1
+SEED 0xB
+PAR 160 1 0
+GRID
+##############
+#....#.......#
+#....#.......#
+#............#
+#....#.......#
+##############
+ENDGRID
+SPAWN 1,3
+ENTITY p1 nybble patrol 3,3->8,3 speed=4 phase=0
+WIN exit pos=12,1

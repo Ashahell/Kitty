@@ -2,8 +2,7 @@
 #include <cstddef>
 #include "platform.h"
 #include "render_types.h"
-
-struct Buf { u8* data; size_t n; size_t cap; };
+#include "sim_types.h"   // Buf (the §3.2 buffer type) now lives in sim_types.h
 struct Audio;
 void aud_open(Audio&, u32 rate, u16 channels);
 void aud_fill(Audio&, i16* buf, size_t frames);

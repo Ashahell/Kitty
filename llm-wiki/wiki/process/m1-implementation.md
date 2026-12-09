@@ -1,0 +1,58 @@
+# M1 implementation status
+
+> Sources: M1 host implementation session record, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Updated: 2026-12-09
+
+## Overview
+
+M1's host-only half is committed (`9d47c9d5`, 2026-12-09): the deterministic core
+(`sim/`, `snapshot/`, `input/`, `level/`), the host tools (`kitty-cc`, `kitty-solve`,
+`kitty-hash`), 12 greybox rooms with their known-bad fixtures, and the H1/H2/H3 gates.
+The AROS half — M1 unchanged on the guest, with the replay suite producing identical state
+hashes on both platforms (H7 hash-equality) — is **M2, next**.
+
+> **Status: Outdated** (2026-12-09)
+> Before M1 landed, this page's status lived in [M0 implementation status](m0-implementation.md);
+> M1 is its own page from here.
+
+## What the gates say
+
+- `make test` rc=0; the new binaries are t-sim (62 checks), t-snapshot (22), t-input (42) and
+  t-level (134 checks, which runs the compiler, solver and replay gates in-process).
+- `make test-ubsan` rc=0 (t-modplay and t-sim under `-fsanitize=undefined -fno-sanitize-recover`).
+- `kitty-lint src` rc=0 on the 7 pinned rules; no rule was added or weakened.
+- `make linux` and `make linux-debug` rc=0.
+- `tests/rooms/check.sh` prints `CENSUS rooms pass=41 fails=0 blocked=0` and `ROOMS PASS`:
+  12 rooms × (solve + replay round-trip + flipped-bit known-bad), the walled-goal and cheese
+  known-bads, the design's three negative rooms with their exact Guru lines, and a CRC-32C
+  self-load check per room.
+
+## Greybox rules the human gate still has to tune
+
+STARVE_MAX 2500 ticks, JUMP_TICKS 16, patrol dwell = period/8, semaphore permits spent on
+enter, a claimed mutex stays open, requester Cancel seals its linked cell, and FORBID is a
+hold: releasing fire unfreezes the tasks. The M1 milestone carries a human gate (three
+unassisted players) that has not run.
+
+## Design deltas taken to make the gates runnable
+
+Each is recorded in the session record; the shortest form:
+
+- `Buf` now lives in `sim_types.h` (§3.2's buffer type moved down so `sim/serialize` can see
+  it without including render's header), and `i32`/`i64` aliases were added.
+- The §3.1 function list is a floor: `sim_wall_at/set`, `sim_clone_spawn/feed`,
+  `snap_ring_init`/`snap_log_input`/`snap_fork_*`/`snap_discard_recordings_after` and
+  `lv_world_from_room` were added, all marked M1 in the header.
+- `SnapRing` grew storage pointers (the §3.1 two-field struct is the facade) over a
+  session-owned `SnapStore`. `World` stays byte-exact at 10296 B and `ForkRec` at 1000 B.
+- The room grammar's `kind` production gained `block`, and `speed=` is ticks per cell
+  (`period = 2 * dist * speed`, dwell `period/8` at each sweep extreme).
+
+## See Also
+
+- [M0 implementation status](m0-implementation.md)
+- [Determinism and snapshots](../engine/determinism-and-snapshots.md)
+- [Room format](../engine/room-format.md)
+- [Verification and CI plan](verification-and-ci.md)
+- [opencode dispatch lessons](opencode-dispatch-lessons.md)

@@ -1,0 +1,13 @@
+; r10_requester — the requester door in the corridor. It holds the player until
+; a choice is committed; Retry re-rolls the room, Cancel seals the side gap.
+ROOM r10_requester 10 3 ch1
+SEED 0xA
+PAR 96 1 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE req1 requester pos=4,1 retry cancel-seals=6,1
+WIN exit pos=8,1

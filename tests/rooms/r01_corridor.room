@@ -1,0 +1,11 @@
+; r01_corridor — first steps: five cells east to the exit
+ROOM r01_corridor 8 3 ch1
+SEED 0x1
+PAR 56 0 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=6,1

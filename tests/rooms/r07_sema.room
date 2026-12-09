@@ -1,0 +1,12 @@
+; r07_sema — a permit door: one semaphore, one pass, and it does not come back
+ROOM r07_sema 8 3 ch1
+SEED 0x7
+PAR 48 0 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=4,1 n=1
+WIN exit pos=6,1

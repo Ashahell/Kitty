@@ -1,0 +1,15 @@
+; r04_patrol — the guard sweeps the door band north-south... east-west along
+; the only gap in the wall. Step through a cell the sweep is not standing on.
+ROOM r04_patrol 12 5 ch1
+SEED 0x4
+PAR 112 0 0
+GRID
+############
+#..........#
+####...#####
+#..........#
+############
+ENDGRID
+SPAWN 1,3
+ENTITY p1 nybble patrol 4,2->6,2 speed=8 phase=0
+WIN exit pos=10,1

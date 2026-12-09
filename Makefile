@@ -6,6 +6,7 @@ INC_RENDER := -Isrc/include -Isrc/platform/rt -Isrc/render
 INC_AUDIO := -Isrc/include -Isrc/platform/rt -Isrc/audio
 INC_GURU := -Isrc/include -Isrc/platform/rt -Isrc/guru
 INC_BENCH := -Isrc/include -Isrc/platform/rt -Isrc/benchmark -Isrc/render
+INC_SIM := -Isrc/include -Isrc/platform/rt -Isrc/sim -Isrc/render
 INC_LINUX := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
 INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 INC_TEST := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
@@ -34,13 +35,14 @@ INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO
 INC_WSI_AROS := -Isrc/include -I$(VK4A)/src/vulkan/loader
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
-TOOLS := build/tools/kitty-lint build/tools/kitty-shaders
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap
+TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
-               build/tests/obj/plat.o build/tests/obj/rt_fmt.o
+               build/tests/obj/plat.o build/tests/obj/rt_fmt.o build/tests/obj/sim.o \
+               build/tests/obj/snapshot.o build/tests/obj/input.o
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
@@ -74,6 +76,23 @@ build/linux/obj/guru/%.o: src/guru/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_GURU) -MMD -MP -c $< -o $@
 
+# sim/snapshot/input/level compile with -fwrapv (§5.1.OV belt-and-braces).
+build/linux/obj/sim/%.o: src/sim/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux/obj/snapshot/%.o: src/snapshot/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux/obj/input/%.o: src/input/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux/obj/level/%.o: src/level/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -101,6 +120,22 @@ build/linux-debug/obj/audio/%.o: src/audio/%.cpp
 build/linux-debug/obj/guru/%.o: src/guru/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_GURU) -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/sim/%.o: src/sim/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/snapshot/%.o: src/snapshot/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/input/%.o: src/input/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/level/%.o: src/level/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux-debug/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
@@ -149,6 +184,22 @@ build/aros/obj/guru/%.o: src/guru/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_GURU) -MMD -MP -c $< -o $@
 
+build/aros/obj/sim/%.o: src/sim/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros/obj/snapshot/%.o: src/snapshot/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros/obj/input/%.o: src/input/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros/obj/level/%.o: src/level/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -180,6 +231,22 @@ build/aros-debug/obj/audio/%.o: src/audio/%.cpp | aros-precheck
 build/aros-debug/obj/guru/%.o: src/guru/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_GURU) -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/sim/%.o: src/sim/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/snapshot/%.o: src/snapshot/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/input/%.o: src/input/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/level/%.o: src/level/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-debug/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -250,6 +317,22 @@ build/tests/obj/guru.o: src/guru/guru.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_GURU) -c $< -o $@
 
+build/tests/obj/sim.o: src/sim/sim.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/snapshot.o: src/snapshot/snapshot.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/input.o: src/input/input.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/level.o: src/level/level.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
 build/tests/obj/bench.o: src/benchmark/bench.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -c $< -o $@
@@ -264,7 +347,7 @@ build/tests/obj/rt_fmt.o: src/platform/rt/rt_fmt.cpp
 
 build/tests/t-%.o: tests/t-%.cpp
 	@mkdir -p $(dir $@)
-	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror $(INC_TEST) -c $< -o $@
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
 
 build/tests/t-vkresult: build/tests/t-vkresult.o build/tests/obj/vk_ctx.o
 	g++ $^ -o $@ -lvulkan -Wl,--as-needed
@@ -284,6 +367,19 @@ build/tests/t-guru: build/tests/t-guru.o build/tests/obj/guru.o build/tests/obj/
 build/tests/t-rtfmt: build/tests/t-rtfmt.o build/tests/obj/rt_fmt.o
 	g++ $^ -o $@
 
+build/tests/t-sim: build/tests/t-sim.o build/tests/obj/sim.o
+	g++ $^ -o $@
+
+build/tests/t-snapshot: build/tests/t-snapshot.o build/tests/obj/snapshot.o build/tests/obj/sim.o
+	g++ $^ -o $@
+
+build/tests/t-input: build/tests/t-input.o build/tests/obj/input.o
+	g++ $^ -o $@
+
+build/tests/t-level: build/tests/t-level.o build/tools/obj/solve.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 build/tests/t-trap: build/tests/t-trap.o build/tests/obj/plat.o build/tests/obj/rt_fmt.o
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
@@ -296,7 +392,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -310,6 +406,38 @@ build/tools/kitty-lint: tools/kitty-lint.cpp
 build/tools/kitty-shaders: tools/kitty-shaders.cpp
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror tools/kitty-shaders.cpp -o $@
+
+build/tools/obj/room_parse.o: tools/room_parse.cpp
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+
+build/tools/obj/kitty-cc.o: tools/kitty-cc.cpp
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+
+build/tools/obj/kitty-solve.o: tools/kitty-solve.cpp
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/obj/kitty-hash.o: tools/kitty-hash.cpp
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+
+build/tools/obj/solve.o: tools/solve.cpp
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/kitty-cc: build/tools/obj/kitty-cc.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@
+
+build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@
+
+build/tools/kitty-hash: build/tools/obj/kitty-hash.o build/tests/obj/level.o build/tests/obj/sim.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@
 
 shaders: build/tools/kitty-shaders
 	@mkdir -p build/spv
@@ -330,10 +458,24 @@ test-ubsan:
 	    -fsanitize=undefined -fno-sanitize-recover $(INC_LINUX) -c src/platform/linux/plat.cpp -o build/tests-ubsan/obj/plat.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fno-stack-protector $(INC_RT) -c src/platform/rt/rt_fmt.cpp -o build/tests-ubsan/obj/rt_fmt.o
+	# M1: the deterministic core gets the same UBSan job (§5.1.OV)
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/sim/sim.cpp -o build/tests-ubsan/obj/sim.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/snapshot/snapshot.cpp -o build/tests-ubsan/obj/snapshot.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/input/input.cpp -o build/tests-ubsan/obj/input.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/level/level.cpp -o build/tests-ubsan/obj/level.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover $(INC_TEST) -c tests/t-modplay.cpp -o build/tests-ubsan/t-modplay.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) -c tests/t-sim.cpp -o build/tests-ubsan/t-sim.o
 	g++ build/tests-ubsan/t-modplay.o $(UBSAN_ENGINE) -o build/tests-ubsan/t-modplay \
 	    -fsanitize=undefined -fno-sanitize-recover $(LIBS) -Wl,--as-needed
+	g++ build/tests-ubsan/t-sim.o build/tests-ubsan/obj/sim.o build/tests-ubsan/obj/snapshot.o \
+	    build/tests-ubsan/obj/input.o build/tests-ubsan/obj/level.o -o build/tests-ubsan/t-sim \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
+	build/tests-ubsan/t-sim
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

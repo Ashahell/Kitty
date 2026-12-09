@@ -1,0 +1,18 @@
+; r06_forbid — the wall at column 5 leaves one gap, on the swept row. The
+; sweep is faster than Kitty, so timing alone cannot cross it: hold-fire to
+; freeze the tasks while the sweep is parked at its east extreme, cross the
+; band, then release before the starvation meter runs out. One verb-commit.
+ROOM r06_forbid 12 6 ch1
+SEED 0x6
+PAR 144 1 0
+GRID
+############
+#....#.....#
+#....#.....#
+#..........#
+#....#.....#
+############
+ENDGRID
+SPAWN 1,3
+ENTITY p1 nybble patrol 3,3->7,3 speed=4 phase=0
+WIN exit pos=10,1

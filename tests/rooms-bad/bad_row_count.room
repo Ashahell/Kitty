@@ -1,0 +1,10 @@
+ROOM r 4 2 ch1
+SEED 0x1
+PAR 100 1 0
+GRID
+####
+####
+####
+ENDGRID
+SPAWN 1,1
+WIN exit pos=2,1

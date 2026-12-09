@@ -1,0 +1,18 @@
+; r05_two_patrols — two door bands, two guards half a period apart. Read both
+; sweeps and pick the columns where the lines are clear.
+ROOM r05_two_patrols 12 7 ch1
+SEED 0x5
+PAR 144 0 0
+GRID
+############
+#..........#
+####...#####
+#..........#
+####...#####
+#..........#
+############
+ENDGRID
+SPAWN 1,1
+ENTITY p1 nybble patrol 4,2->6,2 speed=8 phase=0
+ENTITY p2 nybble patrol 4,4->6,4 speed=8 phase=16
+WIN exit pos=10,5

@@ -1,0 +1,13 @@
+; r08_sema_series — two permit doors in series; each pass spends one permit
+ROOM r08_sema_series 10 3 ch1
+SEED 0x8
+PAR 64 0 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=3,1 n=1
+GATE s2 semaphore pos=6,1 n=1
+WIN exit pos=8,1

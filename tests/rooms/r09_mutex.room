@@ -1,0 +1,12 @@
+; r09_mutex — the locked door: claim the mutex, then walk through
+ROOM r09_mutex 8 3 ch1
+SEED 0x9
+PAR 80 1 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+GATE m1 mutex pos=4,1
+WIN exit pos=6,1

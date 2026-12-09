@@ -1,0 +1,14 @@
+; the goal is fully walled off: the solver must report unsolvable, not hang
+ROOM bad_walled_goal 8 6 ch1
+SEED 0x1
+PAR 200 1 0
+GRID
+########
+#......#
+#..#...#
+#.#.#..#
+#..#...#
+########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=3,3

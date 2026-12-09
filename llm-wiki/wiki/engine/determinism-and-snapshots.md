@@ -1,8 +1,8 @@
 # Determinism and snapshots
 
-> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
-> Updated: 2026-10-30
+> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md)
+> Updated: 2026-12-09
 
 ## Overview
 
@@ -42,7 +42,25 @@ Budgets stay provisional until M0 measures entity counts. Q07 defaults to full k
 - `hash_state` is FNV-1a 64-bit over `serialize(World)`, taken at every keyframe and at the end of a replay.
 - The RNG is `xorshift64*` seeded via splitmix64. "The `SEED` hex value is zero-extended to 64 bits and used as the splitmix64 state." No RNG draw occurs in 1.0.
 
+## What M1 shipped (2026-12-09)
+
+- `World` compiles at exactly 10296 B and `ForkRec` at 1000 B (static_asserts), every element
+  struct all-u32 so the layout is identical on both platforms; `serialize` is a `memcpy` and
+  the hash is FNV-1a over those bytes. The 12 greybox rooms solve with minima of 40–129 ticks
+  and 0–2 verb-commits.
+- Rewind closes any fork recording opened after the target tick — the M1 answer to the rev-2
+  critique's fork/rewind state-ownership gap. A frozen world stops the patrol clocks and
+  accumulates the frozen ticks per entity, so a resumed sweep continues instead of snapping.
+- FORBID is a hold: releasing fire unfreezes (starvation accrues while frozen, STARVE_MAX
+  2500 ticks in the greybox tuning). Semaphore permits are spent on enter and never return;
+  a claimed mutex stays open; requester Cancel seals its linked grid cell.
+- The solver links the same sim objects as the app: every search edge is an achievable input
+  sequence (8 ticks of a held direction, a 25-tick verb hold, or a 1-tick wait), and
+  `kitty-hash --verbs` replays a solved room's 4 B/tick record log to the solver's hash.
+  One flipped bit in the final record fails the synctest (H2 known-bad).
+
 ## See Also
 
 - [Engine architecture](engine-architecture.md)
 - [Room format](room-format.md)
+- [M1 implementation status](../process/m1-implementation.md)

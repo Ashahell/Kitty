@@ -1,0 +1,13 @@
+; r02_detour — a stub wall; the top row stays clear
+ROOM r02_detour 10 5 ch1
+SEED 0x2
+PAR 64 0 0
+GRID
+##########
+#........#
+#.####...#
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=8,1

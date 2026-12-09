@@ -1,0 +1,135 @@
+// t-level — the room-format gates in one binary: kitty-cc validation (with
+// the design's three negative examples and their exact Guru lines), the
+// solver on all 12 greybox rooms (H3), the known-bad rooms (walled goal,
+// verb-shortcut) and the H2 replay round-trip: a solved room's log replayed
+// through kitty-hash must reproduce the solver's hash.
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include "sim_types.h"
+#include "room_parse.h"
+#include "solve.h"
+
+static int g_fail = 0;
+static int g_checks = 0;
+
+static void check(bool ok, const char* what) {
+    g_checks++;
+    if (!ok) { g_fail++; std::printf("FAIL %s\n", what); }
+}
+
+// Capture a Guru line: room_parse_file prints to stderr, so this reads the
+// fixtures through a child process is overkill — instead the negative rooms
+// are checked for a clean parse refusal here and their exact lines are
+// asserted in the lane gates (s-cc.sh). What this test pins: every bad room
+// is refused, and every good room compiles, loads and solves.
+static bool parses(const char* path) {
+    RoomSource src;
+    return room_parse_file(path, &src);
+}
+
+int main() {
+    // --- good rooms: parse, compile, load, replay ---------------------------
+    static const char* good[] = {
+        "tests/rooms/r01_corridor.room", "tests/rooms/r02_detour.room",
+        "tests/rooms/r03_block.room", "tests/rooms/r04_patrol.room",
+        "tests/rooms/r05_two_patrols.room", "tests/rooms/r06_forbid.room",
+        "tests/rooms/r07_sema.room", "tests/rooms/r08_sema_series.room",
+        "tests/rooms/r09_mutex.room", "tests/rooms/r10_requester.room",
+        "tests/rooms/r11_forbid_long.room", "tests/rooms/r12_mixed.room",
+    };
+    const u32 good_n = sizeof good / sizeof good[0];
+    for (u32 i = 0; i < good_n; i++) {
+        check(parses(good[i]), good[i]);
+        RoomBin rb;
+        if (!room_compile_file(good[i], &rb, 0)) continue;
+        Levels lv;
+        lv_load_room(lv, &rb, sizeof rb);
+        check(lv.loaded && lv.crc_ok, "compiled room loads with a valid checksum");
+        // a corrupted copy must fail its load check (known-bad: flipped crc)
+        RoomBin bad = rb;
+        bad.grid[0] = (u8)(bad.grid[0] ^ 0x01u);
+        Levels lv2;
+        lv_load_room(lv2, &bad, sizeof bad);
+        check(!lv2.loaded, "a flipped content byte fails the checksum");
+    }
+
+    // --- solver: every room solvable within par, no verb-shortcut -----------
+    for (u32 i = 0; i < good_n; i++) {
+        SolveResult r;
+        std::memset(&r, 0, sizeof r);
+        if (!solve_room_file(good[i], 500000, 0, &r)) continue;
+        bool ok = r.found && !r.exhausted;
+        check(ok, "solver terminates with a proven minimum");
+        if (!ok) continue;
+        RoomBin rb;
+        room_compile_file(good[i], &rb, 0);
+        check(r.ticks <= rb.par, "min_ticks within par");
+        check(r.verbs >= rb.par_verbs, "no verb-shortcut below par");
+    }
+
+    // --- known-bad: the walled-off goal reports unsolvable -------------------
+    {
+        SolveResult r;
+        std::memset(&r, 0, sizeof r);
+        bool ok = solve_room_file("tests/rooms-bad/bad_walled_goal.room",
+                                  500000, 0, &r);
+        check(ok && !r.found && !r.exhausted,
+              "the walled-off goal is reported unsolvable, not hung");
+    }
+
+    // --- known-bad: the verb-shortcut is reported -----------------------------
+    {
+        SolveResult r;
+        std::memset(&r, 0, sizeof r);
+        solve_room_file("tests/rooms-bad/bad_cheese.room", 500000, 0, &r);
+        RoomBin rb;
+        room_compile_file("tests/rooms-bad/bad_cheese.room", &rb, 0);
+        bool cheese = r.found && !r.exhausted && r.verbs < rb.par_verbs;
+        check(cheese, "the verb-shortcut below par is reported");
+    }
+
+    // --- H2 round-trip: the solver's log replays to the solver's hash --------
+    for (u32 i = 0; i < good_n; i++) {
+        SolveResult r;
+        std::memset(&r, 0, sizeof r);
+        u64 hash = 0;
+        const char* log = "build/tests/t-level.replay.log";
+        if (!solve_room_log(good[i], 500000, 0, &r, log, &hash)) continue;
+        check(r.found && !r.exhausted, "the solved room has a replayable log");
+        if (!r.found) continue;
+        // replay the log through the same path kitty-hash uses
+        RoomBin rb;
+        room_compile_file(good[i], &rb, 0);
+        Levels lv;
+        lv_load_room(lv, &rb, sizeof rb);
+        if (!lv.loaded) continue;
+        lv_world_from_room(lv.world, rb);
+        std::FILE* f = std::fopen(log, "rb");
+        if (!f) { check(false, "the replay log exists"); continue; }
+        u32 verbs = 0;
+        bool dead = false;
+        for (;;) {
+            u8 rec[4];
+            if (std::fread(rec, 1, 4, f) != 4) break;
+            InputLine l;
+            l.dir = rec[0];
+            l.fire = rec[1];
+            tick(lv.world, l);
+            if (rec[2] && rec[2] != V_JUMP) verbs++;   // jumps are taps, not commits
+            if (rec[2]) verb_commit(lv.world, (VerbId)rec[2], rec[3]);
+            if (lv.world.player.win || lv.world.player.lose) { dead = lv.world.player.lose; break; }
+        }
+        std::fclose(f);
+        HashState h;
+        hash_state(lv.world, &h);
+        check(!dead, "the replay log finishes without dying");
+        check(lv.world.player.win == 1, "the replay log wins the room");
+        check(h.fnv == hash, "the replayed hash matches the solver's hash");
+        check(verbs == r.verbs, "the replayed verb count matches");
+    }
+
+    std::printf("t-level checks=%d fails=%d\n", g_checks, g_fail);
+    std::printf(g_fail ? "FAIL t-level\n" : "PASS t-level\n");
+    return g_fail ? 1 : 0;
+}

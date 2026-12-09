@@ -1,0 +1,12 @@
+; a plain corridor solvable with zero verbs while PAR declares one: the
+; verb-shortcut the solver must catch (C22/H3 known-bad)
+ROOM bad_cheese 8 3 ch1
+SEED 0x1
+PAR 48 1 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=6,1

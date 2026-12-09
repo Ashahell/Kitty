@@ -1,8 +1,8 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md)
-> Updated: 2026-10-30
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md)
+> Updated: 2026-12-09
 
 ## Overview
 
@@ -23,7 +23,25 @@ Rooms are written as text and compiled on the host. `kitty-cc` validates a room 
 > **Status: Outdated** (2026-10-29)
 > Revision 3 invented `TICKS_PER_CELL = 2` so that its own PAR would pass. Revision 4's example was an empty box that needed no verb, so it failed the doc's own solver gate (H3). Revision 5 first shipped `PAR 200 1 4`, clones in a Ch1 room; that was patched on 2026-10-30.
 
+## What M1 shipped (2026-12-09)
+
+- `tools/room_parse.{h,cpp}` implements the grammar with line-numbered Guru errors; the
+  design's three negative examples fail with exactly the doc's expected lines
+  (`row width 3 != declared 4`, `row count 3 != declared 2`, `illegal tile 'X' in row 1`).
+- `RoomBin` (magic `RMB1`, version 1) carries the grid at the same 128-wide bit layout as
+  `World.grid`, flat 16-byte-aligned rows, and a CRC-32C over the bytes after the crc field;
+  `lv_load_room` refuses a magic/version/byte-count mismatch or a bad checksum.
+- Two grammar extensions, both marked in the parser: the `kind` production gained `block`
+  (a static obstacle for the jump room), and `speed=` is ticks per cell, so
+  `period = 2 * dist * speed` with a dwell of `period/8` at each sweep extreme. The dwell is
+  what makes a timing crossing possible at all: with cell-exact collision and a one-tick
+  position lag, a corridor sweeper cannot be outrun or dodged, so the timing rooms use a
+  *door band* the sweep guards.
+- The 12 greybox rooms live in `tests/rooms/`, the known-bad fixtures in `tests/rooms-bad/`,
+  and `tests/rooms/check.sh` runs the whole gate set (41 gates, 0 fails).
+
 ## See Also
 
 - [Determinism and snapshots](determinism-and-snapshots.md)
 - [Game design v2](../game-design/gdd-v2.md)
+- [M1 implementation status](../process/m1-implementation.md)

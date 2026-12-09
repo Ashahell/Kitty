@@ -399,4 +399,12 @@
 - Raw: raw/project/2026-11-13-agents-md.md
 - Updated: M0 implementation status
 
-## [2026-11-13] lint | 0 issues found, 0 auto-fixed
+## [2026-12-09] ingest | M1 implementation status
+- Disposition: New; Update
+- Raw: raw/process/2026-12-09-m1-host-implementation.md
+- Updated: Determinism and snapshots
+- Updated: Room format
+- Updated: Verification and CI plan
+- Updated: Kitty: Core Awakening — project overview
+
+## [2026-12-09] lint | 0 issues found, 0 auto-fixed

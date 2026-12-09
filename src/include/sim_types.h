@@ -1,0 +1,405 @@
+#pragma once
+#include <cstdint>
+#include <cstddef>
+#include "platform.h"
+
+// sim_types.h — §3.1 types for the deterministic core (sim/, snapshot/, input/, level/).
+// Integer and Q16.16 only: no floats, no libm, no STL, no exceptions [C06/C29].
+// M1 lands these five interfaces; render/ and audio/ keep their own headers.
+
+using Fixed = int32_t;   // Q16.16
+using i32 = int32_t;
+using i64 = int64_t;
+using TickId = u32;
+using Arg = u8;
+// The file-read buffer lives here now (it was §3.2/modules.h in the design):
+// sim/serialize needs the complete type, and sim/ must not include render's
+// header to get it. One definition, shared by every module.
+struct Buf { u8* data; size_t n; size_t cap; };
+using ByteBuf = Buf;
+
+// ---------------------------------------------------------------------------
+// Q16.16 (§5.1): widened math only, saturating, flags out-of-band.
+// qmul rounds toward -inf (>> on negative int64 is arithmetic floor in C++20);
+// qdiv truncates toward zero. Both pinned by t-sim on the four sign quadrants.
+// ---------------------------------------------------------------------------
+constexpr u32 SIM_OVF  = 1u << 0;
+constexpr u32 SIM_DIV0 = 1u << 1;
+
+inline Fixed qmul(Fixed a, Fixed b, u32* flags) {
+    int64_t r = (int64_t)a * (int64_t)b;
+    int64_t res = r >> 16;
+    if (res > INT32_MAX) { if (flags) *flags |= SIM_OVF; return INT32_MAX; }
+    if (res < INT32_MIN) { if (flags) *flags |= SIM_OVF; return INT32_MIN; }
+    return (Fixed)res;
+}
+
+inline Fixed qdiv(Fixed a, Fixed b, u32* flags) {
+    if (b == 0) {
+        if (flags) *flags |= SIM_DIV0;
+        if (a == 0) return 0;
+        return (a >= 0) ? INT32_MAX : INT32_MIN;
+    }
+    int64_t r = ((int64_t)a << 16) / (int64_t)b;
+    if (r > INT32_MAX) { if (flags) *flags |= SIM_OVF; return INT32_MAX; }
+    if (r < INT32_MIN) { if (flags) *flags |= SIM_OVF; return INT32_MIN; }
+    return (Fixed)r;
+}
+
+// ---------------------------------------------------------------------------
+// Fixed capacities (§5.5 field list; every total is asserted below).
+// ---------------------------------------------------------------------------
+constexpr u32 GRID_W = 128;
+constexpr u32 GRID_H = 128;
+constexpr u32 GRID_BYTES = (GRID_W * GRID_H) / 8;   // 2048
+constexpr u32 TICKS_PER_CELL = 8;                   // player speed: 6.25 cells/s
+constexpr u32 MAX_ENTITIES  = 64;
+constexpr u32 MAX_CLONES    = 16;
+constexpr u32 MAX_WINDOWS   = 8;
+constexpr u32 MAX_REQUESTERS = 8;
+constexpr u32 MAX_GATES     = 8;
+constexpr u32 MAX_PADS      = 32;
+constexpr u32 RING_KEYFRAMES = 19;                  // ceil(450/25)+1
+constexpr u32 KEYFRAME_PERIOD = 25;                 // 0.5 s
+constexpr u32 REWIND_TICKS  = 450;                  // 9 s [S1 NINE LIVES]
+constexpr u32 FORK_TICKS    = 500;                  // v2 caps a FORK recording at 10 s
+constexpr u32 PIE_HOLD_TICKS = 25;                  // 0.5 s hold = pie menu
+constexpr u32 STARVE_MAX    = 2500;                 // greybox: FORBID held this long starves
+constexpr u32 JUMP_TICKS    = 16;                   // greybox: one airborne obstacle hop
+constexpr u32 SIM_LOG_TICKS = 512;                  // per-tick input log capacity (>= 450 + period)
+constexpr u32 SIM_RECORDS   = 64;                   // sparse TickRecord ring capacity
+
+// World size (§5.5). The snapshot budget is stated once, from these numbers:
+//   BUDGET keyframe=10296 B; ring=19*10296=195624 B; fork_base=10296 B;
+//   fork=1000 B; forks=16*1000=16000 B; total=221920 B
+constexpr u32 WORLD_BYTES = 10296;
+constexpr u32 FORK_BYTES  = 1000;
+
+// VerbId (§3.1). Every verb is one u8 in a logged Event.
+enum VerbId : u8 { V_NONE=0, V_JUMP, V_FORBID_HOLD, V_WINDOW_GRAB, V_WINDOW_DEPTH,
+                   V_FORK_COMMIT, V_JOIN_WAIT, V_MUTEX_CLAIM, V_SEMA_PASS,
+                   V_REQUESTER_RETRY, V_REQUESTER_CANCEL, V_REWIND };
+
+// Event kinds (§5.2/§4.10 routing): every World mutation that is not an
+// InputLine is one of these, applied at its target tick, sorted by (kind, a).
+enum EventKind : u8 { EV_NONE=0, EV_RETRY, EV_CANCEL, EV_REWIND, EV_WINDEPTH,
+                      EV_THREADCYCLE, EV_VERB };
+
+// Entity kinds (greybox M1: no RNG, authored patrol phases only).
+enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL };
+
+// Gate kinds (§8.1 gatetype; forkjoin joins at the FORK gate).
+enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
+
+// Pad kinds: keyboard-nodes/pedestals. slot 0 is the room goal, slot 1 the spawn.
+enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE };
+
+// Direction mask bits (InputLine byte 0, bits 0-3).
+constexpr u32 DIR_N = 1u << 0;
+constexpr u32 DIR_E = 1u << 1;
+constexpr u32 DIR_S = 1u << 2;
+constexpr u32 DIR_W = 1u << 3;
+constexpr u32 DIR_MASK = 0x0Fu;
+constexpr u32 FIRE_BIT = 1u << 0;
+
+// Per-tick flags in the World header.
+constexpr u32 WF_FORK_RECORDING = 1u << 0;
+constexpr u32 WF_REWIND_PENDING  = 1u << 1;
+
+// ---------------------------------------------------------------------------
+// World (§5.5). One POD arena: snapshot = copy, hash = FNV-1a over the bytes.
+// Every element struct is all-u32 so the layout is identical on both platforms.
+// ---------------------------------------------------------------------------
+struct Entity {          // 96 B
+    u32 id, kind, state, flags;
+    i32 x, y, vx, vy;             // Q16.16 position and velocity
+    i32 ax, ay, bx, by;           // patrol endpoints, Q16.16
+    u32 phase, period;            // authored phase (ticks) and period (ticks)
+    Fixed speed;                  // Q16.16 cells per tick
+    u32 node, carried, timer, dir, held;
+    u32 pad0, pad1, pad2, pad3;
+};
+
+struct CloneRec {        // 52 B — inputs only; length/cursor/spawn live here (R8)
+    u32 start_tick, length, cursor;
+    i32 spawn_x, spawn_y;         // Q16.16 spawn position
+    u32 carried, flags, active, state;
+    u32 cur_x, cur_y, pad0, pad1; // current cell (derived state: replay of the record)
+};
+
+struct WindowRec { u32 id, x, y, depth, owner, state, flags, pad; };
+// Requester state bits: dialog open, resolved, and which button was used.
+constexpr u32 REQ_OPEN = 1u << 0;
+constexpr u32 REQ_RESOLVED = 1u << 1;
+constexpr u32 REQ_RETRY = 1u << 2;
+constexpr u32 REQ_CANCEL = 1u << 3;
+struct RequesterRec { u32 id, x, y, state, seal, pad; };   // seal = x | y<<16
+// GateRec.pos packs the cell (x | y<<16). holders doubles as the forkjoin
+// open flag (1 = every live clone has arrived), count as the semaphore count.
+struct GateRec { u32 kind, holders, count, pos; };
+struct TaskState { u32 frozen, starvation, forbid_ticks, pad; };
+struct PadRec { u32 x, y, kind, state; };
+
+struct PlayerRec {       // 64 B
+    u32 cell_x, cell_y;
+    Fixed off_x, off_y;           // Q16.16 sub-cell offset (render-only)
+    u32 on_node, held_verb, dir, fire, jump_timer, state, win, lose;
+    u32 prev_cell_x, prev_cell_y, carried, pad;
+};
+
+struct WorldHeader {
+    u32 tick;
+    u32 room_id;
+    u64 seed;
+    u64 rng;
+    u32 flags;
+    u32 pad;
+};
+
+struct World {
+    WorldHeader head;
+    Entity ent[MAX_ENTITIES];
+    CloneRec clone[MAX_CLONES];
+    WindowRec win[MAX_WINDOWS];
+    RequesterRec req[MAX_REQUESTERS];
+    GateRec gate[MAX_GATES];
+    u8 grid[GRID_BYTES];
+    TaskState tasks;
+    PlayerRec player;
+    PadRec pad[MAX_PADS];
+    u32 hold[16];
+    u32 per_tick_flags;
+    u32 event_cursor;
+};
+
+static_assert(sizeof(Entity) == 96, "Entity must be 96 B");
+static_assert(sizeof(CloneRec) == 52, "CloneRec must be 52 B");
+static_assert(sizeof(WindowRec) == 32, "WindowRec must be 32 B");
+static_assert(sizeof(RequesterRec) == 24, "RequesterRec must be 24 B");
+static_assert(sizeof(GateRec) == 16, "GateRec must be 16 B");
+static_assert(sizeof(TaskState) == 16, "TaskState must be 16 B");
+static_assert(sizeof(PadRec) == 16, "PadRec must be 16 B");
+static_assert(sizeof(PlayerRec) == 64, "PlayerRec must be 64 B");
+static_assert(sizeof(WorldHeader) == 32, "WorldHeader must be 32 B");
+static_assert(sizeof(World) == WORLD_BYTES, "World must stay one 10296 B keyframe");
+
+// Dense input log line (§5.1): 2 B/tick, the replay currency.
+struct InputLine { u8 dir; u8 fire; };
+struct TickRecord { u32 tick; u8 action; u8 arg; };
+struct Event { u32 tick; u8 kind; u8 a; u16 b; };
+struct HashState { u64 fnv; };
+struct ForkRec { u8 input[FORK_TICKS][2]; };
+
+// SnapRing is the §3.1 facade; the M1 storage wiring points into a
+// session-owned SnapStore (§4.4/§5.3: fixed arenas, no heap). log_start is the
+// tick of log[0]; lines older than that have rolled out of the rewind window.
+struct SnapStore {
+    World kf[RING_KEYFRAMES];
+    InputLine log[SIM_LOG_TICKS];
+    World fork_base;
+    ForkRec fork[MAX_CLONES];
+    TickRecord rec[SIM_RECORDS];
+    TickId fork_start[MAX_CLONES];   // recording bookkeeping (beside the record)
+    u32 fork_len[MAX_CLONES];
+    u32 fork_live[MAX_CLONES];
+};
+struct SnapRing {
+    u32 keyframes;
+    TickId tick_of[RING_KEYFRAMES];
+    World* slot;
+    InputLine* log;
+    u32 log_len, log_cap, log_start;
+    World* fork_base;
+    ForkRec* fork;
+    TickRecord* rec;
+    TickId* fork_start;
+    u32* fork_len;
+    u32* fork_live;
+    u32 rec_head, rec_count;
+    u32 forks;             // open recordings
+    u32 period;            // keyframe period in ticks (25)
+    u32 next_kf_tick;      // tick at which the next keyframe is due
+};
+
+// Normalized platform events input/ consumes; platform/ maps IDCMP/SDL to
+// these (kind 1 = quit/raw key stays platform-internal).
+constexpr u8 PEV_DIR  = 3;   // a = direction bitmask, b = 1 pressed / 0 released
+constexpr u8 PEV_FIRE = 4;   // a = 0 up / 1 down
+constexpr u8 PEV_AXIS = 5;   // joystick: a = axis (0=x, 1=y), b = -1/0/1
+
+// input/ state (§4.7): hold counters answer the pie threshold; the pie choice
+// comes from the held direction, so no extra byte enters the dense log.
+struct Input {
+    u32 dir;             // current direction bitmask (edges accumulated)
+    u32 fire;            // current fire state
+    u32 fire_hold;       // ticks fire has been held
+    u32 dir_hold;        // ticks the current direction has been held
+    u32 pie_open;        // 1 while the pie menu is up
+    u32 pie_choice;      // 0..3 once open
+    u32 dropped;         // unknown physical events, rate-limited by the caller
+    u32 tick;            // ticks consumed by in_next
+};
+struct PieResult { u8 choice; };
+
+// TickRecord action codes (sparse annotation log).
+constexpr u8 TA_INPUT = 0;      // dense log line appended
+constexpr u8 TA_KEYFRAME = 1;   // keyframe written at this tick
+constexpr u8 TA_VERB = 2;       // verb committed (arg = VerbId)
+constexpr u8 TA_WIN = 3;
+constexpr u8 TA_LOSE = 4;
+
+// ---------------------------------------------------------------------------
+// FNV-1a 64 (§5.1 state hash) [S78 constants].
+// ---------------------------------------------------------------------------
+constexpr u64 FNV_OFFSET = 0xcbf29ce484222325ull;
+constexpr u64 FNV_PRIME  = 0x100000001b3ull;
+
+inline void fnv1a_bytes(HashState* h, const void* data, size_t n) {
+    const u8* p = (const u8*)data;
+    for (size_t i = 0; i < n; i++) {
+        h->fnv ^= (u64)p[i];
+        h->fnv *= FNV_PRIME;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RNG (§5.6): xorshift64* seeded from the room SEED via splitmix64.
+// No draw occurs in 1.0; the state stays in the World header and is hashed.
+// ---------------------------------------------------------------------------
+constexpr u64 XS_MULT = 0x2545F4914F6CDD1Dull;
+
+inline u64 splitmix64(u64* state) {
+    u64 z = (*state += 0x9E3779B97F4A7C15ull);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
+}
+
+inline u64 xorshift64star(u64* state) {
+    u64 x = *state;
+    x ^= x >> 12;
+    x ^= x << 25;
+    x ^= x >> 27;
+    *state = x;
+    return x * XS_MULT;
+}
+
+inline void world_seed_rng(World& w, u64 seed) {
+    w.head.seed = seed;
+    u64 st = seed;
+    w.head.rng = splitmix64(&st);
+    xorshift64star(&w.head.rng);   // one draw to advance (§5.6)
+}
+
+// ---------------------------------------------------------------------------
+// CRC-32C (Castagnoli, reflected) — RoomBin content checksum [S79].
+// ---------------------------------------------------------------------------
+constexpr u32 CRC32C_POLY = 0x82F63B78u;   // reflected 0x1EDC6F41
+
+inline u32 crc32c_update(u32 crc, const void* data, size_t n) {
+    const u8* p = (const u8*)data;
+    for (size_t i = 0; i < n; i++) {
+        crc ^= (u32)p[i];
+        for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (CRC32C_POLY & (u32)(-(int32_t)(crc & 1u)));
+    }
+    return crc;
+}
+
+// Grid accessors: the room compiler (tools/kitty-cc) and the tests lay rooms
+// out through these; the bit layout is 128x128, row-major, 1 = wall.
+bool sim_wall_at(const World&, u32 x, u32 y);
+void sim_wall_set(World&, u32 x, u32 y, bool on);
+
+// ---------------------------------------------------------------------------
+// sim/ interface (§3.1).
+// ---------------------------------------------------------------------------
+void tick(World&, const InputLine&);
+u16  verb_commit(World&, VerbId, Arg);       // returns an ErrCode value
+void hash_state(const World&, HashState*);
+void serialize(const World&, ByteBuf*, size_t*);
+
+// M1 additions (the §3.1 list is a floor): the session owns the ForkRec
+// (snapshot/); clone slots are attached and fed by it so tick() can run
+// Step 3 without a pointer inside the byte-fixed World.
+void sim_clone_spawn(World&, u32 slot, TickId start_tick, u32 length,
+                     i32 spawn_x, i32 spawn_y);
+void sim_clone_feed(World&, u32 slot, const InputLine&);
+
+// ---------------------------------------------------------------------------
+// snapshot/ interface (§3.1).
+// ---------------------------------------------------------------------------
+void ring_push(SnapRing&, const TickRecord&);
+void keyframe(SnapRing&, const World&);
+bool restore_to_tick(SnapRing&, TickId, World&);
+void fork_open(ForkRec&, const World&, TickId);
+void fork_read(ForkRec&, TickId, InputLine&);
+
+// M1 additions: the session owns the SnapStore arena and the recording
+// bookkeeping (ForkRec stays the 1000 B input-only slice of §5.5).
+void snap_ring_init(SnapRing&, SnapStore&);
+void snap_log_input(SnapRing&, const InputLine&);
+void snap_fork_base(SnapRing&, const World&);
+void snap_fork_begin(SnapRing&, u32 slot, const World&, TickId start);
+void snap_fork_put(SnapRing&, u32 slot, const InputLine&);
+void snap_fork_end(SnapRing&, u32 slot);
+void snap_discard_recordings_after(SnapRing&, TickId);
+
+// ---------------------------------------------------------------------------
+// input/ interface (§3.2).
+// ---------------------------------------------------------------------------
+void in_poll(Input&, PlatEvents*);
+bool in_next(Input&, InputLine* out);
+u32  in_pie(Input&, PieResult* out);
+
+// ---------------------------------------------------------------------------
+// level/ interface (§3.2). RoomBin is the compiled binary room; InputLog a
+// borrowed view of a dense log; Levels owns one loaded room plus the World it
+// produces (lv_replay leaves it there for the tools' hash checks).
+// ---------------------------------------------------------------------------
+
+// Compiled binary room (§4.9/§8.1): flat tables, little-endian fields, grid
+// rows 8-byte aligned (row stride GRID_W/8 = 16 B, same layout as World.grid),
+// content checksum CRC-32C over the bytes after the crc field [S79].
+struct RoomEntityBin { u16 id, kind, x, y, ax, ay, bx, by, phase, period, pad0, pad1; };
+struct RoomGateBin { u16 kind, x, y, n, pad0, pad1, pad2, pad3; };
+struct RoomWindowBin { u16 id, x, y, depth, pad0, pad1, pad2, pad3; };
+struct RoomRequesterBin { u16 id, x, y, seal_x, seal_y, flags, pad0, pad1, pad2; };
+
+struct RoomBin {
+    u32 magic;      // 'RMB1'
+    u32 version;    // 1
+    u32 bytes;      // sizeof(RoomBin)
+    u32 crc32c;     // over everything after this field
+    u16 w, h;
+    u16 room_id;    // index in the level table (kitty-cc --id; 0 for one-room files)
+    u32 seed;
+    u32 par;        // ticks
+    u16 par_verbs, par_clones;
+    u16 spawn_x, spawn_y, goal_x, goal_y;
+    u16 ent_count, gate_count, win_count, req_count;
+    u8 grid[GRID_BYTES];
+    RoomEntityBin ent[MAX_ENTITIES];
+    RoomGateBin gate[MAX_GATES];
+    RoomWindowBin win[MAX_WINDOWS];
+    RoomRequesterBin req[MAX_REQUESTERS];
+};
+
+struct InputLog { const InputLine* lines; u32 count; };
+
+struct Levels {
+    RoomBin room;
+    u32 loaded;
+    u32 crc_ok;
+    World world;      // lv_replay leaves the final world here
+    u64 final_hash;
+    u32 ticks;
+};
+
+constexpr u32 ROOMBIN_MAGIC = 0x314D4252u;   // 'RMB1'
+constexpr u32 ROOMBIN_VERSION = 1;
+
+// M1 addition used by lv_replay, the solver and the tests.
+void lv_world_from_room(World&, const RoomBin&);
+
+void lv_load_room(Levels&, const RoomBin*, size_t n);
+void lv_replay(Levels&, u16 room_id, const InputLog*);
