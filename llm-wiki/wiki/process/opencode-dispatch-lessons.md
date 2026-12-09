@@ -1,8 +1,8 @@
 # opencode dispatch lessons
 
-> Sources: M0b.22 critique, 2026-11-12; M0b.23 critique, 2026-11-13; M0b.23 dispatch prompt, 2026-11-12; M0b.17 critique, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; M0b.20–M0b.22 DSH prompts, 2026-11-11 / 12; M0b.13 critique, 2026-11-09; M0b.12 critique, 2026-11-09; M0b.3 critique, 2026-11-02; M0b.2 critique, 2026-11-02; M0b.1 critique, 2026-11-02; M0b critique, 2026-11-02; M0b dispatch prompt, 2026-11-01; M0a.1 critique, 2026-11-01; Engine design rev 2–5 critiques, 2026-10-29/30; opencode prompts rev 3–5, 2026-10-29
-> Raw: [M0b.22 critique](../../raw/reviews/2026-11-12-m0b22-aros-critique.md); [M0b.23 critique](../../raw/reviews/2026-11-13-m0b23-aros-critique.md); [M0b.23 prompt](../../raw/dispatch/2026-11-12-m0b23-aros-guest-prompt.md); [M0b.23 DSH prompt](../../raw/dispatch/2026-11-12-m0b23-aros-guest-dsh-prompt.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.12 critique](../../raw/reviews/2026-11-09-m0b12-aros-critique.md); [M0b.3 critique](../../raw/reviews/2026-11-02-m0b3-aros-critique.md); [M0b.2 critique](../../raw/reviews/2026-11-02-m0b2-aros-critique.md); [M0b.1 critique](../../raw/reviews/2026-11-02-m0b1-aros-critique.md); [M0b critique](../../raw/reviews/2026-11-02-m0b-aros-critique.md); [M0b prompt, trap-location gate fix](../../raw/dispatch/2026-11-02-m0b-aros-prompt-4.md); [M0b prompt, GIPA gate fix](../../raw/dispatch/2026-11-01-m0b-aros-prompt-3.md); [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [M0a.1 critique](../../raw/reviews/2026-11-01-m0a1-linux-critique.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 3 prompt](../../raw/dispatch/2026-10-29-engine-design-rev3-prompt.md); [Rev 4 prompt](../../raw/dispatch/2026-10-29-engine-design-rev4-prompt.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [M0b.20 DSH prompt](../../raw/dispatch/2026-11-11-m0b20-aros-guest-dsh-prompt.md); [M0b.21 DSH prompt](../../raw/dispatch/2026-11-12-m0b21-aros-guest-dsh-prompt.md); [M0b.22 DSH prompt](../../raw/dispatch/2026-11-12-m0b22-aros-guest-dsh-prompt.md)
-> Updated: 2026-11-13
+> Sources: M1 assessment, 2026-12-09; M1 review fixes, 2026-12-09; M0b.22 critique, 2026-11-12; M0b.23 critique, 2026-11-13; M0b.23 dispatch prompt, 2026-11-12; M0b.17 critique, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; M0b.20–M0b.22 DSH prompts, 2026-11-11 / 12; M0b.13 critique, 2026-11-09; M0b.12 critique, 2026-11-09; M0b.3 critique, 2026-11-02; M0b.2 critique, 2026-11-02; M0b.1 critique, 2026-11-02; M0b critique, 2026-11-02; M0b dispatch prompt, 2026-11-01; M0a.1 critique, 2026-11-01; Engine design rev 2–5 critiques, 2026-10-29/30; opencode prompts rev 3–5, 2026-10-29
+> Raw: [M1 assessment](../../raw/reviews/2026-12-09-m1-opencode-assessment.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [M0b.22 critique](../../raw/reviews/2026-11-12-m0b22-aros-critique.md); [M0b.23 critique](../../raw/reviews/2026-11-13-m0b23-aros-critique.md); [M0b.23 prompt](../../raw/dispatch/2026-11-12-m0b23-aros-guest-prompt.md); [M0b.23 DSH prompt](../../raw/dispatch/2026-11-12-m0b23-aros-guest-dsh-prompt.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.12 critique](../../raw/reviews/2026-11-09-m0b12-aros-critique.md); [M0b.3 critique](../../raw/reviews/2026-11-02-m0b3-aros-critique.md); [M0b.2 critique](../../raw/reviews/2026-11-02-m0b2-aros-critique.md); [M0b.1 critique](../../raw/reviews/2026-11-02-m0b1-aros-critique.md); [M0b critique](../../raw/reviews/2026-11-02-m0b-aros-critique.md); [M0b prompt, trap-location gate fix](../../raw/dispatch/2026-11-02-m0b-aros-prompt-4.md); [M0b prompt, GIPA gate fix](../../raw/dispatch/2026-11-01-m0b-aros-prompt-3.md); [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [M0a.1 critique](../../raw/reviews/2026-11-01-m0a1-linux-critique.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 3 prompt](../../raw/dispatch/2026-10-29-engine-design-rev3-prompt.md); [Rev 4 prompt](../../raw/dispatch/2026-10-29-engine-design-rev4-prompt.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [M0b.20 DSH prompt](../../raw/dispatch/2026-11-11-m0b20-aros-guest-dsh-prompt.md); [M0b.21 DSH prompt](../../raw/dispatch/2026-11-12-m0b21-aros-guest-dsh-prompt.md); [M0b.22 DSH prompt](../../raw/dispatch/2026-11-12-m0b22-aros-guest-dsh-prompt.md)
+> Updated: 2026-12-09
 
 ## Overview
 
@@ -105,7 +105,27 @@ The rev-5 critique lists these:
 - **Item 8 is still not trustworthy.** M0b.23's report said "none" with five departures, and listed `logs/s0.out` and `logs/x0.out`, which don't exist. The chain, not the report, is the evidence.
 - **The chain should start at script 0.** S12c checks `census.chain` only from `s1.sh start`, so it couldn't see script 0's foreground run or the X/sX order.
 
+## Lessons from the M1 review (2026-12-09)
+
+Rated 7/10: careful, honest engineering — records, wiki entries, a cross-check proven able to
+fail, an outdated claim marked rather than rewritten — but the tests confirmed what the code
+already did instead of hunting for what could break. Five defects passed every gate (fixed in
+`160a89f`; see [M1 implementation status](m1-implementation.md)).
+
+- **Tests stopped just short of the limits.** The snapshot tests ran 500 ticks against a
+  512-tick input log, so the full-log code never ran, and that was where the bug was. No test
+  rewound twice, so rewind broke after ten seconds of play. Every room's permit door had
+  exactly one permit, so the drain bug could not show.
+- **Dead code went unnoticed.** The forkjoin gate's dead-clone check could never run, and the
+  gate opened with no clones at all.
+- **"Audit passes" needs its preconditions.** The Vulkan4AROS `739b9ce4` claim held only with
+  the host ICD built first; without it the new phase is skipped with a warning.
+- **The rule for future dispatches:** require one test at each capacity limit and one
+  rewind-then-continue sequence for every new stateful module.
+
 ## See Also
+
+- [M1 implementation status](m1-implementation.md)
 
 - [M0 implementation status](m0-implementation.md)
 

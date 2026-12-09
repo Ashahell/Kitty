@@ -441,3 +441,10 @@
 - Updated: Determinism and snapshots (review-fixes section; index row)
 
 ## [2026-12-09] lint | 6 fidelity suspects on the two touched pages (pre-existing backtick-stripping shape + the metadata-date shape), 0 auto-fixed
+
+## [2026-12-09] ingest | opencode dispatch lessons (M1 review)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-09-m1-opencode-assessment.md
+- Updated: opencode dispatch lessons (M1-review section; index row)
+
+## [2026-12-09] lint | 1 fidelity suspect (the metadata-date shape), 0 auto-fixed
