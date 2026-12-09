@@ -12,7 +12,7 @@ Kitty: Core Awakening is an AROS-only 3D isometric puzzle-platformer, to be buil
 > The project is no longer design-only. The engine is CopperForge, and the code lives in `~/Work/Kitty/repo`, a clone of the upstream repo. `main` holds M0a + M0a.1 (`38fc422`), the project LLM wiki (`b5f929d`), the wiki ingest of M0b.15–M0b.22 (`3eef068`), and M0b, the AROS half of M0 (`707e601`, pushed 2026-11-13).
 
 > **Status: Outdated** (2026-12-09)
-> M1's host-only half is committed (`9d47c9d5`): the deterministic core, the host tools, 12 greybox rooms and the H1/H2/H3 gates. The AROS half of M1 is **M2, next**. See [M1 implementation status](../process/m1-implementation.md) and [M0 implementation status](../process/m0-implementation.md).
+> M1's host-only half is committed (`2b8f2f8`): the deterministic core, the host tools, 12 greybox rooms and the H1/H2/H3 gates. The AROS half of M1 is **M2, next**. See [M1 implementation status](../process/m1-implementation.md) and [M0 implementation status](../process/m0-implementation.md).
 
 ## Platform and toolchain stance
 

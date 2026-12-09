@@ -6,7 +6,7 @@
 
 ## Overview
 
-M1's host-only half is committed (`9d47c9d5`, 2026-12-09): the deterministic core
+M1's host-only half is committed (`2b8f2f8`, 2026-12-09): the deterministic core
 (`sim/`, `snapshot/`, `input/`, `level/`), the host tools (`kitty-cc`, `kitty-solve`,
 `kitty-hash`), 12 greybox rooms with their known-bad fixtures, and the H1/H2/H3 gates.
 The AROS half — M1 unchanged on the guest, with the replay suite producing identical state

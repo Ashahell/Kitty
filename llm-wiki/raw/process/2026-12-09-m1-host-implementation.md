@@ -8,7 +8,7 @@
 
 M1's host-only half (engine design rev 5 §12: `sim/`, `snapshot/`, `input/`, `level/` + `tools/`
 cc/solve/hash, greybox rooms, Linux golden replays; gates H1, H2 Linux side, H3). The AROS half
-is M2. All work is on `main` at commit `9d47c9d5` (this record's commit), tree clean.
+is M2. All work is on `main` at commit `2b8f2f8` (this record's commit), tree clean.
 
 ## Modules
 
