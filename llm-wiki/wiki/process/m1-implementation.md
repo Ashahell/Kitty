@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; M1 line budgets, and proof the cross-check can fail, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [M1 line budgets, and proof the cross-check can fail](../../raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -90,6 +90,18 @@ every future host commit: it resolves the toolchain from `$AROS_CXX` or the Open
 compiles the four modules under the M0b warning set plus `-fwrapv`, links a small AROS main, and
 gates compile / link / ELF / r12. It is env-only, writes nothing outside its output dir, and is
 not part of `all`/`linux`/`tests`/`test`. Latest run: all four gates PASS, `make test` unchanged.
+
+It was tested for the ability to fail (C23: "a check that cannot fail is not a check"): a
+planted unused-variable in a `/tmp` copy of the tree makes `GATE compile FAIL` with the other
+three gates `BLOCKED the compile gate failed` (`CROSSCHECK fails=1 blocked=3`, rc 1), and a
+missing toolchain prints `GATE tools BLOCKED` (rc 2). A gate that did not run prints BLOCKED,
+never FAIL — that fix came out of this test.
+
+## Line budgets (2026-12-09)
+
+Every M1 module is far inside the design's per-module LB: `sim/` 381 of 3.5k, `snapshot/` 147
+of 1.2k, `input/` 63 of 1.2k, `level/` 94 of 1.2k, `tools/` 1041 of 2.0k (host, excluded from
+the engine cap). Engine total 4293 lines against the 23k cap.
 
 ## See Also
 

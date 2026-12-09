@@ -45,7 +45,12 @@ INC="-I$REPO/src/include -I$REPO/src/platform/rt -I$REPO/src/sim"
 echo "crosscheck toolchain=$CXX sysroot=$SYSROOT"
 
 fails=0
-gate() { if [ "$2" = 0 ]; then echo "GATE $1 PASS"; else echo "GATE $1 FAIL $3"; fails=$((fails+1)); fi; }
+blocked=0
+gate() {
+    if [ "$2" = 0 ]; then echo "GATE $1 PASS";
+    elif [ "$2" = 2 ]; then echo "GATE $1 BLOCKED ${3:-no reason}"; blocked=$((blocked+1));
+    else echo "GATE $1 FAIL ${3:-no reason}"; fails=$((fails+1)); fi
+}
 
 # --- compile: the four M1 modules -------------------------------------------
 compile_rc=0
@@ -81,10 +86,10 @@ int main() {
 }
 EOF
 if [ $compile_rc -ne 0 ]; then
-    gate "link" 2 "skipped: the compile gate failed"
-    gate "elf" 2 "skipped: the compile gate failed"
-    gate "r12" 2 "skipped: the compile gate failed"
-    echo "CROSSCHECK fails=$fails"
+    gate "link" 2 "the compile gate failed"
+    gate "elf" 2 "the compile gate failed"
+    gate "r12" 2 "the compile gate failed"
+    echo "CROSSCHECK fails=$fails blocked=$blocked"
     exit 1
 fi
 
@@ -114,7 +119,7 @@ for o in "$main_o" $OUT/sim-sim.o $OUT/snapshot-snapshot.o $OUT/input-input.o $O
 done
 gate "r12" $ours "our objects carry $ours stale-r12 sites"
 
-echo "CROSSCHECK fails=$fails"
+echo "CROSSCHECK fails=$fails blocked=$blocked"
 [ $fails -eq 0 ] || exit 1
 echo "CROSSCHECK PASS"
 exit 0

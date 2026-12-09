@@ -427,4 +427,9 @@
 - Updated: M1 implementation status (cross-check gate section; index row)
 - Updated: AROS platform facts the engine depends on (the verification bullet now names the gate)
 
+## [2026-12-09] ingest | M1 line budgets, and proof the cross-check can fail
+- Disposition: New; Update
+- Raw: raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md
+- Updated: M1 implementation status (can-fail paths; line-budget section)
+
 ## [2026-12-09] lint | 20 fidelity suspects (19 the known backtick-stripping false-positive shape + 1 metadata date), 0 auto-fixed
