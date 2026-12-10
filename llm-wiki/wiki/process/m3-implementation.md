@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -38,10 +38,19 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
   warning(s)`, all outside Kitty). 12 gates; HEAD pinned at `1765eb5`.
 - Status: running in Harness2 at the time of writing; nothing applied to `main`.
 
+## Real hardware: Dell E6320 (2026-12-10)
+
+- The Dell runs ABI 1 and the ATCP agent (`e6320`), so the ABI-1 builds run on it as they are, with
+  no boot. The M2 harness and `t-flowfield` ran from `RAM:kitty` through the spike server.
+- `CENSUS h7 pass=64 fails=0 blocked=2`, `H7 PASS`: every HASH line of t-sim, t-snapshot, t-input,
+  t-level, t-flowfield and the 14-replay corpus is identical to Linux; the flipped-bit known-bad
+  MISMATCHes. The two BLOCKED lines are the STAMP lines, which only the lane runner writes.
+- This is the first hash equality on a real CPU (M2 had shown it in QEMU), and the first run of the
+  flowfield cases on AROS.
+
 ## Open
 
-- Running `t-flowfield` and `t-save` on the AROS guest (and adding the `HASH flowfield.*` cases to
-  H7) needs a boot grant.
+- `t-save` on AROS waits for M3b (the M3a version needs a shell).
 - Hub v0 (the first reader of the flowfield), the cutscene player and the L4 test room are not
   started.
 

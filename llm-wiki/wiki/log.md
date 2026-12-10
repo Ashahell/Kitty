@@ -640,3 +640,7 @@
 ## [2026-12-10] ingest | Wiki branch practice (main pushed at d326ef3)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-main-push-d326ef3.md
+
+## [2026-12-10] ingest | M3 implementation status (Dell E6320 run)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md
