@@ -53,7 +53,9 @@ int main() {
     for (u32 i = 0; i < good_n; i++) {
         check(parses(good[i]), good[i]);
         RoomBin rb;
-        if (!room_compile_file(good[i], &rb, 0)) continue;
+        bool compiled = room_compile_file(good[i], &rb, 0);
+        check(compiled, "a known-good room compiles");
+        if (!compiled) continue;
         Levels lv;
         lv_load_room(lv, &rb, sizeof rb);
         check(lv.loaded && lv.crc_ok, "compiled room loads with a valid checksum");
@@ -69,7 +71,9 @@ int main() {
     for (u32 i = 0; i < good_n; i++) {
         SolveResult r;
         std::memset(&r, 0, sizeof r);
-        if (!solve_room_file(good[i], 500000, 0, &r)) continue;
+        bool solved = solve_room_file(good[i], 500000, 0, &r);
+        check(solved, "the solver runs on a known-good room");
+        if (!solved) continue;
         bool ok = r.found && !r.exhausted;
         check(ok, "solver terminates with a proven minimum");
         if (!ok) continue;
@@ -106,7 +110,11 @@ int main() {
         std::memset(&r, 0, sizeof r);
         u64 hash = 0;
         const char* log = "build/tests/t-level.replay.log";
-        if (!solve_room_log(good[i], 500000, 0, &r, log, &hash)) continue;
+        // a known-good room must solve and write its log: a skip here once hid
+        // all 12 level.replay cases on AROS (no build/tests under the CWD)
+        bool logged = solve_room_log(good[i], 500000, 0, &r, log, &hash);
+        check(logged, "the solver writes a replayable log");
+        if (!logged) continue;
         check(r.found && !r.exhausted, "the solved room has a replayable log");
         if (!r.found) continue;
         // replay the log through the same path kitty-hash uses
@@ -114,6 +122,7 @@ int main() {
         room_compile_file(good[i], &rb, 0);
         Levels lv;
         lv_load_room(lv, &rb, sizeof rb);
+        check(lv.loaded, "the solved room loads for its replay");
         if (!lv.loaded) continue;
         lv_world_from_room(lv.world, rb);
         std::FILE* f = std::fopen(log, "rb");
