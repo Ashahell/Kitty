@@ -1,8 +1,8 @@
 # Determinism and snapshots
 
-> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md)
-> Updated: 2026-12-09
+> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09; Engine design delta proposal, 2026-12-10
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md)
+> Updated: 2026-12-10
 
 ## Overview
 
@@ -71,8 +71,13 @@ Budgets stay provisional until M0 measures entity counts. Q07 defaults to full k
   forkjoin gate needs at least one arrived live clone and any dead clone keeps it shut; an odd
   patrol period no longer overshoots endpoint B.
 
+## Flowfields as derived state (proposed, 2026-12-10)
+
+The proposed flowfields are integer BFS fields with a fixed N, E, S, W tie order. They live outside `World`, so `World` stays 10296 B and the hash is unchanged. They are rebuilt after every `World` restore, so a cache can never carry a timeline that a rewind discarded. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+
 ## See Also
 
+- [Splat maps and flowfields](splat-maps-and-flowfields.md)
 - [Engine architecture](engine-architecture.md)
 - [Room format](room-format.md)
 - [M1 implementation status](../process/m1-implementation.md)

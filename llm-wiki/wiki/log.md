@@ -579,3 +579,12 @@
 - Disposition: Update
 - Raw: raw/process/2026-12-10-main-push-edf751b.md
 - Updated: Wiki branch practice
+
+## [2026-12-10] ingest | Splat maps and flowfields (proposed delta)
+- Disposition: New
+- Raw: raw/engine-design/2026-12-10-splat-flowfield-delta.md
+- Raw: raw/engine-design/2026-12-10-flowfield-splat-research-notes.md
+- Updated: Renderer
+- Updated: Room format
+- Updated: Determinism and snapshots
+- Updated: Open owner questions

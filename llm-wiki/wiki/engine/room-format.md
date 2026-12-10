@@ -1,8 +1,8 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md)
-> Updated: 2026-12-09
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md)
+> Updated: 2026-12-10
 
 ## Overview
 
@@ -40,8 +40,13 @@ Rooms are written as text and compiled on the host. `kitty-cc` validates a room 
 - The 12 greybox rooms live in `tests/rooms/`, the known-bad fixtures in `tests/rooms-bad/`,
   and `tests/rooms/check.sh` runs the whole gate set (41 gates, 0 fails).
 
+## Proposed extensions (2026-12-10, not implemented)
+
+The splat/flowfield delta proposes an optional `MATERIAL` grid block (one material index per cell, render-only, baked into vertex palette indices) and, only if a chapter asks for it, an entity line `ENTITY id nybble seek goal=player|pad:<id> speed=` that reads a shared flowfield. Existing rooms and their hashes would be unchanged. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+
 ## See Also
 
+- [Splat maps and flowfields](splat-maps-and-flowfields.md)
 - [Determinism and snapshots](determinism-and-snapshots.md)
 - [Game design v2](../game-design/gdd-v2.md)
 - [M1 implementation status](../process/m1-implementation.md)
