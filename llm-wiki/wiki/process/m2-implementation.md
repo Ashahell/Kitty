@@ -1,7 +1,7 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; 8dd6a85 pushed, 2026-12-10; Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13; AROS kernel __cli fix, 2026-12-10
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; 8dd6a85 pushed, 2026-12-10; Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13; AROS kernel __cli fix, 2026-12-10; M2b third run, 2026-12-10
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [M2b third run](../../raw/reviews/2026-12-10-m2b-third-run.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -114,6 +114,23 @@ lane CD `cfa57788…`. The owner granted 3 more boots (`BOOTS GRANTED: 6`, sixth
 runner must count only non-empty lane boot records, because the dry-boot stub left 0-byte records
 in `~/Work/lanes/l0025/`. OpenCode was re-dispatched as a plain `opencode run` (Harness2 cannot
 boot the lane).
+
+## M2b: third run, the guest runs the harness (2026-12-10)
+
+The rebuilt CD boots: the agent answered in 31–36 s on all three boots (ledger lines 4–6). Census
+`gates=11 pass=10 fails=1 blocked=0`; HEAD still `8dd6a85`.
+
+- **H2-AROS PASS:** boot 6's guest printed 14 `MATCH` and `MISMATCH` for the flipped log.
+- **H7 FAIL** (`pass=50 fails=12`): all 12 `level.replay.*` cases are `aros=none`.
+  `tests/t-level.cpp:108` writes its log to the repo-relative `build/tests/`, which does not exist
+  under `RAM:kitty`, so the round-trip loop skips every room without a FAIL line.
+- Boot 4 failed in the prelude (`Can't find AROS:Libs`: the Live CD has no `AROS:`); boot 5 on
+  the rooms' repo-relative paths (`t-level checks=15 fails=14`). Both fixed in the runner. A
+  refused launch before boot 4 (stale `baseline.done`) spent no boot.
+- `build/m2/logs/H2-AROS.out` is garbled.
+- **Fourth run:** `BOOTS GRANTED: 7` (one more), seventh addendum: create `build/tests` on the
+  guest, fix the log, boot once, re-run H7 and H2-AROS; `t-level.cpp` unchanged, its silent skip
+  reported as a finding.
 
 ## Owner decisions before M2b
 

@@ -565,3 +565,7 @@
 ## [2026-12-10] ingest | Wiki branch practice (pushed at f184044)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-wiki-branch-push-f184044.md
+
+## [2026-12-10] ingest | M2 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2b-third-run.md
