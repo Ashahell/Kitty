@@ -171,6 +171,7 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
 
 ## See Also
 
+- [Upstream AROS Vulkan and the M3c port](upstream-aros-vulkan.md)
 - [Renderer](../engine/renderer.md)
 - [Audio](../engine/audio.md)
 - [Saves and settings](../engine/saves-and-settings.md)

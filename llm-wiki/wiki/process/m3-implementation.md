@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -48,6 +48,13 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - This is the first hash equality on a real CPU (M2 had shown it in QEMU), and the first run of the
   flowfield cases on AROS.
 
+## M3c — port the AROS platform to upstream `vulkan.library` (prompt written)
+
+The engine cannot render on the Dell: it was built for the Vulkan4AROS loader, which no longer
+exists here, and it reads the wrong slot of the upstream library. M3c (D116–D120, host only,
+`BOOTS GRANTED: 0`) ports it and keeps the Vulkan4AROS path as the fallback; it runs after M3b,
+since both edit the Makefile. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
+
 ## Open
 
 - `t-save` on AROS waits for M3b (the M3a version needs a shell).
@@ -58,5 +65,6 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 
 - [M2 implementation status](m2-implementation.md)
 - [Saves and settings](../engine/saves-and-settings.md)
+- [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md)
 - [Splat maps and flowfields (accepted delta)](../engine/splat-maps-and-flowfields.md)
 - [opencode dispatch lessons](opencode-dispatch-lessons.md)

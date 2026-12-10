@@ -648,3 +648,9 @@
 ## [2026-12-10] ingest | Wiki branch practice (main pushed at e37835d)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-main-push-e37835d.md
+
+## [2026-12-10] ingest | Upstream AROS Vulkan and the M3c port
+- Disposition: New
+- Raw: raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md
+- Updated: M3 implementation status
+- Updated: AROS platform facts the engine depends on
