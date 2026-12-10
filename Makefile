@@ -155,10 +155,14 @@ build/linux-debug/obj/platform/rt/%.o: src/platform/rt/%.cpp
 
 # --- AROS cross-build (D31): toolchain only from the environment ---
 aros-precheck: | build/tools/kitty-lint
-	@sdk=`realpath "$(AROS_SDK_INCLUDE)" 2>/dev/null`; want=`realpath -m $(VK4A)/src/abi/v1/sdk/Developer/include`; \
+	@sdk=`realpath "$(AROS_SDK_INCLUDE)" 2>/dev/null`; \
+	 if [ -n "$(AROS_TREE)" ]; then want=`realpath -m $(AROS_TREE)/bin/pc-x86_64/AROS/Developer/include`; \
+	 else want=`realpath -m $(VK4A)/src/abi/v1/sdk/Developer/include`; fi; \
 	 if [ -z "$(AROS_SDK_INCLUDE)" ] || [ "$(AROS_ABI_EXPECT_MAJOR)" != 1 ] || [ -z "$$sdk" ] || [ "$$sdk" != "$$want" ]; then \
 	 printf 'stale SDK: %s\n' '$(AROS_SDK_INCLUDE)' 1>&2; exit 1; \
-	 fi
+	 fi; \
+	 if [ -n "$(AROS_TREE)" ]; then case `realpath "$(AROS_CXX)"` in `realpath $(AROS_TREE)`/*) ;; \
+	 *) printf 'compiler outside AROS_TREE: %s\n' '$(AROS_CXX)' 1>&2; exit 1 ;; esac; fi
 	@build/tools/kitty-lint src || exit 1
 	@s=src/platform/aros; ok=1; \
 	 if [ -d "$$s" ]; then for spec in \
