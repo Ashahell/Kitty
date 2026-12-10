@@ -488,3 +488,7 @@
 - Disposition: Update
 - Raw: raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md
 - Updated: M2 implementation status
+
+## [2026-12-10] ingest | M2 implementation status (8dd6a85 pushed)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-push-8dd6a85.md
