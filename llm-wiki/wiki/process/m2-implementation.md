@@ -1,7 +1,7 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -74,6 +74,21 @@ defect behind a wrong diagnosis.
 - **Not fixed:** the host test objects have no header dependencies, so a stale test binary can
   hide a header change.
 
+## M2a committed (2026-12-10)
+
+The re-run at `5f5670b` fixed the round's own scripts (pin, PASS count, verbatim census, a failed
+gate's `FAIL` line, a real EventSink plant) and reported `CENSUS chain ok gates=9 pass=9 fails=0 blocked=0`
+with 13/13 can-fail proofs; the review reproduced every gate. The owner committed the round as
+`7446904` (D98 tests, `kitty-hash --name`, `tests/replays/`, `make aros-m2`, the M2 runner step,
+`h7_compare.sh`), then restamped the corpus at it as `dadf22d`: only the 14 STAMP lines changed,
+every HASH identical. A stamp names the commit that produced it, never the commit that holds it.
+At `dadf22d` all 14 replay hashes verify (`replay checks: 14 cases, 0 failures`).
+
+The prompt now pins `dadf22d`. Owed before or during M2b: rebuild `build/m2/pkg` for every boot
+(`lane_run.sh` reuses a package it finds) and record the binaries' sha256; evidence lines that
+decide the verdict (S-limits records a `HASH` line, S-aros-m2 its own name); `h7_compare.sh`
+scratch files under `build/m2/` instead of `/tmp`.
+
 ## Owner decisions before M2b
 
 - The boot grant, after reviewing M2a.
@@ -84,7 +99,7 @@ defect behind a wrong diagnosis.
 > **Status: Outdated** (2026-12-10)
 > The SDK symlink is provisioned and the compiler is decided: the v1 gcc 10.5.0, the only AROS
 > compiler on the host (M2a review and EventSink fix, 2026-12-10). The boot grant and the items
-> below remain open.
+> below remain open; `BOOTS GRANTED` is 0 (M2a committed, 2026-12-10).
 - AGENTS.md puts Fork/Join at M2; the engine design puts M2 at "M1 on AROS unchanged". The prompt
   follows the design; see [open questions](open-questions.md).
 - The M1 human gate (three unassisted players) has not run.

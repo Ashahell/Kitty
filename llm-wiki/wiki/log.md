@@ -466,3 +466,11 @@
 - Updated: opencode dispatch lessons (M2a round section)
 
 ## [2026-12-10] lint | 4 fidelity suspects on the three touched pages (the metadata-date shape), 0 auto-fixed
+
+## [2026-12-10] ingest | M2 implementation status (M2a committed)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2a-commit.md
+- Updated: Kitty: Core Awakening — project overview (M2a committed; earlier M2 status marked Outdated)
+- Updated: opencode dispatch lessons (M2a re-run lessons)
+
+## [2026-12-10] lint | 2 fidelity suspects on the touched pages (the metadata-date shape), 0 auto-fixed
