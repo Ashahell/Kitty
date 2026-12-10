@@ -552,3 +552,8 @@
 ## [2026-12-10] ingest | Wiki branch practice (pushed at e8a5fd6)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-wiki-branch-push-e8a5fd6.md
+
+## [2026-12-10] ingest | AROS platform facts the engine depends on
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md
+- Updated: M2 implementation status
