@@ -64,7 +64,7 @@ static bool cell_blocked(const World& w, u32 cx, u32 cy, bool jumping) {
 // verb that opens it has been committed (§5.2 rows: mutex/sema/requester).
 // A gate occupies its cell; an empty slot has pos 0 (cell 0,0 is always a
 // border wall, so no gate can legitimately sit there).
-static u32 gate_at(const World& w, u32 cx, u32 cy) {
+u32 gate_at(const World& w, u32 cx, u32 cy) {
     u32 packed = cx | (cy << 16);
     for (u32 i = 0; i < MAX_GATES; i++) {
         if (w.gate[i].pos != 0 && w.gate[i].pos == packed) return i;
@@ -79,7 +79,7 @@ static u32 requester_at(const World& w, u32 cx, u32 cy) {
     return MAX_REQUESTERS;
 }
 
-static bool gate_open(const World& w, u32 gi) {
+bool gate_open(const World& w, u32 gi) {
     const GateRec& g = w.gate[gi];
     if (g.kind == G_SEMA) return g.count > 0;
     if (g.kind == G_MUTEX) return g.holders > 0;

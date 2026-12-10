@@ -1,0 +1,24 @@
+# D105 golden pocket room: 7x5, a full-height wall at x=3 splits off the right
+# pocket, goal (1,1). The pocket is unreachable (X, dir 0). Hand-checked.
+W 7
+H 5
+GRID
+#######
+#..#..#
+#..#..#
+#..#..#
+#######
+ENDGRID
+GOALS 1,1
+DIST
+X X X X X X X
+X 0 1 X X X X
+X 1 2 X X X X
+X 2 3 X X X X
+X X X X X X X
+DIR
+0 0 0 0 0 0 0
+0 0 8 0 0 0 0
+0 1 1 0 0 0 0
+0 1 1 0 0 0 0
+0 0 0 0 0 0 0

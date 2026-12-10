@@ -1,0 +1,401 @@
+// t-save — M3a D109. The codec refuses every non-canonical file, the two-slot
+// policy always keeps the newest valid generation, and a load never fills
+// Progress partially. File I/O runs under build/m3a/scratch-save.
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include "sim_types.h"
+#include "save.h"
+
+// The test supplies its own tiny platform file layer, so t-save is also a
+// self-contained AROS cross-build object (D110). The contract is the same as
+// platform/linux and platform/aros: pl_read_file allocates, plat_free releases.
+struct Plat { int unused; };
+
+bool pl_read_file(Plat&, const char* path, Buf* out) {
+    if (!path || !out) return false;
+    std::FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+    if (std::fseek(f, 0, SEEK_END) != 0) { std::fclose(f); return false; }
+    long sz = std::ftell(f);
+    if (sz < 0) { std::fclose(f); return false; }
+    std::rewind(f);
+    u8* d = (u8*)std::malloc((size_t)sz ? (size_t)sz : 1u);
+    if (!d) { std::fclose(f); return false; }
+    size_t got = std::fread(d, 1, (size_t)sz, f);
+    std::fclose(f);
+    out->data = d;
+    out->n = got;
+    out->cap = got;
+    return got == (size_t)sz;
+}
+
+bool pl_write_file(Plat&, const char* path, const void* data, size_t n) {
+    if (!path) return false;
+    std::FILE* f = std::fopen(path, "wb");
+    if (!f) return false;
+    size_t put = std::fwrite(data, 1, n, f);
+    std::fclose(f);
+    return put == n;
+}
+
+void plat_free(void* p) { std::free(p); }
+
+static Plat g_plat;
+
+static int g_fail = 0;
+static int g_checks = 0;
+
+static void check(bool ok, const char* what) {
+    g_checks++;
+    if (!ok) { g_fail++; std::printf("FAIL %s\n", what); }
+}
+
+static Progress mk(u64 flags, u32 stripes, u32 authors) {
+    Progress p;
+    p.flags = flags;
+    p.stripes = stripes;
+    p.authors = authors;
+    return p;
+}
+
+static bool same(const Progress& a, const Progress& b) {
+    return a.flags == b.flags && a.stripes == b.stripes && a.authors == b.authors;
+}
+
+static u64 fnv(const char* p, u32 n) {
+    u64 h = FNV_OFFSET;
+    for (u32 i = 0; i < n; i++) {
+        h ^= (u64)(u8)p[i];
+        h *= FNV_PRIME;
+    }
+    return h;
+}
+
+static void app(char* b, u32* p, const char* s) {
+    while (*s) b[(*p)++] = *s++;
+}
+
+static void app_hex(char* b, u32* p, u64 v) {
+    static const char hx[] = "0123456789abcdef";
+    for (u32 i = 0; i < 16; i++) b[(*p)++] = hx[(v >> ((15u - i) * 4u)) & 0xFu];
+}
+
+// Build a six-line file with arbitrary (possibly invalid) field spellings.
+// The sum is always recomputed over the raw bytes, so a refusal case fails for
+// the field under test and not by accident on a bad checksum.
+static u32 build_file(char* out, u32 cap, const char* magic, const char* gen,
+                      const char* flags, const char* stripes, const char* authors) {
+    u32 p = 0;
+    app(out, &p, magic); out[p++] = '\n';
+    app(out, &p, "gen "); app(out, &p, gen); out[p++] = '\n';
+    app(out, &p, "flags "); app(out, &p, flags); out[p++] = '\n';
+    app(out, &p, "stripes "); app(out, &p, stripes); out[p++] = '\n';
+    app(out, &p, "authors "); app(out, &p, authors); out[p++] = '\n';
+    u64 sum = fnv(out, p);
+    app(out, &p, "sum "); app_hex(out, &p, sum); out[p++] = '\n';
+    if (p > cap) return 0;
+    return p;
+}
+
+static const char* k_root = "build/m3a/scratch-save";
+
+static bool slot_path(char* out, u32 cap, const char* name) {
+    const char* mid = "/Saves/Kitty/v1/";
+    u32 p = 0;
+    const char* a = k_root;
+    while (*a) { if (p + 1 >= cap) return false; out[p++] = *a++; }
+    while (*mid) { if (p + 1 >= cap) return false; out[p++] = *mid++; }
+    while (*name) { if (p + 1 >= cap) return false; out[p++] = *name++; }
+    out[p] = 0;
+    return true;
+}
+
+static bool read_slot_file(const char* name, char* out, u32 cap, u32* n) {
+    char path[256];
+    if (!slot_path(path, sizeof path, name)) return false;
+    Buf b;
+    b.data = 0; b.n = 0; b.cap = 0;
+    if (!pl_read_file(g_plat, path, &b)) return false;
+    if (b.n > cap) { if (b.data) plat_free(b.data); return false; }
+    std::memcpy(out, b.data, b.n);
+    *n = (u32)b.n;
+    if (b.data) plat_free(b.data);
+    return true;
+}
+
+static bool write_slot_file(const char* name, const char* data, u32 n) {
+    char path[256];
+    if (!slot_path(path, sizeof path, name)) return false;
+    return pl_write_file(g_plat, path, data, n);
+}
+
+static bool decode_file(const char* name, Progress* p, u32* gen) {
+    char buf[SV_MAX_BYTES];
+    u32 n = 0;
+    if (!read_slot_file(name, buf, sizeof buf, &n)) return false;
+    return sv_decode(buf, n, p, gen) == 0;
+}
+
+static void refuses(const char* what, const char* buf, u32 n, u32 line) {
+    Progress sentinel = mk(0xA5A5A5A5A5A5A5A5ull, 0xDEADBEEFu, 0xFEEDFACEu);
+    Progress got = sentinel;
+    u32 gen = 0x12345678u;
+    u32 rc = sv_decode(buf, n, &got, &gen);
+    check(rc == line, what);
+    check(same(got, sentinel) && gen == 0x12345678u,
+          "D109 decode: a refused file never writes Progress or gen");
+    if (rc != line)
+        std::printf("  %s: got line %u want %u\n", what, rc, line);
+}
+
+int main() {
+    Progress p = mk(0x0123456789abcdefull, 305419896u, 2596069104u);
+    char canonical[SV_MAX_BYTES];
+    u32 clen = sv_encode(p, 42, canonical, sizeof canonical);
+    check(clen > 0, "D109 encode: a valid Progress encodes");
+
+    // --- round trip and canonical shape ------------------------------------
+    {
+        Progress q = mk(0, 0, 0);
+        u32 gen = 0;
+        check(sv_decode(canonical, clen, &q, &gen) == 0,
+              "D109 round trip: decode accepts what encode wrote");
+        check(same(p, q) && gen == 42, "D109 round trip: every field and gen survive");
+        check(clen >= 6 && std::memcmp(canonical, "KSAVE 1\ngen 42\nflags ", 20) == 0,
+              "D109 format: line order and lowercase hex are canonical");
+        check(canonical[clen - 1] == '\n', "D109 format: the sixth line ends in LF");
+        char small[8];
+        check(sv_encode(p, 42, small, (u32)sizeof small) == 0,
+              "D109 encode: a short buffer is refused");
+        Progress q2 = mk(0, 0, 0);
+        u32 g2 = 0;
+        check(sv_decode(canonical, clen - 1, &q2, &g2) == 6,
+              "D109 decode: a missing final LF is refused on line 6");
+    }
+
+    // --- every refusal, one case each --------------------------------------
+    {
+        char b[SV_MAX_BYTES + 32];
+        refuses("D109 decode: bad magic is refused on line 1",
+                b, build_file(b, sizeof b, "KSAVE 2", "5", "0123456789abcdef",
+                              "1", "2"), 1);
+        refuses("D109 decode: leading zero gen is refused on line 2",
+                b, build_file(b, sizeof b, "KSAVE 1", "05", "0123456789abcdef",
+                              "1", "2"), 2);
+        refuses("D109 decode: out-of-range gen is refused on line 2",
+                b, build_file(b, sizeof b, "KSAVE 1", "4294967296", "0123456789abcdef",
+                              "1", "2"), 2);
+        refuses("D109 decode: non-decimal gen is refused on line 2",
+                b, build_file(b, sizeof b, "KSAVE 1", "5x", "0123456789abcdef",
+                              "1", "2"), 2);
+        refuses("D109 decode: upper-case flags are refused on line 3",
+                b, build_file(b, sizeof b, "KSAVE 1", "5", "0123456789ABCDEF",
+                              "1", "2"), 3);
+        refuses("D109 decode: a short flags field is refused on line 3",
+                b, build_file(b, sizeof b, "KSAVE 1", "5", "1234",
+                              "1", "2"), 3);
+        refuses("D109 decode: leading zero stripes is refused on line 4",
+                b, build_file(b, sizeof b, "KSAVE 1", "5", "0123456789abcdef",
+                              "01", "2"), 4);
+        refuses("D109 decode: out-of-range stripes is refused on line 4",
+                b, build_file(b, sizeof b, "KSAVE 1", "5", "0123456789abcdef",
+                              "4294967296", "2"), 4);
+        refuses("D109 decode: leading zero authors is refused on line 5",
+                b, build_file(b, sizeof b, "KSAVE 1", "5", "0123456789abcdef",
+                              "1", "02"), 5);
+        // CR in a line, with a recomputed sum so only the CR is wrong
+        refuses("D109 decode: CR in a line is refused on that line",
+                b, build_file(b, sizeof b, "KSAVE 1", "5\r", "0123456789abcdef",
+                              "1", "2"), 2);
+
+        // bad sum: canonical text with one sum digit changed
+        char bad[SV_MAX_BYTES];
+        std::memcpy(bad, canonical, clen);
+        u32 sum_at = clen - 17;   // first hex digit after "sum "
+        bad[sum_at] = (bad[sum_at] == '0') ? '1' : '0';
+        refuses("D109 decode: a bad sum is refused on line 6", bad, clen, 6);
+
+        // extra line and trailing byte
+        std::memcpy(b, canonical, clen);
+        std::memcpy(b + clen, "extra\n", 6);
+        refuses("D109 decode: an extra line is refused on line 7", b, clen + 6, 7);
+        std::memcpy(b, canonical, clen);
+        b[clen] = 'x';
+        refuses("D109 decode: a trailing byte is refused on line 7", b, clen + 1, 7);
+
+        // reordered gen and flags lines
+        {
+            const char* p1 = canonical;
+            const char* p2 = (const char*)std::memchr(p1, '\n', clen) + 1;
+            const char* p3 = (const char*)std::memchr(p2, '\n', clen - (u32)(p2 - p1)) + 1;
+            const char* p4 = (const char*)std::memchr(p3, '\n', clen - (u32)(p3 - p1)) + 1;
+            u32 n = 0;
+            std::memcpy(b, p1, (size_t)(p2 - p1)); n += (u32)(p2 - p1);
+            std::memcpy(b + n, p3, (size_t)(p4 - p3)); n += (u32)(p4 - p3);
+            std::memcpy(b + n, p2, (size_t)(p3 - p2)); n += (u32)(p3 - p2);
+            std::memcpy(b + n, p4, (size_t)(canonical + clen - p4)); n += (u32)(canonical + clen - p4);
+            refuses("D109 decode: reordered lines are refused on line 2", b, n, 2);
+        }
+        // missing gen line
+        {
+            const char* p1 = canonical;
+            const char* p2 = (const char*)std::memchr(p1, '\n', clen) + 1;
+            const char* p3 = (const char*)std::memchr(p2, '\n', clen - (u32)(p2 - p1)) + 1;
+            u32 n = 0;
+            std::memcpy(b, p1, (size_t)(p2 - p1)); n += (u32)(p2 - p1);
+            std::memcpy(b + n, p3, (size_t)(canonical + clen - p3)); n += (u32)(canonical + clen - p3);
+            // Dropping any one of the first five lines shifts the rest up, so
+            // the first absent line is 6; the decoder refuses there.
+            refuses("D109 decode: a missing line is refused on line 6", b, n, 6);
+        }
+        // empty file
+        refuses("D109 decode: an empty file is refused on line 1", b, 0, 1);
+    }
+
+    // --- sv_pick: newest valid, equal picks a, none is a refusal ------------
+    check(sv_pick(false, 0, false, 0) == SV_NONE,
+          "D109 pick: no valid slot is a refusal");
+    check(sv_pick(true, 3, false, 0) == SV_A && sv_pick(false, 0, true, 3) == SV_B,
+          "D109 pick: a single valid slot wins");
+    check(sv_pick(true, 7, true, 7) == SV_A,
+          "D109 pick: equal generations pick a");
+    check(sv_pick(true, 7, true, 8) == SV_B && sv_pick(true, 9, true, 8) == SV_A,
+          "D109 pick: the newest generation wins");
+
+    // --- file policy under the scratch root --------------------------------
+    int sys = std::system("rm -rf build/m3a/scratch-save && "
+                          "mkdir -p build/m3a/scratch-save/Saves/Kitty/v1");
+    check(sys == 0, "D109 file: the scratch save root is created");
+    g_plat.unused = 0;
+    Plat& pl = g_plat;
+
+    {
+        Progress p1 = mk(1, 11, 111);
+        Progress p2 = mk(2, 22, 222);
+        Progress p3 = mk(3, 33, 333);
+        check(sv_save(pl, k_root, p1), "D109 save: the first save succeeds");
+        Progress ra = mk(0, 0, 0);
+        u32 ga = 0;
+        check(decode_file("progress.a", &ra, &ga) && ga == 1 && same(ra, p1),
+              "D109 save: with no valid slot the first save writes slot a at gen 1");
+        Progress cur = mk(0, 0, 0);
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, p1),
+              "D109 load: the first save loads back");
+
+        check(sv_save(pl, k_root, p2), "D109 save: the second save succeeds");
+        Progress rb = mk(0, 0, 0);
+        u32 gb = 0;
+        check(decode_file("progress.b", &rb, &gb) && gb == 2 && same(rb, p2),
+              "D109 save: the second save writes the other slot at the next gen");
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, p2),
+              "D109 load: the newest valid slot loads");
+
+        check(sv_save(pl, k_root, p3), "D109 save: the third save succeeds");
+        check(decode_file("progress.a", &ra, &ga) && ga == 3 && same(ra, p3),
+              "D109 save: the slot policy alternates at gen 3");
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, p3),
+              "D109 load: gen 3 is newest");
+    }
+
+    // --- equal generations: a wins, the next save goes to b -----------------
+    {
+        std::system("rm -rf build/m3a/scratch-save && "
+                    "mkdir -p build/m3a/scratch-save/Saves/Kitty/v1");
+        Progress pa = mk(0xAA, 1, 1), pb = mk(0xBB, 2, 2), pc = mk(0xCC, 3, 3);
+        char buf[SV_MAX_BYTES];
+        u32 na = sv_encode(pa, 7, buf, sizeof buf);
+        check(write_slot_file("progress.a", buf, na), "D109 equal gen: slot a is written");
+        u32 nb = sv_encode(pb, 7, buf, sizeof buf);
+        check(write_slot_file("progress.b", buf, nb), "D109 equal gen: slot b is written");
+        Progress cur = mk(0, 0, 0);
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, pa),
+              "D109 equal gen: load picks slot a");
+        check(sv_save(pl, k_root, pc), "D109 equal gen: the next save succeeds");
+        u32 gb = 0;
+        Progress rb = mk(0, 0, 0);
+        check(decode_file("progress.b", &rb, &gb) && gb == 8 && same(rb, pc),
+              "D109 equal gen: the next save writes b at gen 8");
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, pc),
+              "D109 equal gen: the new gen 8 loads");
+    }
+
+    // --- both slots bad: refusal, no partial Progress ----------------------
+    {
+        std::system("rm -rf build/m3a/scratch-save && "
+                    "mkdir -p build/m3a/scratch-save/Saves/Kitty/v1");
+        const char* junk = "garbage\n";
+        check(write_slot_file("progress.a", junk, 8), "D109 both-bad: slot a is written");
+        check(write_slot_file("progress.b", junk, 8), "D109 both-bad: slot b is written");
+        Progress sentinel = mk(0x1111111111111111ull, 2, 3);
+        Progress cur = sentinel;
+        SvError err;
+        std::memset(&err, 0, sizeof err);
+        check(!sv_load(pl, k_root, &cur, &err),
+              "D109 both-bad: a load with no valid slot is refused");
+        check(same(cur, sentinel), "D109 both-bad: a refused load never fills Progress");
+        check(err.line != 0 && std::strcmp(err.file, "progress.a") == 0,
+              "D109 both-bad: SvError names the file and line for the Guru report");
+    }
+
+    // --- torn write: every truncation is refused, the other slot still loads
+    {
+        std::system("rm -rf build/m3a/scratch-save && "
+                    "mkdir -p build/m3a/scratch-save/Saves/Kitty/v1");
+        Progress oldp = mk(0x1111, 1, 1), newp = mk(0x2222, 2, 2);
+        check(sv_save(pl, k_root, oldp), "D109 torn: the old slot is saved");
+        check(sv_save(pl, k_root, newp), "D109 torn: the newest slot is saved");
+        char full[SV_MAX_BYTES];
+        u32 n = sv_encode(newp, 2, full, sizeof full);
+        check(n > 0, "D109 torn: the newest file encodes");
+        u32 refused = 0, old_loaded = 0;
+        for (u32 k = 0; k < n; k++) {
+            Progress q = mk(0, 0, 0);
+            u32 g = 0;
+            if (sv_decode(full, k, &q, &g) != 0) refused++;
+            check(write_slot_file("progress.b", full, k), "D109 torn: the truncated slot is written");
+            Progress cur = mk(0, 0, 0);
+            if (sv_load(pl, k_root, &cur, 0) && same(cur, oldp)) old_loaded++;
+        }
+        check(refused == n, "D109 torn: every truncation of a valid file is refused");
+        check(old_loaded == n, "D109 torn: the other slot still loads at every truncation");
+        check(write_slot_file("progress.b", full, n), "D109 torn: the newest slot is restored");
+        Progress cur = mk(0, 0, 0);
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, newp),
+              "D109 torn: after the restore the newest slot loads again");
+    }
+
+    // --- generation 0xFFFFFFFE then the refused 0xFFFFFFFF save -------------
+    {
+        std::system("rm -rf build/m3a/scratch-save && "
+                    "mkdir -p build/m3a/scratch-save/Saves/Kitty/v1");
+        Progress pa = mk(0xAAAA, 4, 4), pb = mk(0xBBBB, 5, 5), pc = mk(0xCCCC, 6, 6);
+        char buf[SV_MAX_BYTES];
+        u32 n = sv_encode(pa, 0xFFFFFFFEu, buf, sizeof buf);
+        check(n > 0 && write_slot_file("progress.a", buf, n),
+              "D109 max gen: a valid 0xFFFFFFFE slot is planted");
+        check(sv_save(pl, k_root, pb), "D109 max gen: the save to 0xFFFFFFFF succeeds");
+        Progress rb = mk(0, 0, 0);
+        u32 gb = 0;
+        check(decode_file("progress.b", &rb, &gb) && gb == 0xFFFFFFFFu && same(rb, pb),
+              "D109 max gen: the new slot carries 0xFFFFFFFF");
+        char before[SV_MAX_BYTES];
+        u32 before_n = 0;
+        check(read_slot_file("progress.b", before, sizeof before, &before_n),
+              "D109 max gen: the 0xFFFFFFFF slot is readable");
+        check(!sv_save(pl, k_root, pc),
+              "D109 max gen: a newest of 0xFFFFFFFF refuses the next save");
+        char after[SV_MAX_BYTES];
+        u32 after_n = 0;
+        check(read_slot_file("progress.b", after, sizeof after, &after_n) &&
+              before_n == after_n && std::memcmp(before, after, before_n) == 0,
+              "D109 max gen: a refused save leaves the newest slot untouched");
+        Progress cur = mk(0, 0, 0);
+        check(sv_load(pl, k_root, &cur, 0) && same(cur, pb),
+              "D109 max gen: the 0xFFFFFFFF slot still loads");
+    }
+
+    std::printf("t-save checks=%d fails=%d\n", g_checks, g_fail);
+    std::printf(g_fail ? "FAIL t-save\n" : "PASS t-save\n");
+    return g_fail ? 1 : 0;
+}

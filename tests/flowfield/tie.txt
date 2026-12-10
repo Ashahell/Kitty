@@ -1,0 +1,21 @@
+# D105 golden tie room: 5x4, goal (2,1). At (1,2) N and E are both dist 1;
+# the N neighbour must win. Hand-checked.
+W 5
+H 4
+GRID
+#####
+#...#
+#...#
+#####
+ENDGRID
+GOALS 2,1
+DIST
+X X X X X
+X 1 0 1 X
+X 2 1 2 X
+X X X X X
+DIR
+0 0 0 0 0
+0 2 0 8 0
+0 1 1 1 0
+0 0 0 0 0

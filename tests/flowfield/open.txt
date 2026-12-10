@@ -1,0 +1,20 @@
+# D105 golden open room: 6x4, border walls, goal (1,1). Hand-checked.
+W 6
+H 4
+GRID
+######
+#....#
+#....#
+######
+ENDGRID
+GOALS 1,1
+DIST
+X X X X X X
+X 0 1 2 3 X
+X 1 2 3 4 X
+X X X X X X
+DIR
+0 0 0 0 0 0
+0 0 8 8 8 0
+0 1 1 1 1 0
+0 0 0 0 0 0
