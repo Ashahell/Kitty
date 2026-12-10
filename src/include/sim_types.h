@@ -347,9 +347,11 @@ void snap_discard_recordings_after(SnapRing&, TickId);
 // ---------------------------------------------------------------------------
 // input/ interface (§3.2).
 // ---------------------------------------------------------------------------
-void in_poll(Input&, PlatEvents*);
-bool in_next(Input&, InputLine* out);
-u32  in_pie(Input&, PieResult* out);
+// `struct Input`: on AROS <proto/dos.h> declares a function Input() that hides
+// the bare type name, so these spell the elaborated type.
+void in_poll(struct Input&, PlatEvents*);
+bool in_next(struct Input&, InputLine* out);
+u32  in_pie(struct Input&, PieResult* out);
 
 // ---------------------------------------------------------------------------
 // level/ interface (§3.2). RoomBin is the compiled binary room; InputLog a

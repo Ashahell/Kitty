@@ -284,13 +284,16 @@ aros-pkg: build/aros/kitty build/aros-debug/kitty $(SHADERS) | aros-precheck bui
 	@if [ -e tests/aros/m0b-run.aros ]; then cp -f tests/aros/*.aros build/aros-pkg/; else echo "aros-pkg: guest scripts are missing (W4 adds tests/aros/ in a later phase; package ships what it has)"; fi
 	@( cd build/aros-pkg && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256 )
 
+# r12 gate counts stale `mov %rax,%r12` sites in OUR objects ($^) only: the
+# v1 SDK glue linked in (CallHook, ___showerror, DupFH) carries 3 it cannot fix.
 aros-gate = @tt=`$(AROS_READELF) -h $@ | awk '/^  Type:/{print $$2}'`; \
 	 oo=`$(AROS_READELF) -h $@ | awk -F: '/OS\/ABI/{gsub(/ /,"",$$2);print $$2}'`; \
 	 aa=`$(AROS_READELF) -h $@ | grep 'ABI Version' | awk '{print $$NF}'`; \
 	 uu=`$(AROS_READELF) -s -W $@ | awk '$$5=="GLOBAL" && $$7=="UND" && $$8!=""' | wc -l`; \
-	 rr=`$(AROS_OBJDUMP) -d $@ | grep -cE 'movq?[[:space:]]+%rax,[[:space:]]*%r12'; :`; \
-	 echo "aros-gates: type=$$tt osabi=$$oo abi=$$aa und=$$uu r12=$$rr"; \
-	 if [ "$$rr" != 0 ]; then echo "GATE FAIL: $$rr stale-r12 call sites" 1>&2; exit 1; fi; \
+	 rr=`$(AROS_OBJDUMP) -d $(filter %.o,$^) | grep -cE 'movq?[[:space:]]+%rax,[[:space:]]*%r12'; :`; \
+	 rs=`$(AROS_OBJDUMP) -d $@ | grep -cE 'movq?[[:space:]]+%rax,[[:space:]]*%r12'; :`; \
+	 echo "aros-gates: type=$$tt osabi=$$oo abi=$$aa und=$$uu r12=$$rr (linked image $$rs; SDK glue exempt)"; \
+	 if [ "$$rr" != 0 ]; then echo "GATE FAIL: $$rr stale-r12 call sites in our objects" 1>&2; exit 1; fi; \
 	 if [ "$$tt" != REL ] || [ "$$oo" != AROS ] || [ "$$aa" != 1 ] || [ "$$uu" != 0 ]; then exit 1; fi
 
 build/tests/obj/vk_ctx.o: src/render/vk_ctx.cpp
