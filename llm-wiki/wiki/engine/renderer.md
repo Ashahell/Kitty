@@ -1,7 +1,7 @@
 # Renderer
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Engine design delta proposal, 2026-12-10
-> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md)
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Engine design delta proposal, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
+> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -45,9 +45,9 @@ Why it matters: the loader comment (`vk_aros_loader.c:419`–`:421`) records tha
 - **[S85]:** measured one depth-bias test with a pixel-count metric (`diff=153600` for both bias signs); "it is not a bit-exactness proof".
 - **AROS presented-pixel proof:** `ReadPixelArray` (cybergraphics, LVO −160) from the window RastPort, at 320×256 with `RECTFMT_BGRA32`; otherwise the gate is BLOCKED.
 
-## Splat maps (proposed, 2026-12-10)
+## Splat maps (accepted, 2026-12-10; not implemented)
 
-A delta for owner review proposes splat maps on L4 only: an RGBA8 splat with 4 layers in one 2D-array image, "composited once at room load" so that lavapipe pays one sample per floor fragment. It also proposes a per-cell look-region mask for the Ch5 composite. L1–L3 keep vertex palette indices, with an optional per-cell material index baked in at room build. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+A delta for owner review proposes splat maps on L4 only: an RGBA8 splat with 4 layers in one 2D-array image, "composited once at room load" so that lavapipe pays one sample per floor fragment. It also proposes a per-cell look-region mask for the Ch5 composite. L1–L3 keep vertex palette indices, with an optional per-cell material index baked in at room build. The owner settled it on 2026-12-10: "L4 only", and "Bake at load" on both tiers. A live NVK blend stays deferred. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
 
 ## See Also
 

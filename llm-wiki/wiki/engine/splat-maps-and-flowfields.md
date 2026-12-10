@@ -1,12 +1,12 @@
-# Splat maps and flowfields (proposed delta)
+# Splat maps and flowfields (accepted delta)
 
-> Sources: Engine design delta proposal, 2026-12-10; Flowfield and splat research notes, 2026-12-10; F4 goal-field implementation record, 2026-12-10
-> Raw: [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Research notes](../../raw/engine-design/2026-12-10-flowfield-splat-research-notes.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md)
+> Sources: Engine design delta proposal, 2026-12-10; Flowfield and splat research notes, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
+> Raw: [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Research notes](../../raw/engine-design/2026-12-10-flowfield-splat-research-notes.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
 > Updated: 2026-12-10
 
 ## Overview
 
-On 2026-12-10 the owner asked: "where possible, we should use splat maps and flowfields." The answer is a design delta for owner review in `Docs/Development/kitty_engine_delta_splat_flowfield.md`, not implemented; `src/` is unchanged. `Docs/` is gitignored, so the raw copy is the committed record. In short, flowfields go in the sim wherever many agents share a few goals on the room grid, and splat maps go in the renderer on L4 only. L1–L3 get a per-cell material index baked into vertex palette indices instead.
+On 2026-12-10 the owner asked: "where possible, we should use splat maps and flowfields." The answer is a design delta for owner review in `Docs/Development/kitty_engine_delta_splat_flowfield.md`, not implemented; `src/` is unchanged. `Docs/` is gitignored, so the raw copy is the committed record. In short (accepted by the owner, 2026-12-10), flowfields go in the sim wherever many agents share a few goals on the room grid, and splat maps go in the renderer on L4 only. L1–L3 get a per-cell material index baked into vertex palette indices instead.
 
 ## Candidate sites
 
@@ -14,7 +14,7 @@ On 2026-12-10 the owner asked: "where possible, we should use splat maps and flo
 |---|---|---|---|
 | F1 | Hub Nybbles | one field per hub place, all residents read it | M3 (hub v0) |
 | F2 | *Marchers* disk FF #1154 | one field per job site | M4 |
-| F3 | new `seeker` entity kind | crowd or chaser toward the player or a pad; new grammar and `EntKind` | only if a chapter asks (owner call) |
+| F3 | new `seeker` entity kind | crowd or chaser toward the player or a pad; new grammar and `EntKind` | **"Not now"**: only if a chapter's design asks for chasers or crowds |
 | F4 | `kitty-cc` / `kitty-solve` | one BFS distance field from `WIN` = PAR lower bound and A\* heuristic | **done** `0b559fc` (owner: "Yes, tools first") |
 | F5 | hint overlay | draw the F4 field | defer |
 | S1 | L4 floors (Ch4 Garden) | RGBA8 splat, 4 layers in one 2D-array image, composited once at room load | with E3, before Ch4 art |
@@ -38,12 +38,14 @@ Not changed: FORK clones stay input replays ("a clone that followed a field woul
 - The blend is baked at room load on both tiers, so lavapipe pays one sample per floor fragment and NVK shows the same look. No source measured splat cost on a software rasteriser.
 - The format is core Vulkan (RGBA8 splat plus a 2D-array layer image). No extension is needed, and the engine design's feature floor does not change.
 
-## Owner decisions asked
+## Owner decisions (all settled 2026-12-10)
 
-1. Is a `seeker`/crowd kind wanted in any chapter (F3)?
-2. Splat on L4 only, with a baked material index on L1–L3?
-3. Bake at load on both tiers, or a live blend on NVK?
-4. F4 in the host tools first? **Decided 2026-12-10: "Yes, tools first".** Decisions 1–3 stay open.
+The delta is accepted. Only F4 is implemented; the rest is accepted but not implemented.
+
+1. F3 `seeker` kind: **"Not now".** Flowfields stay limited to the hub (F1), *Marchers* (F2) and the host tools (F4). A seeker comes back only if a chapter's design asks for chasers or crowds.
+2. Splat scope: **"L4 only".** Texture splats go on L4 floors and the Ch5 look-region mask (S1, S2). L1–L3 get the optional per-cell `MATERIAL` index, baked into vertex palette indices (S3).
+3. Splat blend: **"Bake at load"** on both tiers. A live NVK blend stays on the defer list.
+4. **"Yes, tools first"** (F4, done in `0b559fc`).
 
 ## F4 shipped in the host tools (2026-12-10, `0b559fc`)
 

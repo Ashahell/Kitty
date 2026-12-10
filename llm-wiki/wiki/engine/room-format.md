@@ -1,7 +1,7 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md)
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -44,9 +44,9 @@ Rooms are written as text and compiled on the host. `kitty-cc` validates a room 
 
 `kitty-cc` now builds the goal-distance field (an integer BFS from WIN) and refuses a room whose PAR is below it, or whose WIN is unreachable, with the Guru line at the PAR line: `Software Failure. tests/rooms-bad/bad_par_below_bound.room:5: PAR 32 below goal-distance bound 40`. The same field is the solver's A* bound. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
 
-## Proposed extensions (2026-12-10, not implemented)
+## Extensions (2026-12-10; accepted or deferred, not implemented)
 
-The splat/flowfield delta proposes an optional `MATERIAL` grid block (one material index per cell, render-only, baked into vertex palette indices) and, only if a chapter asks for it, an entity line `ENTITY id nybble seek goal=player|pad:<id> speed=` that reads a shared flowfield. Existing rooms and their hashes would be unchanged. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+The splat/flowfield delta proposes an optional `MATERIAL` grid block (one material index per cell, render-only, baked into vertex palette indices) and, only if a chapter asks for it, an entity line `ENTITY id nybble seek goal=player|pad:<id> speed=` that reads a shared flowfield. Existing rooms and their hashes would be unchanged. The owner accepted the `MATERIAL` block for L1–L3 (S3) and deferred `seek` ("Not now") on 2026-12-10. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
 
 ## See Also
 

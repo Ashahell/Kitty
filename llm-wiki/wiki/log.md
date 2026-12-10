@@ -594,3 +594,10 @@
 - Raw: raw/process/2026-12-10-f4-goal-field-tools.md
 - Updated: Room format
 - Updated: Open owner questions
+
+## [2026-12-10] ingest | Splat maps and flowfields (owner decisions 1–3)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md
+- Updated: Renderer
+- Updated: Room format
+- Updated: Open owner questions
