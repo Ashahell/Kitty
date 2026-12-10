@@ -1,7 +1,7 @@
 # M1 implementation status
 
-> Sources: M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; M1 line budgets, and proof the cross-check can fail, 2026-12-09; M1 review fixes, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
-> Raw: [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [M1 line budgets, and proof the cross-check can fail](../../raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M1 host implementation session record, 2026-12-09; M1 wrap-up operational findings, 2026-12-09; The AROS v1 cross-toolchain is on this host, 2026-12-09; The M1 AROS cross-check became a repo gate, 2026-12-09; M1 line budgets, and proof the cross-check can fail, 2026-12-09; M1 review fixes, 2026-12-09; Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 wrap-up operational findings](../../raw/process/2026-12-09-m1-wrap-operational-2.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [The M1 AROS cross-check became a repo gate](../../raw/process/2026-12-09-m1-aros-crosscheck-script-2.md); [M1 line budgets, and proof the cross-check can fail](../../raw/process/2026-12-09-m1-budgets-and-crosscheck-can-fail-2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
 > Updated: 2026-12-09
 
 ## Overview
@@ -117,7 +117,13 @@ Left open as design questions: `input/` drops `PEV_AXIS` joystick events, and `V
 spends a permit on top of the one spent on entering. `kitty-lint` matches comments and
 substrings (`new ` hits L7, `constexpr` hits L3 in the sim directories).
 
+## M2 handoff (2026-12-09)
+
+The M2 dispatch prompt is written and pins `86f53cd`; it adds D98, the M1 review's testing rule, as a delta. See [M2 implementation status](m2-implementation.md).
+
 ## See Also
+
+- [M2 implementation status](m2-implementation.md)
 
 - [M0 implementation status](m0-implementation.md)
 - [Determinism and snapshots](../engine/determinism-and-snapshots.md)
