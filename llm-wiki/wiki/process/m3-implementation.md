@@ -1,0 +1,53 @@
+# M3 implementation status
+
+> Sources: M3a Harness2 run and commit, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
+> Updated: 2026-12-10
+
+## Overview
+
+M3 is the Chapter 1 vertical slice (engine design rev 5 §12: `assets/` skin v0, `ui/`, palette
+pass, save tree, disk `Boing!`). Its art-dependent parts wait for an owner decision, so it is
+built in host-only rounds first, each dispatched to OpenCode through Harness2 with
+`BOOTS GRANTED: 0`.
+
+## M3a — flowfield core and two-slot save (committed `4e75ff2`)
+
+- Deltas D105–D110: the integer flowfield module (multi-source BFS, N, E, S, W ties), the D106
+  export of `gate_at`/`gate_open`, the `FfCache` outside `World`, the `KSAVE 1` two-slot save
+  (`sv_encode`/`sv_decode`/`sv_pick`/`sv_save`/`sv_load`), and the `aros-m3a` cross-build.
+- Harness2 run (`opencode/big-pickle`): 11/11 PASS, reproduced independently (46 HASH lines
+  identical, all 14 corpus replays `MATCH`, `AROS-M3A PASS` at `und=0 r12=0`).
+- Review fixes before the commit: the cache builds straight into its slot (no ~48 KiB
+  `FlowField` on the stack) and a refused rebuild empties the field; `t-flowfield checks=93
+  fails=0`.
+- A second, uncommitted M3a written by the OpenCode desktop app outside the sandbox was found in
+  `main`'s tree; the owner chose the Harness2 patch, and the other copy sits on the local branch
+  `m3a-desktop-backup` (`3ce7cf6`, not pushed).
+
+## M3b — the save tree on disk (dispatched 2026-12-10)
+
+Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path join gives
+`PROGDIR:/Saves` on AROS (the parent of the program's directory); t-save needs a shell.
+
+- D111 `pl_make_dir`/`pl_delete_file` in new `src/platform/{linux,aros}/fs.cpp`; D112 `sv_path`
+  (no `/` after a root ending in `:` or `/`); D113 `sv_save` creates the three levels, never the
+  root; D114 t-save without `std::system`, with fresh-install and refusal cases; D115 the links.
+- The prompt requires the relevant skills, both llm-wikis (Kitty and Vulkan4AROS), source or web
+  research with citations, and the Vulkan4AROS audit as gate S-v4a (baseline `4 error(s), 0
+  warning(s)`, all outside Kitty). 12 gates; HEAD pinned at `1765eb5`.
+- Status: running in Harness2 at the time of writing; nothing applied to `main`.
+
+## Open
+
+- Running `t-flowfield` and `t-save` on the AROS guest (and adding the `HASH flowfield.*` cases to
+  H7) needs a boot grant.
+- Hub v0 (the first reader of the flowfield), the cutscene player and the L4 test room are not
+  started.
+
+## See Also
+
+- [M2 implementation status](m2-implementation.md)
+- [Saves and settings](../engine/saves-and-settings.md)
+- [Splat maps and flowfields (accepted delta)](../engine/splat-maps-and-flowfields.md)
+- [opencode dispatch lessons](opencode-dispatch-lessons.md)

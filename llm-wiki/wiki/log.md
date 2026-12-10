@@ -629,3 +629,10 @@
 ## [2026-12-10] ingest | Wiki branch practice (main pushed at 46666fc)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-main-push-46666fc.md
+
+## [2026-12-10] ingest | M3 implementation status
+- Disposition: New
+- Raw: raw/reviews/2026-12-10-m3a-harness2-run-committed.md
+- Raw: raw/dispatch/2026-12-10-m3b-host-prompt.md
+- Updated: Saves and settings
+- Updated: M2 implementation status

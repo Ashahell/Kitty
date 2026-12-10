@@ -167,6 +167,7 @@ The rebuilt CD boots: the agent answered in 31–36 s on all three boots (ledger
 - [Wiki branch practice](wiki-branch-practice.md)
 
 - [M1 implementation status](m1-implementation.md)
+- [M3 implementation status](m3-implementation.md)
 - [AROS platform facts](../platform/aros-platform-facts.md)
 - [opencode dispatch lessons](opencode-dispatch-lessons.md)
 - [Determinism and snapshots](../engine/determinism-and-snapshots.md)
