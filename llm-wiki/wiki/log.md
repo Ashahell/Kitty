@@ -474,3 +474,7 @@
 - Updated: opencode dispatch lessons (M2a re-run lessons)
 
 ## [2026-12-10] lint | 2 fidelity suspects on the touched pages (the metadata-date shape), 0 auto-fixed
+
+## [2026-12-10] ingest | opencode dispatch lessons (Harness2 or a plain run)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-harness2-or-plain-run.md
