@@ -1,7 +1,7 @@
 # Wiki branch practice
 
-> Sources: Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Owner decision on push records, 2026-12-10; Wiki branch pushed at 1793d86, 2026-12-10
-> Raw: [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Push records at the merge](../../raw/process/2026-12-10-wiki-push-records-at-merge.md); [Pushed at 1793d86](../../raw/process/2026-12-10-wiki-branch-push-1793d86.md)
+> Sources: Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Owner decision on push records, 2026-12-10; Wiki branch pushed at 1793d86, 2026-12-10; Wiki branch pushed at 1432442, 2026-12-10
+> Raw: [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Push records at the merge](../../raw/process/2026-12-10-wiki-push-records-at-merge.md); [Pushed at 1793d86](../../raw/process/2026-12-10-wiki-branch-push-1793d86.md); [Pushed at 1432442](../../raw/process/2026-12-10-wiki-branch-push-1432442.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -18,8 +18,8 @@ How wiki changes reach `main` while an OpenCode round pins it.
   and the next push needed its own record. When the branch merges into `main`, one note lists all
   of its pushes. Pushes of code commits are still recorded when the owner asks.
 - **Pushes so far** of `wiki-m2a-commit`: `71e6c09`, `7fd2dbf`, `96526f9`, `1793d86` (it carried
-  `bcad436`). The owner asked for the `1793d86` push to be recorded at once, an exception to the
-  rule above.
+  `bcad436`), `1432442`. The owner asked for the `1793d86` and `1432442` pushes to be recorded at
+  once, exceptions to the rule above.
 
 ## See Also
 
