@@ -1,7 +1,7 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; 8dd6a85 pushed, 2026-12-10; Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13; AROS kernel __cli fix, 2026-12-10; M2b third run, 2026-12-10
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [M2b third run](../../raw/reviews/2026-12-10-m2b-third-run.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; 8dd6a85 pushed, 2026-12-10; Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13; AROS kernel __cli fix, 2026-12-10; M2b third run, 2026-12-10; M2b fourth run and commit, 2026-12-10
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [M2b third run](../../raw/reviews/2026-12-10-m2b-third-run.md); [M2b fourth run, committed](../../raw/reviews/2026-12-10-m2b-fourth-run-committed.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -131,6 +131,18 @@ The rebuilt CD boots: the agent answered in 31–36 s on all three boots (ledger
 - **Fourth run:** `BOOTS GRANTED: 7` (one more), seventh addendum: create `build/tests` on the
   guest, fix the log, boot once, re-run H7 and H2-AROS; `t-level.cpp` unchanged, its silent skip
   reported as a finding.
+
+## M2b passes and is committed (2026-12-10)
+
+- **Fourth run, boot 7:** all 11 gates PASS. `CENSUS h7 pass=62 fails=0 blocked=0`, `CENSUS
+  h2-aros entries=14 fails=0`; the guest's `t-level checks=135 fails=0`. The owner's host re-run
+  gave the same 46 HASH lines as the guest. M2 ("M1 on AROS unchanged") holds on the lane.
+- **Review:** six small fixes (stale messages, dead code, no `/tmp` fallback, a failed sha256
+  stops the runner, comment wording, one `build/tests` MakeDir), then a dry boot and the H7
+  comparer's self and plant checks passed.
+- **Committed** as `b5fc658` and pushed; the wiki branch merged as `49b746e`, pushed, and
+  `wiki-m2a-commit` deleted. Wiki work now goes on `main` until a prompt pins it again.
+- **Open:** `tests/t-level.cpp:108` skips a room silently when its replay log cannot be written.
 
 ## Owner decisions before M2b
 

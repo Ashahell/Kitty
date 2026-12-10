@@ -569,3 +569,8 @@
 ## [2026-12-10] ingest | M2 implementation status
 - Disposition: Update
 - Raw: raw/reviews/2026-12-10-m2b-third-run.md
+
+## [2026-12-10] ingest | M2 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2b-fourth-run-committed.md
+- Updated: Wiki branch practice
