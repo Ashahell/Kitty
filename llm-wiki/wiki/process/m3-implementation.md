@@ -48,12 +48,13 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - This is the first hash equality on a real CPU (M2 had shown it in QEMU), and the first run of the
   flowfield cases on AROS.
 
-## M3c — port the AROS platform to upstream `vulkan.library` (prompt written)
+## M3c — port the AROS platform to upstream `vulkan.library` (prompt rev 2, on hold)
 
 The engine cannot render on the Dell: it was built for the Vulkan4AROS loader, which no longer
 exists here, and it reads the wrong slot of the upstream library. M3c (D116–D120, host only,
-`BOOTS GRANTED: 0`) ports it and keeps the Vulkan4AROS path as the fallback; it runs after M3b,
-since both edit the Makefile. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
+`BOOTS GRANTED: 0`) ports it. Rev 2 (2026-12-10) drops the Vulkan4AROS loader from Kitty, following
+that project's decision to align with upstream; the round is on hold until the owner says the
+alignment is far enough along, and runs after M3b, since both edit the Makefile. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
 
 ## Open
 

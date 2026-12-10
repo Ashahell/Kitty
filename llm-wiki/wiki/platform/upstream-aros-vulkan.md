@@ -1,7 +1,7 @@
 # Upstream AROS Vulkan and the M3c port
 
-> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10
-> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md)
+> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10; M3c rev 2 upstream-only, on hold, 2026-12-10
+> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [M3c rev 2, on hold](../../raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -38,14 +38,27 @@ call the wrong function; the `RAM:vulkan.library` fallback makes that reachable.
   sits at `10ff84d828`, unpatched.
 - Its wiki stops tracking upstream Vulkan at 2026-10-11.
 
-## M3c — the port (prompt written, runs after M3b)
+## Vulkan4AROS aligns with upstream (2026-12-10)
 
-D116 classifies the opened library and logs `kind=v4a|upstream`; D117 reaches
-`vkGetInstanceProcAddr` through the SDK's own stubs (a disassembly proof of slot 30), never a
-hand-computed slot; D118 has Kitty open its own window and create a `VK_AROS_surface` surface, and
-logs the present path; D119 keeps the two header sets in separate translation units; D120 links
-`libvulkan.a` into the AROS engine only. The Vulkan4AROS path stays as the fallback. The Dell run
-comes after the owner's review.
+Vulkan4AROS decided that upstream's Vulkan stack is the platform: applications use upstream
+`vulkan.library` through `libvulkan.a` / `<proto/vulkan.h>`; its own `vulkan_loader.library`, the
+slot-5 GIPA and its WSI are retired once the replacement passes its gates; its rasterizer becomes a
+driver behind upstream's loader (`hidd.vulkan.v4a`). For Kitty the spec says the fallback becomes
+"upstream library + our driver".
+
+## M3c — the port (rev 2, on hold)
+
+> **Status: Outdated** (2026-12-10)
+> Rev 1 kept the Vulkan4AROS loader as a fallback (D116 classified the library as `v4a` or
+> `upstream`; D119 kept two header sets in separate translation units). Rev 2 replaced it after
+> the Vulkan4AROS alignment decision.
+
+Rev 2: D116 opens only `vulkan.library` and logs its version; D117 reaches `vkGetInstanceProcAddr`
+through the SDK's own stubs (a disassembly proof of slot 30), never a hand-computed slot; D118 has
+Kitty open its own window and create a `VK_AROS_surface` surface, and logs the present path; D119
+removes the Vulkan4AROS loader from Kitty; D120 links `libvulkan.a` into the AROS engine only.
+Which driver runs underneath is upstream's choice. The prompt is on hold until the owner says the
+alignment is far enough along; the Dell run comes after the owner's review.
 
 ## See Also
 

@@ -654,3 +654,8 @@
 - Raw: raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md
 - Updated: M3 implementation status
 - Updated: AROS platform facts the engine depends on
+
+## [2026-12-10] ingest | Upstream AROS Vulkan and the M3c port (rev 2, on hold)
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md
+- Updated: M3 implementation status
