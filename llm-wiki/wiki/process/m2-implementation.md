@@ -1,7 +1,7 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -88,6 +88,17 @@ The prompt now pins `dadf22d`. Owed before or during M2b: rebuild `build/m2/pkg`
 (`lane_run.sh` reuses a package it finds) and record the binaries' sha256; evidence lines that
 decide the verdict (S-limits records a `HASH` line, S-aros-m2 its own name); `h7_compare.sh`
 scratch files under `build/m2/` instead of `/tmp`.
+
+## M2b: first dispatch blocked; diskless lane (2026-12-10)
+
+The first M2b run (`BOOTS GRANTED: 3`) closed the three pre-boot items and re-ran the M2a
+gates (9 PASS), then stopped: `no launcher: …/scripts/lane_l0025_boot.sh`, census
+`gates=11 pass=9 fails=0 blocked=2`, no boot spent. The launcher is on Vulkan4AROS master only,
+and the lane's disks no longer exist. Owner decisions: no lane rebuild; a diskless Live-CD boot
+(the harness needs only `RAM:` and the agent), built from upstream AROS `79f9976d5b`. Before the
+re-dispatch `lane_run.sh` needs the diskless launcher, no M0b audio or DH1 steps, and its ledger
+in `build/m2/boots.txt` (it writes `build/m0b23/boots.txt`). See
+[AROS platform facts](../platform/aros-platform-facts.md).
 
 ## Owner decisions before M2b
 

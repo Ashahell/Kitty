@@ -478,3 +478,8 @@
 ## [2026-12-10] ingest | opencode dispatch lessons (Harness2 or a plain run)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-harness2-or-plain-run.md
+
+## [2026-12-10] ingest | AROS platform facts (lane l0025 gone; AROS updated to upstream)
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md
+- Updated: M2 implementation status
