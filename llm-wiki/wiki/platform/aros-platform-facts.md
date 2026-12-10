@@ -1,7 +1,7 @@
 # AROS platform facts the engine depends on
 
-> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10
-> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md)
+> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10
+> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -131,6 +131,14 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
   streams at exit. Same compiler (gcc 10.5.0, binutils 2.32). Upstream's catalogs are git
   submodules: without `git submodule update --init --recursive` the build stops in
   `rom/security` (`'MSG_BADENTRY_PASSWD' undeclared`).
+- **Built.** `make` and `make distfiles` finish on `79f9976d5b` (Live ISO 705445888 bytes).
+  The lane CD is not a remaster: `xorriso -boot_image any replay` failed with `Premature end of
+  input`, so `make_iso.sh` runs the tree's `grub-mkrescue` on the system tree plus the overlay
+  (`lane_iso sha256=221c0fc2…`, `ISO-MANIFEST.txt`).
+- **Kitty builds on it.** `aros-env.sh` picks the tree with `AROS_TREE`; `aros-precheck` follows it
+  since `8dd6a85` (SDK and compiler must come from that tree). `make aros-m2`: five times `r12=0`,
+  `AROS-M2 PASS`; `make aros` passes. Still stale: `plat.cpp`'s `-idirafter` into the deleted
+  `core-pc-x86_64` build.
 
 ## UNVERIFIED (each with its M0 probe)
 

@@ -1,7 +1,7 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -99,6 +99,10 @@ and the lane's disks no longer exist. Owner decisions: no lane rebuild; a diskle
 re-dispatch `lane_run.sh` needs the diskless launcher, no M0b audio or DH1 steps, and its ledger
 in `build/m2/boots.txt` (it writes `build/m0b23/boots.txt`). See
 [AROS platform facts](../platform/aros-platform-facts.md).
+
+AROS `79f9976d5b` built and the lane CD made (`lane_iso sha256=221c0fc2…`); Kitty's AROS
+binaries build on it after owner commit `8dd6a85`. The prompt now pins `8dd6a85` with a fifth
+owner addendum, and OpenCode was re-dispatched on M2b (BOOTS GRANTED 3, none used).
 
 ## Owner decisions before M2b
 

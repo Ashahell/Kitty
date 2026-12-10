@@ -483,3 +483,8 @@
 - Disposition: Update
 - Raw: raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md
 - Updated: M2 implementation status
+
+## [2026-12-10] ingest | AROS platform facts (AROS 79f9976d5b built, lane CD, Kitty on it)
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md
+- Updated: M2 implementation status
