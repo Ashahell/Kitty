@@ -508,3 +508,7 @@
 ## [2026-12-10] ingest | M2 implementation status (wiki branch pushed at 96526f9)
 - Disposition: Update
 - Raw: raw/process/2026-12-10-wiki-branch-push-96526f9.md
+
+## [2026-12-10] ingest | Wiki branch practice
+- Disposition: New
+- Raw: raw/process/2026-12-10-wiki-push-records-at-merge.md
