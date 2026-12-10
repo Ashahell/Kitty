@@ -1,0 +1,25 @@
+; all_verbs — one solution that commits every verb the greybox rooms use: the
+; tap-fire jump over the block, the semaphore permit spent on entry, the mutex
+; claim, the requester choice, and the FORBID hold that parks the row-1 sweep at
+; its west extreme so the door band can be walked while the tasks are frozen
+; (r06's mechanism: the sweep's lane is not the player's lane). D100's "one log
+; that commits every verb the rooms use".
+ROOM all_verbs 15 7 ch1
+SEED 0xA11B
+PAR 240 3 0
+GRID
+###############
+#.............#
+#######.#######
+#.......#######
+###############
+###############
+###############
+ENDGRID
+SPAWN 1,3
+ENTITY blk block patrol 5,3->5,3 speed=0 phase=0
+ENTITY sweep nybble patrol 2,1->9,1 speed=4 phase=0
+GATE s1 semaphore pos=3,3 n=1
+GATE m1 mutex pos=10,1
+GATE req1 requester pos=12,1 retry cancel-seals=5,1
+WIN exit pos=13,1

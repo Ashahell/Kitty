@@ -46,7 +46,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 clean
 
 all: linux tests tools
 
@@ -406,6 +406,95 @@ test: $(TESTS)
 # nothing outside its own output dir. Not part of all/linux/tests/test.
 m1-crosscheck:
 	tests/aros/m1-crosscheck.sh
+
+# M2 (D100): regenerate the replay corpus (per-room solver logs + Linux hashes
+# with the D102 stamp). Deterministic: a second run is byte-identical.
+replays: tools
+	tests/m2/gen_replays.sh
+
+# M2 (D101): the AROS M2 harness — kitty-hash and the four t-* binaries built
+# for AROS with exactly the flags `make aros` uses for the M1 modules, each
+# gated by aros-gate (REL/AROS/1, 0 UND GLOBAL, r12=0). Depends on
+# aros-precheck: without the provisioned SDK it stops BLOCKED, never worked
+# around. Not part of all/linux/tests/test.
+AROS_M2_BINS := build/aros-m2/kitty-hash build/aros-m2/t-sim build/aros-m2/t-snapshot \
+                build/aros-m2/t-input build/aros-m2/t-level
+
+build/aros-m2/obj/sim.o: src/sim/sim.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m2/obj/snapshot.o: src/snapshot/snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m2/obj/input.o: src/input/input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m2/obj/level.o: src/level/level.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m2/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/solve.o: tools/solve.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/kitty-hash.o: tools/kitty-hash.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/t-sim.o: tests/t-sim.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/t-snapshot.o: tests/t-snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/t-input.o: tests/t-input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/t-level.o: tests/t-level.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+AROS_M2_LINK = @PATH="$(AROS_COLLECT_AROS_DIR):$$PATH" $(AROS_CXX) $(AROS_TARGET_CFLAGS) \
+	--sysroot=$(AROS_SYSROOT) $(1) -o $(2)
+
+build/aros-m2/t-sim: build/aros-m2/obj/t-sim.o build/aros-m2/obj/sim.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+build/aros-m2/t-snapshot: build/aros-m2/obj/t-snapshot.o build/aros-m2/obj/snapshot.o build/aros-m2/obj/sim.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+build/aros-m2/t-input: build/aros-m2/obj/t-input.o build/aros-m2/obj/input.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+build/aros-m2/t-level: build/aros-m2/obj/t-level.o build/aros-m2/obj/solve.o build/aros-m2/obj/room_parse.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+build/aros-m2/kitty-hash: build/aros-m2/obj/kitty-hash.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+aros-m2: $(AROS_M2_BINS)
+	@for b in $(AROS_M2_BINS); do echo "aros-m2: $$b"; done
+	@echo "AROS-M2 PASS"
 
 tools: $(TOOLS)
 

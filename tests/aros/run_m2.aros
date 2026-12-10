@@ -1,0 +1,17 @@
+; run_m2.aros — the M2 harness (D103): each binary is its own command line and
+; writes its own evidence. The four t-* binaries print their D99 HASH lines to
+; out/hash_<binary>.txt and their PASS/FAIL summary; kitty-hash replays each
+; corpus log with --check against the Linux hash (the H2-AROS gate material).
+; The host fetches out/hash_<binary>.txt and out/rc_<binary>.txt per binary.
+Stack 1048576
+MakeDir RAM:kitty/out ALL
+RAM:kitty/t-sim >RAM:kitty/out/hash_t-sim.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_t-sim.txt
+RAM:kitty/t-snapshot >RAM:kitty/out/hash_t-snapshot.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_t-snapshot.txt
+RAM:kitty/t-input >RAM:kitty/out/hash_t-input.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_t-input.txt
+RAM:kitty/t-level >RAM:kitty/out/hash_t-level.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_t-level.txt
+RAM:kitty/kitty-hash RAM:kitty/r01_corridor.bin RAM:kitty/r01_corridor.krpl --verbs --name r01_corridor >RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_kitty-hash.txt

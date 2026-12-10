@@ -1,19 +1,18 @@
 #!/bin/bash
 # tests/aros/lane_run.sh <lane> <outdir>
 # tests/aros/lane_run.sh --check-transport <outdir>
-# tests/aros/lane_run.sh --dry-boot <outdir>   (LR_STUBS=<dir under build/m0b23>)
+# tests/aros/lane_run.sh --dry-boot <outdir>   (LR_STUBS=<dir under build/m2>)
 #
 # The only host-side door to a guest boot in this round (W1). Steps, in order:
 #
 #   1. D35: resolve <outdir> with `realpath -m` and refuse (exit 3,
-#      "outdir outside build/m0b23") unless it lies under $KR/build/m0b23/.
+#      "outdir outside build/m2") unless it lies under $KR/build/m2/.
 #      Nothing is created before this check passes.
 #   2. Read BOOTS GRANTED / LANE from
-#      Docs/Development/dispatch/m0b23_aros_guest_opencode_prompt.md and count
-#      the lines already in build/m0b23/boots.txt; refuse (exit 3, "no boots
-#      granted") on a wrong lane, no grant, or an exhausted grant. This
-#      refusal comes before the boots.txt write, so a refused call never
-#      consumes a boot.
+#      Docs/Development/dispatch/m2_aros_opencode_prompt.md and count the lines
+#      already in build/m2/boots.txt; refuse (exit 3, "no boots granted") on a
+#      wrong lane, no grant, or an exhausted grant. This refusal comes before
+#      the boots.txt write, so a refused call never consumes a boot.
 #   3. D41: before the ledger line, count the lane's boot records newer than
 #      build/m0b23/baseline.done; if count != boots.txt lines, refuse (exit 3,
 #      "ledger mismatch").
@@ -34,6 +33,12 @@
 #      vk_loader= line) run the eleven M0b runs; otherwise print
 #      "probe failed; ladder not run", fetch what exists, stop the lane and
 #      exit 8.
+#
+#   6b. D103 (M2): after the probe, one exec of RAM:kitty/run_m2.aros, which
+#      runs each harness binary (t-sim, t-snapshot, t-input, t-level,
+#      kitty-hash) as its own command line, each writing out/hash_<binary>.txt
+#      (the D99 HASH lines) and out/rc_<binary>.txt. The host fetches both per
+#      binary; H7 compares the hash sets against the Linux corpus.
 #   7. Fetch RAM:kitty/out into <outdir> and write <outdir>/host_wall.txt as
 #      "<name> start=<epoch s> end=<epoch s>" per run. On RUNNING (the guest
 #      agent answers at its 900 s exec budget) poll `Type` on the run's own
@@ -63,9 +68,9 @@ set -u
 KR="$(cd "$(dirname "$0")/../.." && pwd)"
 VK="$HOME/Work/projects/Vulkan4Aros"
 SPIKE="$VK/scripts/spike_server.py"
-B="$KR/build/m0b23"
-PKG="$KR/build/aros-pkg"
-AHIDIR="$KR/build/m0b23/ahi"
+B="$KR/build/m2"
+PKG="$B/pkg"
+AHIDIR="$B/ahi"
 PROBES="p pt ptr"
 RUNS="h b1 od2 od4 lp0 lp1 w fifo lp4 a soak"
 SERVER_PID=""
@@ -166,7 +171,7 @@ if [ "$MODE" = dry ]; then
     LAUNCH="$LR_STUBS/launch.sh"
     SPOOL="$OUT/spool"
 else
-    PR="$HOME/Work/Kitty/Docs/Development/dispatch/m0b23_aros_guest_opencode_prompt.md"
+    PR="$HOME/Work/Kitty/Docs/Development/dispatch/m2_aros_opencode_prompt.md"
     GRACE=90
     MON=4479
     GRANT=$(sed -n 's/^ *BOOTS GRANTED: *\([0-9][0-9]*\) *$/\1/p' "$PR" 2>/dev/null | head -1)
@@ -189,7 +194,27 @@ case "${GRANT:-x}" in ''|*[!0-9]*) refuse ;; esac
 [ "$GRANT" -gt 0 ] || refuse
 [ "$used" -lt "$GRANT" ] || refuse
 [ "$LANE_ARG" = l0025 ] || refuse
-[ -d "$PKG" ] || { echo "no package at $PKG (run make aros-pkg)" >&2; exit 4; }
+# ---- the M2 package (D103): the AROS harness binaries, the replay corpus
+# and the harness script, assembled under the round's build dir ----
+if [ ! -d "$PKG" ]; then
+    mkdir -p "$PKG"
+    for b in kitty-hash t-sim t-snapshot t-input t-level; do
+        src="$KR/build/aros-m2/$b"
+        # a dry boot runs no guest, so the stubs never execute these: the host
+        # build stands in for the walk; a real boot needs the AROS build
+        if [ ! -f "$src" ] && [ "$MODE" = dry ]; then
+            case "$b" in kitty-hash) src="$KR/build/tools/$b" ;; *) src="$KR/build/tests/$b" ;; esac
+        fi
+        [ -f "$src" ] || { echo "no AROS harness binary: build/aros-m2/$b (run make aros-m2)" >&2; exit 4; }
+        cp -f "$src" "$PKG/$b"
+    done
+    cp -f "$KR/tests/aros/run_m2.aros" "$PKG/run_m2.aros"
+    cp -f "$KR/tests/aros/prelude.aros" "$PKG/prelude.aros"
+    for f in "$KR"/tests/replays/*.krpl; do cp -f "$f" "$PKG/$(basename "$f")"; done
+    for f in "$KR"/build/replays/*.bin; do cp -f "$f" "$PKG/$(basename "$f")"; done
+    echo "lane_run: assembled the M2 package at $PKG"
+fi
+[ -d "$PKG" ] || { echo "no package at $PKG" >&2; exit 4; }
 [ -x "$LAUNCH" ] || { echo "no launcher: $LAUNCH" >&2; exit 4; }
 
 # ---- 3. D41: ledger check ----
@@ -205,10 +230,10 @@ mkdir -p "$OUT" "$OUT/w" "$OUT/h"
 # ---- 4. preflight: start server, then ledger line, then boot ----
 preflight "$OUT" "$SPOOL"
 
-echo "$(date -Is) $LANE_ARG M0b.23 guest: deploy, AHI set, prelude, p/pt/ptr, ladder" >> "$BOOTS"
+echo "$(date -Is) $LANE_ARG M2 guest: deploy, AHI set, prelude, p/pt/ptr, run_m2 harness" >> "$BOOTS"
 echo "lane_run: boots.txt now has $(grep -c . "$BOOTS") of $GRANT granted lines"
 LAUNCHED=1
-LANE_AUDIO="$OUT/lane_audio.wav" bash "$LAUNCH" "M0b.23 guest ladder (build/m0b23)" || { echo "launcher failed" >&2; exit 5; }
+LANE_AUDIO="$OUT/lane_audio.wav" bash "$LAUNCH" "M2 guest harness (build/m2)" || { echo "launcher failed" >&2; exit 5; }
 DEAD=0
 : > "$OUT/dead.txt"
 SERIAL=$(sed -n 's/^serial=//p' "$(ls -t "$LANES/$LANE_ARG"/boot-*.txt | head -1)" | head -1)
@@ -280,7 +305,7 @@ echo "lane_run: copied AROS:Prefs/Env-Archive/hdaudio.config to DH1:W"
 
 lst=$(submit --exec "List RAM:kitty" --wait 120 2>&1)
 echo "$lst" | sed -n '1,14p'
-for need in kitty kitty-debug prelude.aros run_p.aros run_pt.aros run_ptr.aros run_w.aros run_soak.aros test.mod spv; do
+for need in prelude.aros run_m2.aros t-sim t-snapshot t-input t-level kitty-hash r06_forbid.krpl; do
     echo "$lst" | grep -q "$need" || { echo "lane_run: deploy check failed: $need missing" >&2; exit 7; }
 done
 
@@ -432,6 +457,21 @@ for r in $RUNS; do
         h) for n in 000 150 299; do getf "h/frame_$n.bgra" "h/frame_$n.bgra"; done ;;
     esac
 done
+# ---- 6b. D103: the M2 harness, one exec, each binary its own command line ----
+if [ -f "$PKG/run_m2.aros" ]; then
+    m2out=$(submit --exec "Execute RAM:kitty/run_m2.aros >RAM:kitty/out/sh_m2.log" --exec-timeout 2400 --wait 2400 2>&1)
+    echo "$m2out" > "$OUT/exec_m2.log"
+    echo "$m2out" | sed -n '1,6p'
+    wedged "run m2" "$m2out"
+    for b in t-sim t-snapshot t-input t-level kitty-hash; do
+        getf "hash_$b.txt" "hash_$b.txt"
+        getf "rc_$b.txt" "rc_$b.txt"
+    done
+    getf "sh_m2.log" "sh_m2.log"
+else
+    echo "lane_run: run_m2.aros missing from the package" >&2
+    exit 7
+fi
 submit --exec "Avail >RAM:kitty/out/avail_after.txt" --wait 120 >/dev/null 2>&1
 # D69: which loader the guest really had open, last, so a fault here costs no run
 submit --exec "$PROBE idstring vulkan_loader" --wait 120 > "$OUT/loader_id.txt" 2>&1 < /dev/null
@@ -445,6 +485,10 @@ done
 getf "avail_before.txt" "avail_before.txt"
 getf "avail_after.txt" "avail_after.txt"
 
+for b in t-sim t-snapshot t-input t-level kitty-hash; do
+    getf "hash_$b.txt" "hash_$b.txt"
+    getf "rc_$b.txt" "rc_$b.txt"
+done
 echo "lane_run: wrote $OUT/host_wall.txt"
 cat "$OUT/host_wall.txt"
 endreads || exit 11

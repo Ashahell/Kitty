@@ -1,0 +1,74 @@
+HASH sim.movement 9eafee8aa8e54667
+HASH sim.jump 92e4240191daa8d4
+HASH sim.forbid c1972ff363f5536d
+HASH sim.semaphore 37dec412ce70ccba
+HASH sim.forkjoin a7226a72e527592e
+HASH sim.patrol_odd_period 62cc8212a0ae2c1c
+HASH sim.mutex 12002f78f91e4247
+HASH sim.requester fd1f8c69af76da10
+HASH sim.win b34885f80eb33e97
+HASH sim.determinism d5d36c97f0c37a2e
+HASH sim.clones 4527c5baa484eb50
+HASH sim.rng_seed ef196f866aeb79b3
+HASH sim.lim.entities_64 2c9150f1b51b3c94
+HASH sim.lim.clones_16 68b14ecdc71d91f0
+HASH sim.lim.sema_n3 0063891b153e036a
+HASH sim.lim.starve_max a0c772b614cb89b7
+HASH sim.lim.grid_128 d73771d1224d8b54
+HASH sim.lim.gates_8 6cf372cf8b3eb93d
+HASH snapshot.kf_period 34859f90ca1a8246
+HASH snapshot.rewind60 14d6d1ada08b5a72
+HASH snapshot.h2_flipped_bit 339ba6aa27a1f8d2
+HASH snapshot.lim.kf_window_clamp aa6cc8d4a06779dc
+HASH snapshot.rewind_rolloff e7eeac50403356e4
+HASH snapshot.rewind2 17e4e1acd56a00ae
+HASH snapshot.fork_record 196c129358e6fe9c
+HASH snapshot.fork_base 9098ea87b1fb6ced
+HASH snapshot.lim.log_512 d82c34d496551e04
+HASH snapshot.lim.log_513_rolloff 72f7443d298f3493
+HASH snapshot.lim.fork_500 196c129358e6fe9c
+HASH input.dir_edges c9898ca6a946eb87
+HASH input.opposing_cancel 0c35039535423be1
+HASH input.pie_hold d330fa817493429e
+HASH input.determinism f1d205413bfe17ff
+HASH input.hold_counters b07a313257776369
+HASH level.replay.r01_corridor e6711bc6e9380948
+HASH level.replay.r02_detour 0ee37cecb0b0c2f6
+HASH level.replay.r03_block 13933c12e4eb9682
+HASH level.replay.r04_patrol 7b7917bea4b8e1bc
+HASH level.replay.r05_two_patrols 33a59bc31f70be91
+HASH level.replay.r06_forbid 8b23ab80dfe42602
+HASH level.replay.r07_sema a5ba9f0595bc112d
+HASH level.replay.r08_sema_series db53c8e40cbb3b1b
+HASH level.replay.r09_mutex 0080ac6bc2eef647
+HASH level.replay.r10_requester c53d87ee0f37c6d5
+HASH level.replay.r11_forbid_long d025a82e39e81e0f
+HASH level.replay.r12_mixed 4cdf0070ee87f134
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.all_verbs 0d29daae7a7463c1
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.long_walk 06fbbeb491b7e4a5
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r01_corridor e6711bc6e9380948
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r02_detour 0ee37cecb0b0c2f6
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r03_block 13933c12e4eb9682
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r04_patrol 7b7917bea4b8e1bc
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r05_two_patrols 33a59bc31f70be91
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r06_forbid 8b23ab80dfe42602
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r07_sema a5ba9f0595bc112d
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r08_sema_series db53c8e40cbb3b1b
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r09_mutex 0080ac6bc2eef647
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r10_requester c53d87ee0f37c6d5
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r11_forbid_long d025a82e39e81e0f
+STAMP head=86f53cddbd3cd7f6832030a96a10d67f317f189f tree=b2a55d9969a65340630165e7a5e9d7594830d0f8 cxx="g++ (GCC) 16.2.1 20260810" aros_pin=a7102948cd5c3f543c60f4f3b60b338108fb5d98
+HASH replay.r12_mixed 4cdf0070ee87f134

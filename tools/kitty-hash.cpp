@@ -10,6 +10,7 @@
 int main(int argc, char** argv) {
     const char* room_path = 0;
     const char* log_path = 0;
+    const char* case_name = 0;
     u64 want = 0;
     bool have_want = false;
     bool verbs = false;
@@ -17,6 +18,8 @@ int main(int argc, char** argv) {
         if (std::strcmp(argv[i], "--check") == 0 && i + 1 < argc) {
             want = std::strtoull(argv[++i], 0, 16);
             have_want = true;
+        } else if (std::strcmp(argv[i], "--name") == 0 && i + 1 < argc) {
+            case_name = argv[++i];
         } else if (std::strcmp(argv[i], "--verbs") == 0) {
             verbs = true;
         } else if (!room_path) {
@@ -24,12 +27,12 @@ int main(int argc, char** argv) {
         } else if (!log_path) {
             log_path = argv[i];
         } else {
-            std::fprintf(stderr, "usage: kitty-hash room.bin logfile [--verbs] [--check HASH]\n");
+            std::fprintf(stderr, "usage: kitty-hash room.bin logfile [--verbs] [--name CASE] [--check HASH]\n");
             return 2;
         }
     }
     if (!room_path || !log_path) {
-        std::fprintf(stderr, "usage: kitty-hash room.bin logfile [--verbs] [--check HASH]\n");
+        std::fprintf(stderr, "usage: kitty-hash room.bin logfile [--verbs] [--name CASE] [--check HASH]\n");
         return 2;
     }
     RoomBin rb;
@@ -109,6 +112,9 @@ int main(int argc, char** argv) {
         std::printf("hash=%016llx ticks=%u win=%u lose=%u verbs=%u room=%s\n",
                     (unsigned long long)lv.final_hash, lv.ticks,
                     lv.world.player.win, lv.world.player.lose, verb_count, room_path);
+        if (case_name) {
+            std::printf("HASH replay.%s %016llx\n", case_name, (unsigned long long)lv.final_hash);
+        }
         if (have_want && lv.final_hash != want) {
             std::printf("kitty-hash: MISMATCH want=%016llx got=%016llx\n",
                         (unsigned long long)want, (unsigned long long)lv.final_hash);
@@ -125,6 +131,9 @@ int main(int argc, char** argv) {
     std::printf("hash=%016llx ticks=%u win=%u lose=%u room=%s\n",
                 (unsigned long long)lv.final_hash, lv.ticks,
                 lv.world.player.win, lv.world.player.lose, room_path);
+    if (case_name) {
+        std::printf("HASH replay.%s %016llx\n", case_name, (unsigned long long)lv.final_hash);
+    }
     if (have_want) {
         if (lv.final_hash != want) {
             std::printf("kitty-hash: MISMATCH want=%016llx got=%016llx\n",

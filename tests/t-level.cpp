@@ -28,6 +28,17 @@ static bool parses(const char* path) {
     return room_parse_file(path, &src);
 }
 
+// D99 case name: the room basename without its extension, fixed order.
+static const char* case_name_of(const char* path) {
+    static char name[64];
+    const char* base = path;
+    for (const char* p = path; *p; p++) if (*p == '/') base = p + 1;
+    size_t n = 0;
+    for (const char* p = base; *p && *p != '.' && n + 1 < sizeof name; p++) name[n++] = *p;
+    name[n] = 0;
+    return name;
+}
+
 int main() {
     // --- good rooms: parse, compile, load, replay ---------------------------
     static const char* good[] = {
@@ -127,6 +138,29 @@ int main() {
         check(lv.world.player.win == 1, "the replay log wins the room");
         check(h.fnv == hash, "the replayed hash matches the solver's hash");
         check(verbs == r.verbs, "the replayed verb count matches");
+        std::printf("HASH level.replay.%s %016llx\n", case_name_of(good[i]), (unsigned long long)h.fnv);
+    }
+
+    // --- D100 known-bad: uninitialised padding must reach the hash -------------
+    // World is all-u32, so there is no compiler padding — but its reserved
+    // fields are still hashed, and a hash that skipped them could not tell a
+    // zeroed world from one carrying garbage. This case fails if serialize/
+    // hash_state ever narrows to the used fields.
+    {
+        RoomBin rb;
+        room_compile_file("tests/rooms/r01_corridor.room", &rb, 0);
+        Levels lv;
+        lv_load_room(lv, &rb, sizeof rb);
+        lv_world_from_room(lv.world, rb);
+        HashState clean;
+        hash_state(lv.world, &clean);
+        World dirty = lv.world;
+        for (u32 i = 0; i < MAX_PADS; i++) dirty.pad[i].state = 0xDEADBEEFu;   // reserved
+        for (u32 i = 0; i < 16; i++) dirty.hold[i] = 0x12345678u;              // reserved
+        HashState dirtied;
+        hash_state(dirty, &dirtied);
+        check(clean.fnv != dirtied.fnv,
+              "the hash covers the reserved fields (uninitialised padding reaches it)");
     }
 
     std::printf("t-level checks=%d fails=%d\n", g_checks, g_fail);

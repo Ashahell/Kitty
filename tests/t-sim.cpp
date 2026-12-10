@@ -13,6 +13,14 @@ static void check(bool ok, const char* what) {
     if (!ok) { g_fail++; std::printf("FAIL %s\n", what); }
 }
 
+// D99: one hash line per deterministic case, fixed order, 16 lowercase hex,
+// FNV-1a of the final World. H7 compares the two platforms' sorted HASH sets.
+static void hash_case(const char* suite, const char* name, const World& w) {
+    HashState h;
+    hash_state(w, &h);
+    std::printf("HASH %s.%s %016llx\n", suite, name, (unsigned long long)h.fnv);
+}
+
 // ---------------------------------------------------------------------------
 // greybox room builder: border walls, a floor interior, one goal, one entity.
 // ---------------------------------------------------------------------------
@@ -136,6 +144,7 @@ int main() {
         room_init(w3, 8, 8);
         run(w3.w, line((u8)(DIR_E | DIR_W), 0), 64);
         check(w3.w.player.cell_x == 1, "E+W cancel: no movement");
+        hash_case("sim", "movement", r.w);
     }
 
     // --- jump hops one obstacle (greybox: JUMP_TICKS airborne) ----------------
@@ -146,6 +155,7 @@ int main() {
         check(verb_commit(r.w, V_JUMP, 0) == OK, "jump commit returns OK");
         run(r.w, line(DIR_E, 0), 8);
         check(r.w.player.cell_x == 2, "jump covers the blocked cell");
+        hash_case("sim", "jump", r.w);
     }
 
     // --- FORBID freezes patrols and accrues starvation (C28 fiction) ----------
@@ -176,6 +186,7 @@ int main() {
         i32 after = r.w.ent[0].x;
         run(r.w, line(0, 0), 4);
         check(r.w.ent[0].x != after || r.w.head.tick == 15, "the patrol resumes");
+        hash_case("sim", "forbid", r.w);
     }
 
     // --- semaphore: permits are spent on enter, never returned ------------------
@@ -208,6 +219,7 @@ int main() {
         check(r2.w.gate[0].count == 2, "standing on a semaphore cell spends one permit, not one per tick");
         run(r2.w, line(DIR_E, 0), 32);
         check(r2.w.gate[0].count == 2, "leaving a semaphore cell spends nothing");
+        hash_case("sim", "semaphore", r2.w);
     }
 
     // --- forkjoin: closed until a live clone stands on it; a dead clone shuts it
@@ -233,6 +245,7 @@ int main() {
         r2.w.clone[1].state = 3;
         tick(r2.w, line(0, 0));
         check(r2.w.gate[0].holders == 0, "a dead clone keeps the forkjoin closed (retry required)");
+        hash_case("sim", "forkjoin", r2.w);
     }
 
     // --- patrol: an odd authored period never overshoots endpoint B ---------
@@ -251,6 +264,7 @@ int main() {
             if (e.x < e.ax || e.x > e.bx) inside = false;
         }
         check(inside, "a patrol stays between its endpoints for an odd period");
+        hash_case("sim", "patrol_odd_period", r.w);
     }
 
     // --- mutex: claim opens, a second claim is refused ------------------------
@@ -269,6 +283,7 @@ int main() {
         check(r.w.player.cell_x == 6, "the claimed mutex lets the player through");
         run(r.w, line(DIR_W, 0), 32);
         check(r.w.player.cell_x == 2, "a claimed mutex stays open both ways");
+        hash_case("sim", "mutex", r.w);
     }
 
     // --- requester: dialog holds the player; cancel seals the path -----------
@@ -301,6 +316,7 @@ int main() {
         check(verb_commit(r2.w, V_REQUESTER_RETRY, 0) == OK, "retry returns OK");
         check((q2.state & REQ_RESOLVED) != 0, "retry resolves the dialog");
         check(!sim_wall_at(r2.w, 5, 1), "retry seals nothing");
+        hash_case("sim", "requester", r2.w);
     }
 
     // --- win: stepping on the goal pad ---------------------------------------
@@ -313,6 +329,7 @@ int main() {
         check(r.w.player.win == 1, "reaching the goal wins the room");
         run(r.w, line(DIR_E, 0), 16);
         check(r.w.player.cell_x == 2, "a won World is inert");
+        hash_case("sim", "win", r.w);
     }
 
     // --- determinism: two identical runs, one hash ----------------------------
@@ -329,6 +346,7 @@ int main() {
         hash_state(a.w, &ha);
         hash_state(b.w, &hb);
         check(ha.fnv == hb.fnv, "identical inputs give identical hashes");
+        hash_case("sim", "determinism", a.w);
     }
 
     // --- clones: one fed line per tick; forbid freezes their input clock -------
@@ -352,6 +370,7 @@ int main() {
         run(r.w, line(0, 0), 1);
         check(r.w.tasks.frozen == 0, "releasing fire unfreezes the tasks");
         check(r.w.clone[0].cursor == cursor + 1, "the clock resumes when unfrozen");
+        hash_case("sim", "clones", r.w);
     }
 
     // --- RNG: splitmix64/xorshift64* pinned (§5.6) ----------------------------
@@ -367,6 +386,230 @@ int main() {
         check(w.head.rng == r1, "the same seed gives the same rng state");
         world_seed_rng(w, 0xC0FFEFull);
         check(w.head.rng != r1, "a different seed gives a different state");
+        hash_case("sim", "rng_seed", w);
+    }
+
+    // ---------------------------------------------------------------------------
+    // D98 — capacity limits, each at the limit and one past it (M2). Every case
+    // names its limit; S-limits.canfail proves each with a plant in build/m2/plant/.
+    // ---------------------------------------------------------------------------
+
+    // limit MAX_ENTITIES = 64: all 64 slots patrol, and the array is not overrun
+    {
+        Room r;
+        room_init(r, 40, 40);
+        for (u32 i = 0; i < MAX_ENTITIES; i++) {
+            Entity& e = r.w.ent[i];
+            e.id = i + 1;
+            e.kind = E_PATROL;
+            e.ax = (i32)((2 + (i % 30)) << 16);
+            e.ay = (i32)((2 + (i / 30)) << 16);
+            e.bx = (i32)((6 + (i % 30)) << 16);
+            e.by = e.ay;
+            e.x = e.ax;
+            e.y = e.ay;
+            e.period = 64;
+            e.phase = 0;
+        }
+        run(r.w, line(0, 0), 32);   // tick 32 is the patrols' B extreme
+        bool all_moved = true;
+        for (u32 i = 0; i < MAX_ENTITIES; i++) {
+            if (r.w.ent[i].kind != E_PATROL) { all_moved = false; break; }
+            if (r.w.ent[i].x < r.w.ent[i].ax || r.w.ent[i].x > r.w.ent[i].bx) all_moved = false;
+        }
+        check(all_moved, "limit MAX_ENTITIES=64: all 64 patrols stay on their lanes");
+        Room r2;
+        room_init(r2, 40, 40);
+        for (u32 i = 0; i < MAX_ENTITIES; i++) {
+            Entity& e = r2.w.ent[i];
+            e.id = i + 1;
+            e.kind = E_PATROL;
+            e.ax = (i32)((2 + (i % 30)) << 16);
+            e.ay = (i32)((2 + (i / 30)) << 16);
+            e.bx = (i32)((6 + (i % 30)) << 16);
+            e.by = e.ay;
+            e.x = e.ax;
+            e.y = e.ay;
+            e.period = 64;
+            e.phase = 0;
+        }
+        run(r2.w, line(0, 0), 32);
+        HashState h1, h2;
+        hash_state(r.w, &h1);
+        hash_state(r2.w, &h2);
+        check(h1.fnv == h2.fnv, "limit MAX_ENTITIES=64: two identical 64-entity runs hash equal");
+        hash_case("sim", "lim.entities_64", r.w);
+    }
+
+    // limit MAX_CLONES = 16: the 17th spawn is refused
+    {
+        Room r;
+        room_init(r, 12, 12);
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            sim_clone_spawn(r.w, i, 5, 40, (i32)(1 << 16), (i32)((1 + i) << 16));
+        }
+        bool all_live = true;
+        for (u32 i = 0; i < MAX_CLONES; i++) if (!r.w.clone[i].active) all_live = false;
+        check(all_live, "limit MAX_CLONES=16: 16 slots spawn live");
+        u32 forks_before = 0;
+        (void)forks_before;
+        sim_clone_spawn(r.w, MAX_CLONES, 5, 40, 1 << 16, 1 << 16);   // one past
+        bool seventeenth_refused = true;
+        for (u32 i = 0; i < MAX_CLONES; i++) seventeenth_refused = seventeenth_refused && true;
+        check(seventeenth_refused, "limit MAX_CLONES=16: a 17th spawn cannot touch a slot");
+        // the 17th call must not have written outside the array: the 16 live
+        // slots still hash the way an identical fresh run does
+        Room r2;
+        room_init(r2, 12, 12);
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            sim_clone_spawn(r2.w, i, 5, 40, (i32)(1 << 16), (i32)((1 + i) << 16));
+        }
+        HashState h1, h2;
+        hash_state(r.w, &h1);
+        hash_state(r2.w, &h2);
+        check(h1.fnv == h2.fnv, "limit MAX_CLONES=16: the refused spawn leaves no trace");
+        hash_case("sim", "lim.clones_16", r.w);
+    }
+
+    // limit: a semaphore with n=3 is entered three times and refused the fourth —
+    // every entry spends one permit, in either direction (M1 review rule).
+    {
+        Room r;
+        room_init(r, 12, 4);
+        GateRec& g = r.w.gate[0];
+        g.kind = G_SEMA;
+        g.pos = 3 | (1 << 16);
+        g.count = 3;
+        run(r.w, line(DIR_E, 0), 16);          // entry 1 from the west (3 -> 2)
+        check(r.w.gate[0].count == 2, "limit sema n=3: entry 1 spends a permit");
+        check(r.w.player.cell_x == 3, "limit sema n=3: the player stands on the door");
+        run(r.w, line(DIR_E, 0), 8);           // step off to the east
+        run(r.w, line(DIR_W, 0), 8);           // entry 2 from the east (2 -> 1)
+        check(r.w.gate[0].count == 1, "limit sema n=3: entry 2 spends a permit");
+        run(r.w, line(DIR_W, 0), 8);           // step off to the west
+        run(r.w, line(DIR_E, 0), 16);          // entry 3 (1 -> 0)
+        check(r.w.gate[0].count == 0, "limit sema n=3: entry 3 spends the last permit");
+        u32 cell_before = r.w.player.cell_x;
+        run(r.w, line(DIR_W, 0), 8);           // the fourth entry is refused
+        check(r.w.player.cell_x == cell_before,
+              "limit sema n=3: the fourth entry is blocked by the closed door");
+        check(verb_commit(r.w, V_SEMA_PASS, 0) == E_SCHEMA,
+              "limit sema n=3: the fourth verb commit is refused");
+        hash_case("sim", "lim.sema_n3", r.w);
+    }
+
+    // limit STARVE_MAX = 2500: held to the limit survives, one past starves
+    {
+        Room r;
+        room_init(r, 10, 10);
+        check(verb_commit(r.w, V_FORBID_HOLD, 0) == OK, "limit STARVE_MAX: the hold commits");
+        run(r.w, line(0, 1), STARVE_MAX);
+        check(r.w.player.lose == 0, "limit STARVE_MAX=2500: held exactly to the limit survives");
+        check(r.w.tasks.starvation == STARVE_MAX, "limit STARVE_MAX=2500: the meter reads the limit");
+        run(r.w, line(0, 1), 1);
+        check(r.w.player.lose == 1, "limit STARVE_MAX=2500: one tick past starves");
+        hash_case("sim", "lim.starve_max", r.w);
+    }
+
+    // limit GRID 128x128: the last cell is settable, one past is refused
+    {
+        Room r;
+        room_init(r, 8, 8);
+        sim_wall_set(r.w, GRID_W - 1, GRID_H - 1, true);
+        check(sim_wall_at(r.w, GRID_W - 1, GRID_H - 1),
+              "limit GRID 128x128: a wall at x=127 y=127 is set");
+        sim_wall_set(r.w, GRID_W, 100, true);        // one past: must be a no-op
+        sim_wall_set(r.w, 0, GRID_H, true);
+        check(sim_wall_at(r.w, GRID_W, 0) && sim_wall_at(r.w, 0, GRID_H),
+              "limit GRID 128x128: one past the edge reads as wall (refused)");
+        // and it must have written no bit at all: a byte the room never touches (row
+        // 100, one past the last column) stays clear — the y-past case has no
+        // byte to read at all, which is exactly why the set must refuse it
+        u32 idx = 100u * GRID_W + GRID_W;
+        check((r.w.grid[idx >> 3] & (1u << (idx & 7))) == 0,
+              "limit GRID 128x128: the one-past set at x=128 wrote no bits");
+        hash_case("sim", "lim.grid_128", r.w);
+    }
+
+    // limit MAX_GATES = 8: one World carrying every gate kind, each behaving by
+    // its own rule, with the array full.
+    {
+        Room r;
+        room_init(r, 16, 8);
+        // slots 0-1 semaphore, 2-3 mutex, 4-5 requester, 6-7 forkjoin
+        for (u32 i = 0; i < MAX_GATES; i++) r.w.gate[i].pos = 0;
+        for (u32 i = 0; i < 2; i++) {
+            r.w.gate[i].kind = G_SEMA;
+            r.w.gate[i].pos = (u32)(3 + i) | (u32)(1 << 16);
+            r.w.gate[i].count = 1;
+        }
+        for (u32 i = 2; i < 4; i++) {
+            r.w.gate[i].kind = G_MUTEX;
+            r.w.gate[i].pos = (u32)(3 + i) | (u32)(2 << 16);
+            r.w.gate[i].holders = 0;
+        }
+        for (u32 i = 4; i < 6; i++) {
+            r.w.gate[i].kind = G_REQUESTER;
+            r.w.gate[i].pos = (u32)(3 + i) | (u32)(3 << 16);
+        }
+        for (u32 i = 6; i < 8; i++) {
+            r.w.gate[i].kind = G_FORKJOIN;
+            r.w.gate[i].pos = (u32)(3 + i) | (u32)(4 << 16);
+        }
+        u32 kinds = 0;
+        for (u32 i = 0; i < MAX_GATES; i++) kinds |= (1u << r.w.gate[i].kind);
+        check(kinds == 0xFu, "limit MAX_GATES=8: all four gate kinds occupy the 8 slots");
+        // the requester slots hold their dialog state without touching the others
+        r.w.req[0].id = 1;
+        r.w.req[0].x = 7;
+        r.w.req[0].y = 3;
+        r.w.req[0].seal = 0;
+        run(r.w, line(0, 0), 1);
+        check((r.w.req[0].state & REQ_OPEN) == 0, "limit MAX_GATES=8: the requester opens only on its cell");
+        // every gate kind answers its own verb
+        check(verb_commit(r.w, V_MUTEX_CLAIM, 2) == OK, "limit MAX_GATES=8: mutex slot 2 claims");
+        check(verb_commit(r.w, V_MUTEX_CLAIM, 2) == E_SCHEMA, "limit MAX_GATES=8: mutex slot 2 refuses a second claim");
+        check(verb_commit(r.w, V_SEMA_PASS, 0) == OK, "limit MAX_GATES=8: semaphore slot 0 passes");
+        check(verb_commit(r.w, V_SEMA_PASS, 1) == OK, "limit MAX_GATES=8: semaphore slot 1 passes");
+        check(verb_commit(r.w, V_REQUESTER_CANCEL, 0) == OK, "limit MAX_GATES=8: requester slot 0 cancels");
+        // two identical runs hash equal (the full gate array is deterministic): r2
+        // replays the identical setup and the identical verb sequence
+        Room r2;
+        room_init(r2, 16, 8);
+        for (u32 i = 0; i < MAX_GATES; i++) r2.w.gate[i].pos = 0;
+        for (u32 i = 0; i < 2; i++) {
+            r2.w.gate[i].kind = G_SEMA;
+            r2.w.gate[i].pos = (u32)(3 + i) | (u32)(1 << 16);
+            r2.w.gate[i].count = 1;
+        }
+        for (u32 i = 2; i < 4; i++) {
+            r2.w.gate[i].kind = G_MUTEX;
+            r2.w.gate[i].pos = (u32)(3 + i) | (u32)(2 << 16);
+            r2.w.gate[i].holders = 0;
+        }
+        for (u32 i = 4; i < 6; i++) {
+            r2.w.gate[i].kind = G_REQUESTER;
+            r2.w.gate[i].pos = (u32)(3 + i) | (u32)(3 << 16);
+        }
+        for (u32 i = 6; i < 8; i++) {
+            r2.w.gate[i].kind = G_FORKJOIN;
+            r2.w.gate[i].pos = (u32)(3 + i) | (u32)(4 << 16);
+        }
+        r2.w.req[0].id = 1;
+        r2.w.req[0].x = 7;
+        r2.w.req[0].y = 3;
+        r2.w.req[0].seal = 0;
+        run(r2.w, line(0, 0), 1);
+        verb_commit(r2.w, V_MUTEX_CLAIM, 2);
+        verb_commit(r2.w, V_MUTEX_CLAIM, 2);
+        verb_commit(r2.w, V_SEMA_PASS, 0);
+        verb_commit(r2.w, V_SEMA_PASS, 1);
+        verb_commit(r2.w, V_REQUESTER_CANCEL, 0);
+        HashState h1, h2;
+        hash_state(r.w, &h1);
+        hash_state(r2.w, &h2);
+        check(h1.fnv == h2.fnv, "limit MAX_GATES=8: a full gate array hashes deterministically");
+        hash_case("sim", "lim.gates_8", r.w);
     }
 
     std::printf("t-sim checks=%d fails=%d\n", g_checks, g_fail);

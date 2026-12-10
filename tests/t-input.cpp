@@ -1,5 +1,6 @@
 // t-input — input/ tests: event draining, the dense 2 B/tick contract, the
 // pie-hold boundary (0.5 s = 25 ticks) and replay determinism (§4.7 Test).
+// M2 (D98/D99): the EventSink limit cases and one hash line per case.
 #include <cstdio>
 #include <cstring>
 #include "platform.h"
@@ -21,8 +22,31 @@ static void push(EventSink& s, u8 kind, u8 a, u16 b) {
     s.head++;
 }
 
+// D99: input/'s deterministic artifact is the dense 2 B/tick log, so the case
+// hash is FNV-1a over the emitted InputLine sequence (fixed order, 16 lowercase
+// hex), the same shape on both platforms.
+static u64 g_log[512];
+static u32 g_log_n;
+
+static void log_reset() { g_log_n = 0; }
+
+static void log_add(const InputLine& l) {
+    if (g_log_n < 512) {
+        g_log[g_log_n] = (u64)l.dir | ((u64)l.fire << 8);
+        g_log_n++;
+    }
+}
+
+static void hash_case(const char* name) {
+    HashState h;
+    h.fnv = FNV_OFFSET;
+    fnv1a_bytes(&h, g_log, g_log_n * sizeof(u64));
+    std::printf("HASH input.%s %016llx\n", name, (unsigned long long)h.fnv);
+}
+
 int main() {
     // --- direction edges accumulate into the mask ---------------------------
+    log_reset();
     {
         Input in;
         std::memset(&in, 0, sizeof in);
@@ -38,9 +62,11 @@ int main() {
         InputLine l;
         check(in_next(in, &l), "in_next always yields a dense line");
         check(l.dir == DIR_E && l.fire == 1, "the line carries the channel state");
+        log_add(l);
         push(s, PEV_DIR, DIR_E, 0);
         in_poll(in, &pe);
         in_next(in, &l);
+        log_add(l);
         check(l.dir == 0 && l.fire == 1, "a direction release clears the bit");
         // reserved bits never leak into the dense log (§5.1 R14)
         check((l.dir & 0xF0u) == 0, "byte 0 bits 4-7 stay zero");
@@ -49,9 +75,11 @@ int main() {
         push(s, 99, 1, 1);
         in_poll(in, &pe);
         check(in.dropped == 1, "an unknown event is dropped and counted");
+        hash_case("dir_edges");
     }
 
     // --- opposing directions cancel -----------------------------------------
+    log_reset();
     {
         Input in;
         std::memset(&in, 0, sizeof in);
@@ -64,14 +92,18 @@ int main() {
         in_poll(in, &pe);
         InputLine l;
         in_next(in, &l);
+        log_add(l);
         check(l.dir == 0, "N+S cancel to neither");
         push(s, PEV_DIR, DIR_N, 0);
         in_poll(in, &pe);
         in_next(in, &l);
+        log_add(l);
         check(l.dir == DIR_S, "releasing one side leaves the other");
+        hash_case("opposing_cancel");
     }
 
     // --- pie: hold-fire 25 ticks opens the menu -------------------------------
+    log_reset();
     {
         Input in;
         std::memset(&in, 0, sizeof in);
@@ -87,19 +119,24 @@ int main() {
         InputLine l;
         for (int i = 0; i < 24; i++) {
             in_next(in, &l);
+            log_add(l);
             check(in_pie(in, &pr) == 0, "the pie stays closed before 25 ticks");
         }
         in_next(in, &l);
+        log_add(l);
         check(in_pie(in, &pr) == 1, "the pie opens on tick 25");
         check(pr.choice == 0, "E maps to the Rewind choice");
         push(s, PEV_FIRE, 0, 0);
         in_poll(in, &pe);
         in_next(in, &l);
+        log_add(l);
         check(in_pie(in, &pr) == 0, "releasing fire closes the pie");
         check(l.fire == 0, "the released fire reaches the dense log");
+        hash_case("pie_hold");
     }
 
     // --- determinism: the same events give the same log ----------------------
+    log_reset();
     {
         Input a, b;
         std::memset(&a, 0, sizeof a);
@@ -121,12 +158,15 @@ int main() {
             InputLine la, lb;
             in_next(a, &la);
             in_next(b, &lb);
+            log_add(la);
             if (la.dir != lb.dir || la.fire != lb.fire) same = false;
         }
         check(same, "two channels fed the same events produce identical logs");
+        hash_case("determinism");
     }
 
     // --- hold counters ---------------------------------------------------------
+    log_reset();
     {
         Input in;
         std::memset(&in, 0, sizeof in);
@@ -138,13 +178,46 @@ int main() {
         push(s, PEV_FIRE, 1, 0);
         in_poll(in, &pe);
         InputLine l;
-        for (int i = 0; i < 30; i++) in_next(in, &l);
+        for (int i = 0; i < 30; i++) { in_next(in, &l); log_add(l); }
         check(in.fire_hold == 30, "fire_hold counts held ticks");
         check(in.dir_hold == 30, "dir_hold counts held ticks");
         push(s, PEV_FIRE, 0, 0);
         in_poll(in, &pe);
         in_next(in, &l);
+        log_add(l);
         check(in.fire_hold == 0, "fire_hold resets on release");
+        hash_case("hold_counters");
+    }
+
+    // ---------------------------------------------------------------------------
+    // D98 — the EventSink limit (64 unread events), at the limit and one past,
+    // through sink_push, the producer both platforms call. A guard region after
+    // the ring must stay untouched either way.
+    // ---------------------------------------------------------------------------
+    {
+        static u8 buf[sizeof(EventSink) + 64];
+        std::memset(buf, 0, sizeof buf);
+        const u8 CANARY = 0xA5;
+        for (size_t i = sizeof(EventSink); i < sizeof buf; i++) buf[i] = CANARY;
+        EventSink& s = *(EventSink*)buf;
+        Input in;
+        std::memset(&in, 0, sizeof in);
+        PlatEvents pe;
+        pe.sink = &s;
+        u32 pushed = 0;
+        for (u32 i = 0; i < 64; i++) pushed += sink_push(&s, PEV_DIR, DIR_E, 1) ? 1u : 0u;
+        check(pushed == 64 && s.head == 64, "limit EventSink=64: 64 events accepted");
+        check(!sink_push(&s, PEV_DIR, DIR_E, 1) && s.head == 64,
+              "limit EventSink=64: the 65th unread event is refused");
+        bool canary_ok = true;
+        for (size_t i = sizeof(EventSink); i < sizeof buf; i++) {
+            if (buf[i] != CANARY) canary_ok = false;
+        }
+        check(canary_ok, "limit EventSink=64: nothing is written outside the ring");
+        in_poll(in, &pe);
+        check(s.head == s.tail, "limit EventSink=64: all 64 events drain");
+        check(in.dir == DIR_E, "limit EventSink=64: the drained events reach the channel");
+        check(sink_push(&s, PEV_DIR, DIR_E, 1), "limit EventSink=64: a drained ring accepts again");
     }
 
     // --- the ring wraps: sink_push (the platforms' producer) and in_poll ----
