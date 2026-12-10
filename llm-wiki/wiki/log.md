@@ -601,3 +601,7 @@
 - Updated: Renderer
 - Updated: Room format
 - Updated: Open owner questions
+
+## [2026-12-10] ingest | Wiki branch practice (main pushed at 61750ff)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-main-push-61750ff.md
