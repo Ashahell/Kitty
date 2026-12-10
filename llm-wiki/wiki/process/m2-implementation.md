@@ -1,8 +1,8 @@
 # M2 implementation status
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
-> Updated: 2026-12-09
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md)
+> Updated: 2026-12-10
 
 ## Overview
 
@@ -22,6 +22,10 @@ suite must pass on both platforms (H2). The prompt allows no new features and no
 
 The prompt pins the repo at `86f53cd` (script 0's `S0.pin`); `Docs/` is ignored so the prompt
 file does not dirty the tree.
+
+> **Status: Outdated** (2026-12-10)
+> Two owner commits landed while M2a ran, and the prompt was re-pinned to `bfb4b4f` and then
+> `5f5670b`, with dated owner addenda (M2a review and EventSink fix, 2026-12-10).
 
 ## New deltas (D98–D104)
 
@@ -48,12 +52,39 @@ file does not dirty the tree.
 The M0b standing rules carry over with `build/m2` for `build/m0b23`: D35, D41, D46 as amended by
 D94 and D95, D50, D53, D55, D58, D65, D75, D79, D96, D97.
 
+## M2a round and review (2026-12-10)
+
+opencode reported M2a complete; the review found its report partly wrong and one real `src/`
+defect behind a wrong diagnosis.
+
+- **`make aros` runs (`bfb4b4f`).** The SDK symlink is provisioned in Vulkan4AROS, the three
+  `in_*` prototypes spell `struct Input&` (AROS `<proto/dos.h>` declares `Input()`), and the r12
+  gate counts our objects only; the v1 SDK glue's 3 sites are reported and exempt. `make aros-m2`
+  builds all five harness binaries. The compiler is the v1 gcc 10.5.0; there is no gcc-16 on the
+  host, and gcc-16 is the v11 ABI. See [AROS platform facts](../platform/aros-platform-facts.md).
+- **EventSink fixed (`5f5670b`).** The platforms wrapped the ring's `head` at 64 while `in_poll`
+  let `tail` run free, so after the first wrap `in_poll` looped until `tail` wrapped the u32
+  (a reproduction reported `consumed 4294967272`). opencode's diagnosis (an unmasked `head`
+  writing past the struct) was wrong; its test modelled code the platforms don't have. Both
+  platforms now push through `sink_push` in `platform.h`: free-running u32 indices, slot =
+  index % 64, full at 64 unread events. `t-input checks=60 fails=0`.
+- **Report errors to fix before re-running M2a:** `s0.sh` hard-coded `PIN=eefe4fa`; the census
+  holds 5 PASS but `chain_check.sh` printed pass=3; the S-cross line was not copied verbatim;
+  S-limits recorded a `HASH` line as its failure evidence.
+- **Not fixed:** the host test objects have no header dependencies, so a stale test binary can
+  hide a header change.
+
 ## Owner decisions before M2b
 
 - The boot grant, after reviewing M2a.
 - Provisioning the `src/abi/v1/sdk/Developer/include` symlink set `aros-precheck` compares.
 - Which AROS compiler builds the H7 binaries: the lane toolchain `make aros` uses, or the gcc
   10.5.0 crosstools `m1-crosscheck` uses.
+
+> **Status: Outdated** (2026-12-10)
+> The SDK symlink is provisioned and the compiler is decided: the v1 gcc 10.5.0, the only AROS
+> compiler on the host (M2a review and EventSink fix, 2026-12-10). The boot grant and the items
+> below remain open.
 - AGENTS.md puts Fork/Join at M2; the engine design puts M2 at "M1 on AROS unchanged". The prompt
   follows the design; see [open questions](open-questions.md).
 - The M1 human gate (three unassisted players) has not run.
@@ -61,6 +92,7 @@ D94 and D95, D50, D53, D55, D58, D65, D75, D79, D96, D97.
 ## See Also
 
 - [M1 implementation status](m1-implementation.md)
+- [AROS platform facts](../platform/aros-platform-facts.md)
 - [opencode dispatch lessons](opencode-dispatch-lessons.md)
 - [Determinism and snapshots](../engine/determinism-and-snapshots.md)
 - [Verification and CI plan](verification-and-ci.md)

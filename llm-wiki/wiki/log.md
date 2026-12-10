@@ -458,3 +458,11 @@
 - Updated: Open owner questions (Fork/Join at M2 conflict)
 
 ## [2026-12-09] lint | 0 issues found, 0 auto-fixed
+
+## [2026-12-10] ingest | M2 implementation status (M2a review, EventSink fix)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2a-review-eventsink-fix.md
+- Updated: AROS platform facts (make aros on lane l0025; earlier provisioning claim marked Outdated)
+- Updated: opencode dispatch lessons (M2a round section)
+
+## [2026-12-10] lint | 4 fidelity suspects on the three touched pages (the metadata-date shape), 0 auto-fixed
