@@ -147,6 +147,40 @@ int main() {
         check(in.fire_hold == 0, "fire_hold resets on release");
     }
 
+    // --- the ring wraps: sink_push (the platforms' producer) and in_poll ----
+    // agree on free-running u32 indices, slot = index % 64. Before this, the
+    // producer wrapped head at 64 while in_poll let tail run free, so the first
+    // wrap made in_poll spin ~2^32 times replaying stale events.
+    {
+        EventSink s;
+        std::memset(&s, 0, sizeof s);
+        Input in;
+        std::memset(&in, 0, sizeof in);
+        PlatEvents pe;
+        pe.sink = &s;
+        u32 pushed = 0;
+        for (int i = 0; i < 64; i++) pushed += sink_push(&s, PEV_DIR, DIR_E, 1) ? 1u : 0u;
+        check(pushed == 64, "sink_push accepts 64 unread events");
+        check(!sink_push(&s, PEV_DIR, DIR_E, 1), "the 65th unread event is refused");
+        check(s.head - s.tail == 64, "a refused push leaves the ring as it was");
+        in_poll(in, &pe);
+        check(s.tail == s.head && in.dir == DIR_E, "in_poll drains a full ring");
+        for (int round = 0; round < 3; round++) {
+            for (int i = 0; i < 40; i++) sink_push(&s, PEV_DIR, DIR_E, (u16)(i & 1));
+            const u32 t0 = s.tail;
+            in_poll(in, &pe);
+            check(s.tail - t0 == 40, "in_poll drains exactly the 40 pushed, wrap after wrap");
+            check(in.dir == DIR_E, "the last of the 40 (a press) wins");
+        }
+        s.head = s.tail = 0xFFFFFFF0u;      // indices cross the u32 wrap
+        for (int i = 0; i < 32; i++) sink_push(&s, PEV_DIR, DIR_E, 0);
+        sink_push(&s, PEV_FIRE, FIRE_BIT, 0);
+        const u32 t0 = s.tail;
+        in_poll(in, &pe);
+        check(s.tail - t0 == 33 && s.tail == 17u, "the indices run across the u32 wrap");
+        check(in.dir == 0 && in.fire == 1, "events across the u32 wrap arrive in order");
+    }
+
     std::printf("t-input checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-input\n" : "PASS t-input\n");
     return g_fail ? 1 : 0;

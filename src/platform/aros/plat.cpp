@@ -330,17 +330,7 @@ u32 pl_poll_events(Plat& p, EventSink* sink) {
     u32 n = 0u;
     if (keep != 0 && !p.quit) {
         p.quit = true;
-        if (sink) {
-            const u32 next = (sink->head + 1u) % 64u;
-            if (next != sink->tail) {
-                sink->ev[sink->head].kind = 1;
-                sink->ev[sink->head].a = 0;
-                sink->ev[sink->head].b = 0;
-                sink->ev[sink->head].tick = 0;
-                sink->head = next;
-                n = 1u;
-            }
-        }
+        if (sink && sink_push(sink, 1, 0, 0)) n = 1u;
     }
     return n;
 }

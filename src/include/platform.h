@@ -10,6 +10,18 @@ struct Buf;                         // file read buffer; defined in §3.2
 struct Plat;                        // opaque, initialized explicitly in main
 struct PlatEvent { u8 kind; u8 a; u16 b; u32 tick; };
 struct EventSink { PlatEvent ev[64]; u32 head, tail; };
+// Indices run free (u32, wrapping); the slot is index % 64, as in_poll reads
+// it. Full at 64 unread events: the push is refused, never written past.
+inline bool sink_push(EventSink* s, u8 kind, u8 a, u16 b) {
+    if (s->head - s->tail >= 64u) return false;
+    PlatEvent& e = s->ev[s->head % 64u];
+    e.kind = kind;
+    e.a = a;
+    e.b = b;
+    e.tick = 0;
+    s->head++;
+    return true;
+}
 struct PlatEvents { EventSink* sink; };
 struct PlatArgs { const char* renderer_override; const char* save_root; int lp_threads; const char* lp_src; };
 enum ErrCode : u16 { OK=0, E_IO, E_VK, E_SCHEMA, E_SIM_OVF, E_SIM_DIV0,

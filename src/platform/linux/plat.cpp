@@ -172,17 +172,7 @@ u32 pl_poll_events(Plat& p, EventSink* sink) {
         } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             kind = 2; a = (u8)e.button.button; b = (u16)(e.type == SDL_MOUSEBUTTONDOWN);
         }
-        if (kind && sink) {
-            u32 next = (sink->head + 1u) % 64u;
-            if (next != sink->tail) {
-                sink->ev[sink->head].kind = kind;
-                sink->ev[sink->head].a = a;
-                sink->ev[sink->head].b = b;
-                sink->ev[sink->head].tick = 0;
-                sink->head = next;
-                n++;
-            }
-        }
+        if (kind && sink && sink_push(sink, kind, a, b)) n++;
     }
     return n;
 }
