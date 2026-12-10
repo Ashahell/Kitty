@@ -574,3 +574,8 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-10-m2b-fourth-run-committed.md
 - Updated: Wiki branch practice
+
+## [2026-12-10] ingest | M2 implementation status (main pushed at edf751b)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-main-push-edf751b.md
+- Updated: Wiki branch practice
