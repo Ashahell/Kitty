@@ -588,3 +588,9 @@
 - Updated: Room format
 - Updated: Determinism and snapshots
 - Updated: Open owner questions
+
+## [2026-12-10] ingest | Splat maps and flowfields (F4 in the host tools)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-f4-goal-field-tools.md
+- Updated: Room format
+- Updated: Open owner questions
