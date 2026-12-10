@@ -1,10 +1,21 @@
 ; run_m2.aros — the M2 harness (D103): each binary is its own command line and
 ; writes its own evidence. The four t-* binaries print their D99 HASH lines to
-; out/hash_<binary>.txt and their PASS/FAIL summary; kitty-hash replays each
-; corpus log with --check against the Linux hash (the H2-AROS gate material).
-; The host fetches out/hash_<binary>.txt and out/rc_<binary>.txt per binary.
+; out/hash_<binary>.txt; kitty-hash replays every corpus entry with --check against
+; the Linux hash (H2-AROS), one entry per command line, each rc in out/rc_h2_<name>.txt.
+; The last kitty-hash line is the H2-AROS known-bad: flip.krpl (the host deploys
+; r06_forbid.krpl with one bit flipped 8 bytes from the end) checked against r06_forbid's own
+; hash — it must MISMATCH, rc in out/rc_h2_flip.txt. No --name on it: it adds no
+; HASH line, so H7's set stays the corpus's alone.
+; Generated from tests/replays/ by tests/m2/gen_run_m2.sh; do not hand-edit.
 Stack 1048576
 MakeDir RAM:kitty/out ALL
+CD RAM:kitty
+If NOT EXISTS "RAM:kitty/build"
+    MakeDir "RAM:kitty/build"
+EndIf
+If NOT EXISTS "RAM:kitty/build/tests"
+    MakeDir "RAM:kitty/build/tests"
+EndIf
 RAM:kitty/t-sim >RAM:kitty/out/hash_t-sim.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-sim.txt
 RAM:kitty/t-snapshot >RAM:kitty/out/hash_t-snapshot.txt
@@ -13,5 +24,36 @@ RAM:kitty/t-input >RAM:kitty/out/hash_t-input.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-input.txt
 RAM:kitty/t-level >RAM:kitty/out/hash_t-level.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-level.txt
-RAM:kitty/kitty-hash RAM:kitty/r01_corridor.bin RAM:kitty/r01_corridor.krpl --verbs --name r01_corridor >RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/all_verbs.bin RAM:kitty/all_verbs.krpl --verbs --name all_verbs --check 0d29daae7a7463c1 >RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_all_verbs.txt
+RAM:kitty/kitty-hash RAM:kitty/long_walk.bin RAM:kitty/long_walk.krpl --verbs --name long_walk --check 06fbbeb491b7e4a5 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_long_walk.txt
+RAM:kitty/kitty-hash RAM:kitty/r01_corridor.bin RAM:kitty/r01_corridor.krpl --verbs --name r01_corridor --check e6711bc6e9380948 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r01_corridor.txt
+RAM:kitty/kitty-hash RAM:kitty/r02_detour.bin RAM:kitty/r02_detour.krpl --verbs --name r02_detour --check 0ee37cecb0b0c2f6 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r02_detour.txt
+RAM:kitty/kitty-hash RAM:kitty/r03_block.bin RAM:kitty/r03_block.krpl --verbs --name r03_block --check 13933c12e4eb9682 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r03_block.txt
+RAM:kitty/kitty-hash RAM:kitty/r04_patrol.bin RAM:kitty/r04_patrol.krpl --verbs --name r04_patrol --check 7b7917bea4b8e1bc >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r04_patrol.txt
+RAM:kitty/kitty-hash RAM:kitty/r05_two_patrols.bin RAM:kitty/r05_two_patrols.krpl --verbs --name r05_two_patrols --check 33a59bc31f70be91 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r05_two_patrols.txt
+RAM:kitty/kitty-hash RAM:kitty/r06_forbid.bin RAM:kitty/r06_forbid.krpl --verbs --name r06_forbid --check 8b23ab80dfe42602 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r06_forbid.txt
+RAM:kitty/kitty-hash RAM:kitty/r07_sema.bin RAM:kitty/r07_sema.krpl --verbs --name r07_sema --check a5ba9f0595bc112d >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r07_sema.txt
+RAM:kitty/kitty-hash RAM:kitty/r08_sema_series.bin RAM:kitty/r08_sema_series.krpl --verbs --name r08_sema_series --check db53c8e40cbb3b1b >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r08_sema_series.txt
+RAM:kitty/kitty-hash RAM:kitty/r09_mutex.bin RAM:kitty/r09_mutex.krpl --verbs --name r09_mutex --check 0080ac6bc2eef647 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r09_mutex.txt
+RAM:kitty/kitty-hash RAM:kitty/r10_requester.bin RAM:kitty/r10_requester.krpl --verbs --name r10_requester --check c53d87ee0f37c6d5 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r10_requester.txt
+RAM:kitty/kitty-hash RAM:kitty/r11_forbid_long.bin RAM:kitty/r11_forbid_long.krpl --verbs --name r11_forbid_long --check d025a82e39e81e0f >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r11_forbid_long.txt
+RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check 4cdf0070ee87f134 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r12_mixed.txt
+RAM:kitty/kitty-hash RAM:kitty/r06_forbid.bin RAM:kitty/flip.krpl --verbs --check 8b23ab80dfe42602 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_flip.txt
+; rc_kitty-hash.txt is the last kitty-hash line above: the flipped-bit known-bad,
+; so it must be nonzero — the guest refused to accept the flipped log
 Echo "rc=$RC" >RAM:kitty/out/rc_kitty-hash.txt

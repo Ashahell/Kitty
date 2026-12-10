@@ -12,6 +12,11 @@ set -u
 
 LIN=${1:-}
 ARO=${2:-}
+# scratch files live under the round's build dir (third addendum), never /tmp
+HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$HERE/../.." && pwd)
+SCRATCH="${KITTY_M2_DIR:-$REPO/build/m2}"
+mkdir -p "$SCRATCH" || { echo "h7_compare: cannot create $SCRATCH" >&2; exit 2; }
 if [ -z "$LIN" ] || [ -z "$ARO" ]; then
     echo "usage: h7_compare.sh <linux_hashes> <aros_hashes>" >&2
     exit 2
@@ -76,9 +81,9 @@ if [ -z "$A" ]; then
 fi
 
 # join on the case name; a case on one side only is a FAIL (D99)
-cut -d' ' -f1 <(echo "$L") > /tmp/h7-lin.$$ 
-cut -d' ' -f1 <(echo "$A") > /tmp/h7-aro.$$
-for c in $(cat /tmp/h7-lin.$$ /tmp/h7-aro.$$ | sort -u); do
+cut -d' ' -f1 <(echo "$L") > "$SCRATCH/h7-lin.$$"
+cut -d' ' -f1 <(echo "$A") > "$SCRATCH/h7-aro.$$"
+for c in $(cat "$SCRATCH/h7-lin.$$" "$SCRATCH/h7-aro.$$" | sort -u); do
     lv=$(echo "$L" | awk -v c="$c" '$1==c{print $2; exit}')
     av=$(echo "$A" | awk -v c="$c" '$1==c{print $2; exit}')
     if [ -z "$lv" ] || [ -z "$av" ]; then
@@ -92,7 +97,7 @@ for c in $(cat /tmp/h7-lin.$$ /tmp/h7-aro.$$ | sort -u); do
         fail=$((fail+1))
     fi
 done
-rm -f /tmp/h7-lin.$$ /tmp/h7-aro.$$
+rm -f "$SCRATCH/h7-lin.$$" "$SCRATCH/h7-aro.$$"
 
 echo "CENSUS h7 pass=$pass fails=$fail blocked=$blocked"
 [ $fail -eq 0 ] || exit 1

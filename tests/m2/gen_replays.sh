@@ -37,8 +37,16 @@ gen_one() { # gen_one <room-src> <case>
     local h
     h=$("$HASH" "$BIN/$name.bin" "$OUT/$name.krpl" --verbs --name "$name" \
         | sed -n 's/^HASH replay\.[^ ]* //p')
+    # the corpus stamp names the commit that PRODUCED the corpus (third
+    # addendum), never the commit that holds it: when the HASH body is
+    # unchanged the existing stamp line is kept, so a rerun never restamps
+    keep_stamp=""
+    if [ -f "$OUT/$name.hash" ]; then
+        old_body=$(sed -n 's/^HASH replay\.[^ ]* //p' "$OUT/$name.hash")
+        [ "$old_body" = "$h" ] && keep_stamp=$(sed -n '1s/^STAMP /STAMP /p' "$OUT/$name.hash")
+    fi
     {
-        echo "$STAMP"
+        if [ -n "$keep_stamp" ]; then echo "$keep_stamp"; else echo "$STAMP"; fi
         echo "HASH replay.$name $h"
     } > "$OUT/$name.hash"
     echo "corpus $name ticks=$(wc -c < "$OUT/$name.krpl" | awk '{print $1/4}') hash=$h"
