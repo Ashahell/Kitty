@@ -9,9 +9,16 @@
 #include "sim_types.h"
 #include "room_parse.h"
 #include "solve.h"
+#include "goalfield.h"
 
 static int g_fail = 0;
 static int g_checks = 0;
+
+// F4 known-bad: a planted heuristic that overestimates (twice the field).
+static u32 h_planted_over(const GoalField& f, u32 x, u32 y) {
+    u32 t = goalfield_ticks(f, x, y);
+    return t == GF_NO_BOUND ? t : t * 2;
+}
 
 static void check(bool ok, const char* what) {
     g_checks++;
@@ -83,6 +90,27 @@ int main() {
         check(r.verbs >= rb.par_verbs, "no verb-shortcut below par");
     }
 
+    // --- F4: the goal-distance field is a PAR lower bound ----------------------
+    static GoalField field;
+    for (u32 i = 0; i < good_n; i++) {
+        RoomBin rb;
+        if (!room_compile_file(good[i], &rb, 0)) continue;
+        u32 bound = goalfield_room_bound(rb, &field);
+        check(bound != GF_NO_BOUND, "a known-good room's WIN is reachable in the goal field");
+        check(bound <= rb.par, "a known-good room's PAR meets the goal-distance bound");
+    }
+    {
+        RoomBin rb;
+        bool compiled = room_compile_file("tests/rooms-bad/bad_par_below_bound.room", &rb, 0);
+        check(compiled, "the PAR-below-bound room parses");
+        u32 bound = compiled ? goalfield_room_bound(rb, &field) : 0;
+        check(compiled && bound == 40 && rb.par < bound,
+              "a PAR below the goal-distance bound is flagged (known-bad)");
+        compiled = room_compile_file("tests/rooms-bad/bad_walled_goal.room", &rb, 0);
+        check(compiled && goalfield_room_bound(rb, &field) == GF_NO_BOUND,
+              "a walled-off WIN has no goal-distance bound (known-bad)");
+    }
+
     // --- known-bad: the walled-off goal reports unsolvable -------------------
     {
         SolveResult r;
@@ -141,6 +169,19 @@ int main() {
             if (lv.world.player.win || lv.world.player.lose) { dead = lv.world.player.lose; break; }
         }
         std::fclose(f);
+        // F4: the heuristic never overestimates along the proven solution, and
+        // a planted overestimating heuristic fails the same check
+        {
+            static u8 recs[4u * 8192u];
+            std::FILE* g = std::fopen(log, "rb");
+            u32 n = g ? (u32)(std::fread(recs, 1, sizeof recs, g) / 4u) : 0u;
+            if (g) std::fclose(g);
+            goalfield_room_bound(rb, &field);
+            check(n > 0 && goalfield_check_log(rb, field, goalfield_ticks, recs, n) == 0,
+                  "the goal-field heuristic never overestimates on the solution");
+            check(n > 0 && goalfield_check_log(rb, field, h_planted_over, recs, n) != 0,
+                  "a planted overestimating heuristic fails the check (known-bad)");
+        }
         HashState h;
         hash_state(lv.world, &h);
         check(!dead, "the replay log finishes without dying");

@@ -14,6 +14,7 @@ struct RoomSource {
     u32 w, h;
     u64 seed;
     u32 par_ticks, par_verbs, par_clones;
+    u32 par_line;                 // source line of PAR, for the goal-field bound's Guru line
     u32 spawn_x, spawn_y, goal_x, goal_y;
     u8 grid[GRID_BYTES];
     u32 ent_count; RoomSrcEnt ent[MAX_ENTITIES];

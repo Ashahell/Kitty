@@ -1,0 +1,12 @@
+; PAR below the goal-distance bound: the exit is 5 cells away (40 ticks), so
+; PAR 32 cannot be met; kitty-cc must refuse it with the bound in the Guru line
+ROOM bad_par_below_bound 8 3 ch1
+SEED 0x1
+PAR 32 0 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=6,1

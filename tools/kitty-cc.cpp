@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include "room_parse.h"
 #include "sim_types.h"
+#include "goalfield.h"
 
 int main(int argc, char** argv) {
     const char* in = 0;
@@ -38,6 +39,20 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "Software Failure. %s:1: compiled room fails its own load check\n", in);
         return 1;
     }
+    // PAR lower bound (F4): the goal-distance field from WIN, gates open, is
+    // the fewest ticks any solution can take; PAR below it cannot be met.
+    static GoalField field;
+    u32 bound = goalfield_room_bound(rb, &field);
+    if (bound == GF_NO_BOUND) {
+        std::fprintf(stderr, "Software Failure. %s:%u: WIN %u,%u unreachable from SPAWN %u,%u\n",
+                     in, src.par_line, src.goal_x, src.goal_y, src.spawn_x, src.spawn_y);
+        return 1;
+    }
+    if (rb.par < bound) {
+        std::fprintf(stderr, "Software Failure. %s:%u: PAR %u below goal-distance bound %u\n",
+                     in, src.par_line, rb.par, bound);
+        return 1;
+    }
     std::FILE* f = std::fopen(out, "wb");
     if (!f) {
         std::fprintf(stderr, "kitty-cc: cannot write %s\n", out);
@@ -49,8 +64,8 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "kitty-cc: short write to %s\n", out);
         return 1;
     }
-    std::printf("kitty-cc room=%s %ux%u ents=%u gates=%u panes=%u requesters=%u par=%u bytes=%u\n",
+    std::printf("kitty-cc room=%s %ux%u ents=%u gates=%u panes=%u requesters=%u par=%u bound=%u bytes=%u\n",
                 src.name, rb.w, rb.h, rb.ent_count, rb.gate_count, rb.win_count,
-                rb.req_count, rb.par, (unsigned)sizeof(RoomBin));
+                rb.req_count, rb.par, bound, (unsigned)sizeof(RoomBin));
     return 0;
 }

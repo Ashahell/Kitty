@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include "solve.h"
 #include "room_parse.h"
+#include "goalfield.h"
 
 namespace {
 
@@ -22,6 +23,10 @@ struct MemoSlot {
 };
 
 MemoSlot g_memo[SOLVE_MEM];
+
+// The goal-distance field of the room being searched (F4): its ticks are an
+// admissible, consistent lower bound on the cost to WIN from a cell.
+GoalField g_field;
 
 bool memo_better(u64 key, u32 cost) {
     u32 i = (u32)(key % SOLVE_MEM);
@@ -222,6 +227,13 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
         }
         return false;
     }
+    // A* bound: a state that cannot reach WIN within the bound, or that can
+    // only finish strictly worse than the best found, has no winning subtree
+    // worth walking. Pruned before the memo, so no unwinnable state takes a
+    // memo slot; the order of the states that survive is unchanged.
+    u32 h = goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
+    if (h == GF_NO_BOUND || cost + h > c.bound) return false;
+    if (c.best.found && cost + h > c.best.ticks) return false;
     u64 key;
     state_key(w, &key);
     if (!memo_better(key, cost)) return false;
@@ -300,6 +312,7 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     std::memset(g_memo, 0, sizeof g_memo);
     World w;
     lv_world_from_room(w, rb);
+    goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
     walk(*c, w, 0, 0);
     std::memset(out, 0, sizeof *out);
     out->found = c->best.found;

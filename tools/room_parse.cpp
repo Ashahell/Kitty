@@ -178,6 +178,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             if (!is_uint(tok[1], &r.par_ticks) || !is_uint(tok[2], &r.par_verbs) ||
                 !is_uint(tok[3], &r.par_clones)) { ok = fail("PAR fields must be uints"); break; }
             if (r.par_ticks == 0) { ok = fail("PAR ticks must be > 0"); break; }
+            r.par_line = (u32)g_line;
         } else if (std::strcmp(tok[0], "GRID") == 0) {
             if (!r.name[0] || r.seed == 0 || r.par_ticks == 0) { ok = fail("GRID before PAR"); break; }
             if (nt != 1) { ok = fail("GRID takes no fields"); break; }

@@ -383,7 +383,7 @@ build/tests/t-snapshot: build/tests/t-snapshot.o build/tests/obj/snapshot.o buil
 build/tests/t-input: build/tests/t-input.o build/tests/obj/input.o
 	g++ $^ -o $@
 
-build/tests/t-level: build/tests/t-level.o build/tools/obj/solve.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tests/t-level: build/tests/t-level.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -448,6 +448,10 @@ build/aros-m2/obj/solve.o: tools/solve.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
 
+build/aros-m2/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
 build/aros-m2/obj/kitty-hash.o: tools/kitty-hash.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
@@ -486,7 +490,7 @@ build/aros-m2/t-input: build/aros-m2/obj/t-input.o build/aros-m2/obj/input.o | a
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
 
-build/aros-m2/t-level: build/aros-m2/obj/t-level.o build/aros-m2/obj/solve.o build/aros-m2/obj/room_parse.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
+build/aros-m2/t-level: build/aros-m2/obj/t-level.o build/aros-m2/obj/solve.o build/aros-m2/obj/goalfield.o build/aros-m2/obj/room_parse.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -510,13 +514,13 @@ build/tools/kitty-shaders: tools/kitty-shaders.cpp
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror tools/kitty-shaders.cpp -o $@
 
-build/tools/obj/room_parse.o: tools/room_parse.cpp
+build/tools/obj/room_parse.o: tools/room_parse.cpp tools/room_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
 
-build/tools/obj/kitty-cc.o: tools/kitty-cc.cpp
+build/tools/obj/kitty-cc.o: tools/kitty-cc.cpp tools/goalfield.h tools/room_parse.h
 	@mkdir -p $(dir $@)
-	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
 build/tools/obj/kitty-solve.o: tools/kitty-solve.cpp
 	@mkdir -p $(dir $@)
@@ -526,15 +530,19 @@ build/tools/obj/kitty-hash.o: tools/kitty-hash.cpp
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
 
-build/tools/obj/solve.o: tools/solve.cpp
+build/tools/obj/solve.o: tools/solve.cpp tools/solve.h tools/goalfield.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
-build/tools/kitty-cc: build/tools/obj/kitty-cc.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tools/obj/goalfield.o: tools/goalfield.cpp tools/goalfield.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/kitty-cc: build/tools/obj/kitty-cc.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
 
-build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
 
