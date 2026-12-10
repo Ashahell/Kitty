@@ -1,8 +1,8 @@
 # Kitty: Core Awakening — project overview
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md)
-> Updated: 2026-12-09
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md)
+> Updated: 2026-12-10
 
 ## Overview
 
@@ -15,6 +15,9 @@ Kitty: Core Awakening is an AROS-only 3D isometric puzzle-platformer, to be buil
 > M1's host-only half is committed (`2b8f2f8`): the deterministic core, the host tools, 12 greybox rooms and the H1/H2/H3 gates. The AROS half of M1 is **M2, next**. See [M1 implementation status](../process/m1-implementation.md) and [M0 implementation status](../process/m0-implementation.md).
 
 The repo is now `~/Work/Kitty` itself (no `repo/` subdirectory); dispatch prompts sit in its ignored `Docs/Development/dispatch/`. The M2 prompt is written (2026-12-09) and pins `86f53cd`; M2a (host only, 0 boots) is next. See [M2 implementation status](../process/m2-implementation.md).
+
+> **Status: Outdated** (2026-12-10)
+> M2a is committed (`7446904`, corpus restamped in `dadf22d`, all 9 gates PASS). The prompt pins `dadf22d`; M2b (the guest run) waits on the owner's boot grant (M2a committed, 2026-12-10).
 
 ## Platform and toolchain stance
 

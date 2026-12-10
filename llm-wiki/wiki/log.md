@@ -466,3 +466,106 @@
 - Updated: opencode dispatch lessons (M2a round section)
 
 ## [2026-12-10] lint | 4 fidelity suspects on the three touched pages (the metadata-date shape), 0 auto-fixed
+
+## [2026-12-10] ingest | M2 implementation status (M2a committed)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2a-commit.md
+- Updated: Kitty: Core Awakening — project overview (M2a committed; earlier M2 status marked Outdated)
+- Updated: opencode dispatch lessons (M2a re-run lessons)
+
+## [2026-12-10] lint | 2 fidelity suspects on the touched pages (the metadata-date shape), 0 auto-fixed
+
+## [2026-12-10] ingest | opencode dispatch lessons (Harness2 or a plain run)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-harness2-or-plain-run.md
+
+## [2026-12-10] ingest | AROS platform facts (lane l0025 gone; AROS updated to upstream)
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md
+- Updated: M2 implementation status
+
+## [2026-12-10] ingest | AROS platform facts (AROS 79f9976d5b built, lane CD, Kitty on it)
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md
+- Updated: M2 implementation status
+
+## [2026-12-10] ingest | M2 implementation status (8dd6a85 pushed)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-push-8dd6a85.md
+
+## [2026-12-10] ingest | M2 implementation status (wiki branches pushed)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branches-pushed.md
+
+## [2026-12-10] ingest | M2 implementation status (wiki branch pushed at 71e6c09)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-71e6c09.md
+
+## [2026-12-10] ingest | M2 implementation status (wiki branch pushed at 7fd2dbf)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md
+
+## [2026-12-10] ingest | M2 implementation status (wiki branch pushed at 96526f9)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-96526f9.md
+
+## [2026-12-10] ingest | Wiki branch practice
+- Disposition: New
+- Raw: raw/process/2026-12-10-wiki-push-records-at-merge.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 1793d86)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-1793d86.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 1432442)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-1432442.md
+
+## [2026-12-10] ingest | Wiki branch practice (record every push)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-record-every-push.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 7561907)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-7561907.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 4d59ef6)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-4d59ef6.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 6238f5e)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-6238f5e.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 5fe7e1a)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-5fe7e1a.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 5677ac4)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-5677ac4.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 5613ab3)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-5613ab3.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at e8a5fd6)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-e8a5fd6.md
+
+## [2026-12-10] ingest | AROS platform facts the engine depends on
+- Disposition: Update
+- Raw: raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md
+- Updated: M2 implementation status
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at 692b4d0)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-692b4d0.md
+
+## [2026-12-10] ingest | Wiki branch practice (pushed at f184044)
+- Disposition: Update
+- Raw: raw/process/2026-12-10-wiki-branch-push-f184044.md
+
+## [2026-12-10] ingest | M2 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-10-m2b-third-run.md

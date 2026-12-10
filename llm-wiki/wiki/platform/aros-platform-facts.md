@@ -1,7 +1,7 @@
 # AROS platform facts the engine depends on
 
-> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10
-> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md)
+> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; AROS kernel __cli fix, 2026-12-10
+> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md)
 > Updated: 2026-12-10
 
 ## Overview
@@ -116,6 +116,45 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
 - **The SDK glue carries 3 stale r12 sites** (CallHook, ___showerror, DupFH). The r12 gate
   counts the link's own objects; the image total is printed and exempt:
   `aros-gates: type=REL osabi=AROS abi=1 und=0 r12=0 (linked image 3; SDK glue exempt)`.
+
+## Lane l0025 is gone; a diskless lane on upstream AROS (2026-12-10)
+
+- **The disks are gone.** `~/Work/vms` (with `aros_l0025_dh0.img` and `aros_l0025_dh1.img`)
+  no longer exists on this host, and no copy was found on the mounted drives, in snapper or on
+  GitHub. The launcher `lane_l0025_boot.sh` is only on Vulkan4AROS `origin/master`.
+- **No lane rebuild.** Kitty's M2 harness runs from `RAM:kitty`, so M2b boots a Live CD with
+  no disks: `~/Work/lanes/l0025/diskless/boot.sh` (master's launcher, one IDE CD, same unit,
+  monitor 4479 and ports) and an ISO remastered with the agent (`S/User-Startup` starts
+  `CD0:ATCPBIN agent 10.0.2.2 9099`).
+- **AROS moves to upstream `79f9976d5b`** in `~/Work/aros-up/AROS`, 381 commits past the old
+  tree's `10ff84d828`, for fixes such as posixc's exit-time faults and dos closing a process's
+  streams at exit. Same compiler (gcc 10.5.0, binutils 2.32). Upstream's catalogs are git
+  submodules: without `git submodule update --init --recursive` the build stops in
+  `rom/security` (`'MSG_BADENTRY_PASSWD' undeclared`).
+- **Built.** `make` and `make distfiles` finish on `79f9976d5b` (Live ISO 705445888 bytes).
+  The lane CD is not a remaster: `xorriso -boot_image any replay` failed with `Premature end of
+  input`, so `make_iso.sh` runs the tree's `grub-mkrescue` on the system tree plus the overlay
+  (`lane_iso sha256=221c0fc2…`, `ISO-MANIFEST.txt`).
+- **Kitty builds on it.** `aros-env.sh` picks the tree with `AROS_TREE`; `aros-precheck` follows it
+  since `8dd6a85` (SDK and compiler must come from that tree). `make aros-m2`: five times `r12=0`,
+  `AROS-M2 PASS`; `make aros` passes. Still stale: `plat.cpp`'s `-idirafter` into the deleted
+  `core-pc-x86_64` build.
+
+## The kernel's undefined `__cli`; the lane CD boots (2026-12-10)
+
+- **Every boot of the `79f9976d5b` build halted** in `bootstrap_halt` (`EIP=0030ca11`, no serial
+  output), the stock upstream ISO too. With `debug=serial`: `[ELF Loader] Undefined symbol
+  '__cli'`, `Failed to load the kickstart`.
+- **Cause, as far as known:** `arch/x86_64-pc/kernel/kernel_debug.c:25` calls `__cli()`, a macro
+  from `arch/all-pc/kernel/kernel_debug.h:32`, but gcc sees it as an implicit function, so the
+  kernel object carries `U __cli`. The old v1 tree and the SMP variant have the same `U __cli`.
+  Why the macro is not visible is not established.
+- **Local fix** in `~/Work/aros-up/AROS` (uncommitted, not sent upstream): `kernel_debug.c`
+  defines `__cli()` itself when it is not defined. The kickstart then loads.
+- **AROSTCP 5.5x loads its modules** (`netconfig.atcp`, …) from the `Libs` directory next to its
+  `C` directory. The lane's `NETUP` now copies `Libs` to `RAM:net/Libs` as well as `C`.
+- **Result:** lane CD `cfa57788…`; an owner test boot outside the lane brought `net0` up at
+  `10.0.2.15` and the agent connected to the host server on 9099.
 
 ## UNVERIFIED (each with its M0 probe)
 

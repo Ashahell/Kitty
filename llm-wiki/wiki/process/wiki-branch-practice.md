@@ -1,0 +1,31 @@
+# Wiki branch practice
+
+> Sources: Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Owner decision on push records, 2026-12-10; Wiki branch pushed at 1793d86, 2026-12-10; Wiki branch pushed at 1432442, 2026-12-10; Owner decision to record every push, 2026-12-10; Wiki branch pushed at 7561907, 2026-12-10; Wiki branch pushed at 4d59ef6, 2026-12-10; Wiki branch pushed at 6238f5e, 2026-12-10; Wiki branch pushed at 5fe7e1a, 2026-12-10; Wiki branch pushed at 5677ac4, 2026-12-10; Wiki branch pushed at 5613ab3, 2026-12-10; Wiki branch pushed at e8a5fd6, 2026-12-10; Wiki branch pushed at 692b4d0, 2026-12-10; Wiki branch pushed at f184044, 2026-12-10
+> Raw: [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Push records at the merge](../../raw/process/2026-12-10-wiki-push-records-at-merge.md); [Pushed at 1793d86](../../raw/process/2026-12-10-wiki-branch-push-1793d86.md); [Pushed at 1432442](../../raw/process/2026-12-10-wiki-branch-push-1432442.md); [Record every push](../../raw/process/2026-12-10-record-every-push.md); [Pushed at 7561907](../../raw/process/2026-12-10-wiki-branch-push-7561907.md); [Pushed at 4d59ef6](../../raw/process/2026-12-10-wiki-branch-push-4d59ef6.md); [Pushed at 6238f5e](../../raw/process/2026-12-10-wiki-branch-push-6238f5e.md); [Pushed at 5fe7e1a](../../raw/process/2026-12-10-wiki-branch-push-5fe7e1a.md); [Pushed at 5677ac4](../../raw/process/2026-12-10-wiki-branch-push-5677ac4.md); [Pushed at 5613ab3](../../raw/process/2026-12-10-wiki-branch-push-5613ab3.md); [Pushed at e8a5fd6](../../raw/process/2026-12-10-wiki-branch-push-e8a5fd6.md); [Pushed at 692b4d0](../../raw/process/2026-12-10-wiki-branch-push-692b4d0.md); [Pushed at f184044](../../raw/process/2026-12-10-wiki-branch-push-f184044.md)
+> Updated: 2026-12-10
+
+## Overview
+
+How wiki changes reach `main` while an OpenCode round pins it.
+
+## Rules
+
+- **A pinned `main` gets no wiki commits.** While a dispatch prompt pins `main` (the M2 prompt
+  pins it for M2b), wiki work goes on a side branch, here `wiki-m2a-commit`, and merges after the
+  round has run.
+- **Every push is recorded at once** (owner decision, 2026-12-10, "Record every push"),
+  wiki-branch pushes included. A record commit is made after its push and waits for the next push.
+
+> **Status: Outdated** (2026-12-10)
+> The rule below was replaced the same day by "Record every push" (Owner decision to record every push, 2026-12-10).
+
+- **Pushes are recorded once, at the merge** (owner decision, 2026-12-10). Recording each push of
+  a wiki branch made a new commit after the push, so the branch was `[ahead 1]` again every time
+  and the next push needed its own record. When the branch merges into `main`, one note lists all
+  of its pushes. Pushes of code commits are still recorded when the owner asks.
+- **Pushes so far** of `wiki-m2a-commit`: `71e6c09`, `7fd2dbf`, `96526f9`, `1793d86` (it carried
+  `bcad436`), `1432442`, `7561907` (it carried `ad8a241`), `4d59ef6`, `6238f5e`, `5fe7e1a`, `5677ac4`, `5613ab3`, `e8a5fd6`, `692b4d0` (it carried `82d1ac0`; Vulkan4AROS `wiki-l0025-diskless` pushed at `919920da` with it), `f184044`, each recorded at once.
+
+## See Also
+
+- [M2 implementation status](m2-implementation.md)
