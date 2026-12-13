@@ -1,8 +1,8 @@
 # Open owner questions
 
 > Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Kitty art bible v1, 2026-10-31; Engine design rev 5, 2026-10-30; Kitty project AGENTS.md, 2026-10-30; M2 AROS dispatch prompt, 2026-12-09; GDD v2, 2026-10-28; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
-> Updated: 2026-12-10
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md)
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -33,7 +33,26 @@ Engine design §15 lists Q01–Q14, each with a default that applies if the owne
 - **AGENTS.md is stale against v2:** its deps list and line budget predate v2 and the 23k decision.
 - **Art bible E1/E2/E3 (2026-10-31):** a 32-entry palette uniform (L1–L3), cutscene/movie-clip playback, and per-chapter look levels L1–L4 are not in engine design rev 5. See [art bible](../game-design/art-bible.md).
 - **GDD v3 D8/D9 (art bible Q4/Q5):** L4 aspect ratio (default: 5:4 puzzle area, 16:9 decorative margins) and the codec for L4 movie clips. See [Game design v3](../game-design/gdd-v3.md).
-- **Fork/Join at M2? (2026-12-09):** AGENTS.md says to build Fork/Join at M2 "with determinism guarantees"; engine design rev 5 §12 says M2 is "M1 on AROS unchanged". The M2 prompt follows the design and leaves the session-level fork wiring out of scope until the owner reconciles them. See [M2 implementation status](m2-implementation.md).
+- **Fork/Join at M2? (2026-12-09): decided 2026-12-13, no longer open — a stale AGENTS.md line, not a real disagreement.**
+
+  > **Status: Outdated** (2026-12-13)
+  > The claim above (and the AGENTS.md line it cites, recorded in
+  > [2026-11-13-agents-md.md](../../raw/project/2026-11-13-agents-md.md): "Build it at M2 with
+  > determinism guarantees — fixed timestep, seeded RNG, replay validation — before anything grows
+  > around it") is settled: the owner's decision treats it as a stale line. The deterministic core
+  > (clone replay in `sim/`, the inputs-only `ForkRec`, the fork base and recording in
+  > `snapshot/`) shipped at M1 and was verified across platforms at M2, so AGENTS.md's intent is
+  > already met; only the player-facing flow is missing. M2 stays closed and "M1 on AROS
+  > unchanged"; the session-level wiring becomes M4a, M4's first slice, ahead of the Fork/Join
+  > chapters and the Marchers. Source: [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md).
+
+  AGENTS.md now reads: "Fork/Join's deterministic core ships at M1 (verified on AROS at M2);
+  session wiring is M4's first slice with its own determinism gates." The M4a slice: the player's
+  FORK/JOIN through `snap_fork_begin`/`put`/`end`; gates for hash equality across fork, rewind
+  across the fork point and join on Linux and AROS, a known-bad flipped-bit log that must fail,
+  and a solver check on one fork room. Whether the Marchers are blocked is to be checked in the
+  M4 dispatch, not assumed: the GDD has them reuse the clone/task simulation and the delta gives
+  them one flowfield per job site, neither of which needs player-recorded forks.
 - **AGENTS.md** now points at GDD v3 and the art bible (2026-10-31).
 - **Splat maps and flowfields (2026-12-10): decided, no longer open.** All four answers are in: F3 `seeker` "Not now", splat "L4 only", "Bake at load", "Yes, tools first" (F4 done in `0b559fc`). See [Splat maps and flowfields](../engine/splat-maps-and-flowfields.md).
 

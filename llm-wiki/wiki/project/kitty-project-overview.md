@@ -1,8 +1,8 @@
 # Kitty: Core Awakening — project overview
 
 > Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md)
-> Updated: 2026-12-10
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md)
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -38,7 +38,7 @@ The repo is now `~/Work/Kitty` itself (no `repo/` subdirectory); dispatch prompt
 ## Working rules
 
 - One milestone per session (M0 triangle-on-Vulkan → M7 contribution pipeline), each with automated acceptance tests. Commit after every milestone.
-- Fork/Join (clone replay) is the riskiest subsystem and is built at M2 with determinism guarantees (AGENTS.md). The engine design puts the sim and snapshot core at M1 and cross-platform hash equality at M2. See [determinism](../engine/determinism-and-snapshots.md).
+- Fork/Join (clone replay) is the riskiest subsystem. Its deterministic core shipped at M1 and was verified across platforms at M2; the player-facing session wiring is M4a, M4's first slice (owner decision 2026-12-13). See [determinism](../engine/determinism-and-snapshots.md) and [open questions](../process/open-questions.md).
 - Licensing is an architectural constraint: Kitty and AROS are trademarks, so all official art and names are swappable "skins" from day one.
 - Never make write or destructive git calls in the Vulkan4Aros `src/abi/v1/AROS*` tree.
 

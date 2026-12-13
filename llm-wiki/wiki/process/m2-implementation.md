@@ -1,8 +1,8 @@
 # M2 implementation status
 
 > Sources: M2 AROS dispatch prompt, 2026-12-09; M2a review and EventSink fix, 2026-12-10; M2a committed, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; 8dd6a85 pushed, 2026-12-10; Wiki branches pushed, 2026-12-10; Wiki branch pushed at 71e6c09, 2026-12-10; Wiki branch pushed at 7fd2dbf, 2026-12-10; Wiki branch pushed at 96526f9, 2026-12-10; Engine design rev 5, 2026-10-30; AGENTS.md, 2026-11-13; AROS kernel __cli fix, 2026-12-10; M2b third run, 2026-12-10; M2b fourth run and commit, 2026-12-10; main pushed at edf751b, 2026-12-10
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [M2b third run](../../raw/reviews/2026-12-10-m2b-third-run.md); [M2b fourth run, committed](../../raw/reviews/2026-12-10-m2b-fourth-run-committed.md); [t-level skip fixed, edf751b](../../raw/process/2026-12-10-main-push-edf751b.md)
-> Updated: 2026-12-10
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [8dd6a85 pushed](../../raw/process/2026-12-10-push-8dd6a85.md); [Wiki branches pushed](../../raw/process/2026-12-10-wiki-branches-pushed.md); [Wiki branch pushed at 71e6c09](../../raw/process/2026-12-10-wiki-branch-push-71e6c09.md); [Wiki branch pushed at 7fd2dbf](../../raw/process/2026-12-10-wiki-branch-push-7fd2dbf.md); [Wiki branch pushed at 96526f9](../../raw/process/2026-12-10-wiki-branch-push-96526f9.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [M2b third run](../../raw/reviews/2026-12-10-m2b-third-run.md); [M2b fourth run, committed](../../raw/reviews/2026-12-10-m2b-fourth-run-committed.md); [t-level skip fixed, edf751b](../../raw/process/2026-12-10-main-push-edf751b.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md)
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -158,8 +158,9 @@ The rebuilt CD boots: the agent answered in 31–36 s on all three boots (ledger
 > The SDK symlink is provisioned and the compiler is decided: the v1 gcc 10.5.0, the only AROS
 > compiler on the host (M2a review and EventSink fix, 2026-12-10). The boot grant and the items
 > below remain open; `BOOTS GRANTED` is 0 (M2a committed, 2026-12-10).
-- AGENTS.md puts Fork/Join at M2; the engine design puts M2 at "M1 on AROS unchanged". The prompt
-  follows the design; see [open questions](open-questions.md).
+- AGENTS.md's Fork/Join-at-M2 line was settled on 2026-12-13 as stale: the deterministic core
+  shipped at M1 and was verified across platforms at M2, and the session wiring is M4a's first
+  slice. The prompt followed the design; see [open questions](open-questions.md).
 - The M1 human gate (three unassisted players) has not run.
 
 ## See Also

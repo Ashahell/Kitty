@@ -86,9 +86,8 @@ clears them. Gate state after the fixes: `gates=11 pass=10 fails=1 blocked=0` â€
   Dell run proves the platform path, not the render tiers.
 - Hub v0 (the first reader of the flowfield), the cutscene player and the L4 test room are not
   started.
-- AGENTS.md puts Fork/Join at M2 "with determinism guarantees"; the engine design puts M2 at
-  "M1 on AROS unchanged" â€” unreconciled ([Open owner questions](open-questions.md); the
-  AGENTS.md record is [the project overview](m1-implementation.md)).
+- The AGENTS.md Fork/Join line is settled (2026-12-13, a stale line): the session wiring is
+  M4a's first slice. See [Open owner questions](open-questions.md).
 
 ## See Also
 

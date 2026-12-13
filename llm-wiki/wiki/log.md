@@ -672,3 +672,10 @@
 - The 19 fidelity suspects are the wiki's pre-existing inline-code-quote false positives (the
   checker's literal grep cannot match text whose backticks it strips); the two owner quotes this
   ingest introduced are now grounded in the round's raw file. 0 evidence errors, 0 unreferenced raws.
+
+## [2026-12-13] ingest | Fork/Join at M2 settled (a stale AGENTS.md line)
+- Disposition: Update; Outdated
+- Raw: raw/project/2026-12-13-fork-join-decision.md
+- Updated: Open owner questions (the Fork/Join item closed with the decision)
+- Updated: Kitty project overview (the AGENTS.md claim)
+- Updated: M2 implementation status, M3 implementation status
