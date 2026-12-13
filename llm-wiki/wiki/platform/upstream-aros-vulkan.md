@@ -1,8 +1,8 @@
 # Upstream AROS Vulkan and the M3c port
 
-> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10; M3c rev 2 upstream-only, on hold, 2026-12-10
-> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [M3c rev 2, on hold](../../raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md)
-> Updated: 2026-12-10
+> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10; M3c rev 2 upstream-only, on hold, 2026-12-10; Vulkan4AROS alignment review, 2026-12-13; M3c port and the Dell run, 2026-12-13; the Dell's guest logs, 2026-12-13
+> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [M3c rev 2, on hold](../../raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md); [Vulkan4AROS alignment review](../../raw/platform/2026-12-13-vk4a-alignment-review.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md)
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -46,19 +46,71 @@ slot-5 GIPA and its WSI are retired once the replacement passes its gates; its r
 driver behind upstream's loader (`hidd.vulkan.v4a`). For Kitty the spec says the fallback becomes
 "upstream library + our driver".
 
-## M3c — the port (rev 2, on hold)
+## M3c — the port (rev 2, implemented 2026-12-13)
 
-> **Status: Outdated** (2026-12-10)
-> Rev 1 kept the Vulkan4AROS loader as a fallback (D116 classified the library as `v4a` or
-> `upstream`; D119 kept two header sets in separate translation units). Rev 2 replaced it after
-> the Vulkan4AROS alignment decision.
+> **Status: Outdated** (2026-12-13)
+> This section described the port as on hold: "the prompt is on hold until the owner says the
+> alignment is far enough along; the Dell run comes after the owner's review". The owner released
+> it; the port is built and runs on the Dell (below).
 
 Rev 2: D116 opens only `vulkan.library` and logs its version; D117 reaches `vkGetInstanceProcAddr`
 through the SDK's own stubs (a disassembly proof of slot 30), never a hand-computed slot; D118 has
 Kitty open its own window and create a `VK_AROS_surface` surface, and logs the present path; D119
 removes the Vulkan4AROS loader from Kitty; D120 links `libvulkan.a` into the AROS engine only.
-Which driver runs underneath is upstream's choice. The prompt is on hold until the owner says the
-alignment is far enough along; the Dell run comes after the owner's review.
+Which driver runs underneath is upstream's choice.
+
+## The port as built (2026-12-13)
+
+- **GIPA (D117)**: `cf_aros_gipa()` in `src/platform/aros/aros_wsi.c` calls the SDK's inline stub
+  `vkGetInstanceProcAddr` (`-D__INLINE_VULKAN_STACKCALL__`), which reads `__VulkanBaseA[-30]` —
+  the disassembly of the object shows `mov -0xf0(%rax),%rax`, i.e. LVO 30 × 8 bytes. The stub is
+  C, not C++: the header assigns `APTR` to a function pointer, which C++ rejects.
+- **D120 was deliberately not followed**: linking `libvulkan.a` (the import library) would let its
+  `vulkan_autoinit.o` open `vulkan.library` at startup and define `VulkanBase` itself — taking the
+  engine's own `OpenLibrary`, and with it the D37 loader-failure path and its
+  `--plant-loader-fail` diagnostic. `VulkanBase` is therefore defined in `aros_wsi.c` and set by
+  `pl_init`.
+- **D119**: `INC_WSI_AROS` no longer points into the Vulkan4AROS tree; our own
+  `src/platform/aros/aros_wsi.{c,h}` is the whole boundary.
+- **Instance extensions**: `pl_wsi_instance_extensions` names `VK_AROS_surface` (the surface is
+  made from our own window through `vkCreateAROSSurfaceAROS`) *and* `VK_KHR_surface` (the shared
+  renderer queries it through `vkGetPhysicalDeviceSurface*KHR`); `VK_KHR_swapchain` stays the
+  device extension.
+- The retired `vulkan_loader.library` is gone from the path: at slice 3 (commit `e3e02306`,
+  2026-12-13) Vulkan4AROS deleted the boundary host, the vendored stock loader and the old-lane
+  programs; P1–P3 (its `hidd.vulkan.v4a` driver and `VK_DRIVER=` selection) already ran on the
+  Dell under both drivers.
+
+## Two defects the Dell run found (both fixed)
+
+1. **The instance named only `VK_KHR_surface`** — the retired loader's name. The engine logged the
+   device, then died *inside the loader* calling `vkCreateAROSSurfaceAROS` on an instance without
+   `VK_AROS_surface` enabled (a kernel alert).
+2. **`intuition.library` is opened lazily (D25), so the base was NULL** when `OpenWindowTags` ran:
+   the stub jumped through a NULL vector (the same kernel alert). Found by per-statement markers
+   written with `Output()+Write` (`PutStr` bypasses the redirect): the log stopped between
+   `wsi: window=open` and `wsi: window=ok`. Fixed by opening it exactly as the window walk does;
+   the event line `wsi: intuition=opened` now records it.
+
+## The Dell run (the evidence)
+
+`build/aros/kitty --windowed --frames 3 --spv RAM:spv` on the Dell E6320 (`agent e6320`) against
+upstream `vulkan.library` v1.0 + lavapipe, `rc=0`, three frames presented:
+
+```
+vk_loader="RAM:vulkan.library" v1.0 id="vulkan.library 1.0 (10.12.2026) …" open_count=2
+instance_extension=VK_AROS_surface / instance_extension=VK_KHR_surface
+surface_create=begin w=320 h=256 → wsi: intuition=opened → surface_create=done result=0
+surface=ok window_w=320 window_h=256
+swapchain=320x256 images=2  present_mode=IMMEDIATE  ticks=3 frames=3
+elapsed_us=1232179  validation_messages=0
+surface_destroy=aros_surface
+```
+
+`make aros` gates `type=REL osabi=AROS abi=1 und=0 r12=0 (linked image 3; SDK glue exempt)`; the
+M3a gate suite reads `gates=11 pass=10 fails=1 blocked=0` — the single FAIL is `S0.pin`
+(`head=4cf223a… pin=9c70df2`), because the owner's commits moved HEAD past that round's pin after
+the round.
 
 ## See Also
 

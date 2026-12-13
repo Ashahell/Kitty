@@ -1,8 +1,8 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; Engine design rev 5, 2026-10-30
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md)
-> Updated: 2026-12-10
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md)
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -48,19 +48,47 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - This is the first hash equality on a real CPU (M2 had shown it in QEMU), and the first run of the
   flowfield cases on AROS.
 
-## M3c — port the AROS platform to upstream `vulkan.library` (prompt rev 2, on hold)
+## M3c — port the AROS platform to upstream `vulkan.library` (done 2026-12-13)
 
-The engine cannot render on the Dell: it was built for the Vulkan4AROS loader, which no longer
-exists here, and it reads the wrong slot of the upstream library. M3c (D116–D120, host only,
-`BOOTS GRANTED: 0`) ports it. Rev 2 (2026-12-10) drops the Vulkan4AROS loader from Kitty, following
-that project's decision to align with upstream; the round is on hold until the owner says the
-alignment is far enough along, and runs after M3b, since both edit the Makefile. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
+The engine could not render on the Dell: it was built for the Vulkan4AROS loader, which no longer
+exists here, and it read the wrong slot of the upstream library. M3c (D116–D120, host only,
+`BOOTS GRANTED: 0`) ports it; rev 2 (2026-12-10) drops the Vulkan4AROS loader from Kitty, following
+that project's decision to align with upstream. The owner released the hold on 2026-12-13 ("do
+what needs to be done"), after measuring that Vulkan4AROS had retired `vulkan_loader.library`
+(commit `e3e02306`) and already ran its own ported lane on the Dell. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
+
+**The round.** With the standing M3a rules (git read-only, `aros-env.sh` for every AROS build, no
+guest boot), the port was built: `cf_aros_gipa()` in the new `src/platform/aros/aros_wsi.{c,h}`
+reaches `vkGetInstanceProcAddr` through the SDK's inline stub (LVO 30 — `mov -0xf0(%rax),%rax`),
+the surface comes from Kitty's own Intuition window through `VK_AROS_surface`, and the instance
+enables both `VK_AROS_surface` and `VK_KHR_surface`. `make aros` gates
+`type=REL osabi=AROS abi=1 und=0 r12=0 (linked image 3; SDK glue exempt)`; the host gates are
+untouched. The one departure from the dispatch: `libvulkan.a` is not linked, because its
+autoinit would open the library at startup and define `VulkanBase` itself, taking the engine's own
+open and the D37 failure path.
+
+**The Dell run ("test it on the Dell").** Two real defects, both found and fixed: the instance
+named only the retired loader's `VK_KHR_surface` (the loader faulted on
+`vkCreateAROSSurfaceAROS`), and `intuition.library` — opened lazily, D25 — was still NULL when
+`OpenWindowTags` ran, so the stub jumped through a NULL vector (a kernel alert; the log stopped
+between `wsi: window=open` and `wsi: window=ok`). The final windowed run passes on the Dell with
+`rc=0`, three frames, `surface=ok window_w=320 window_h=256`, `swapchain=320x256 images=2`,
+`surface_destroy=aros_surface`. Lane lessons: redirect the run's log to the disk, not `RAM:` (a
+crashed task holds its file; a reboot lost one log); each crash leaves a suspended task and a
+queued requester until ATCPBIN degrades, and a reboot through the requester's "Reboot" button
+clears them. Gate state after the fixes: `gates=11 pass=10 fails=1 blocked=0` — the FAIL is
+`S0.pin` (HEAD `4cf223a` vs the round's `9c70df2` pin), moved by the owner's own commits.
 
 ## Open
 
 - `t-save` on AROS waits for M3b (the M3a version needs a shell).
+- The renderer's tiering (lavapipe vs NVK) and golden images still run only on the host; the
+  Dell run proves the platform path, not the render tiers.
 - Hub v0 (the first reader of the flowfield), the cutscene player and the L4 test room are not
   started.
+- AGENTS.md puts Fork/Join at M2 "with determinism guarantees"; the engine design puts M2 at
+  "M1 on AROS unchanged" — unreconciled ([Open owner questions](open-questions.md); the
+  AGENTS.md record is [the project overview](m1-implementation.md)).
 
 ## See Also
 

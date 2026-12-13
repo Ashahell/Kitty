@@ -2,7 +2,7 @@
 
 > Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Engine design delta proposal, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
 > Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
-> Updated: 2026-12-10
+> Updated: 2026-12-13
 
 ## Overview
 
@@ -14,6 +14,16 @@ The renderer of CopperForge (the engine's name since 2026-10-31, [GDD v3](../gam
 ## Instance extensions (the R1 decision)
 
 - "On AROS, `ppEnabledExtensionNames` contains no WSI extension; the loader adds `VK_KHR_surface` and `VK_KHR_xcb_surface` only when the ICD advertises them."
+
+> **Status: Outdated** (2026-12-13)
+> That loader (`vulkan_loader.library`, the Vulkan4AROS one) is retired and gone from the path.
+> Since the M3c port the engine names the AROS extensions itself:
+> `pl_wsi_instance_extensions` returns `VK_AROS_surface` (the surface is created from Kitty's
+> own Intuition window via `vkCreateAROSSurfaceAROS`) **and** `VK_KHR_surface` (the shared
+> renderer queries the surface through `vkGetPhysicalDeviceSurface*KHR`);
+> `VK_KHR_swapchain` stays the device extension. Verified on the Dell 2026-12-13 against
+> upstream `vulkan.library` v1.0. See [Upstream AROS Vulkan and the M3c port](../platform/upstream-aros-vulkan.md).
+
 - "On Linux, the instance extension list is exactly what `SDL_Vulkan_GetInstanceExtensions` returns."
 - "The NVK self-test instance is created with zero instance extensions."
 - "`VK_EXT_debug_utils` is enabled only in debug builds and only when `vkEnumerateInstanceExtensionProperties` lists it." This cites [S94]: the loader comment that records `rc=-7 (VK_ERROR_EXTENSION_NOT_PRESENT)` on NVK when the extension list was appended unconditionally.

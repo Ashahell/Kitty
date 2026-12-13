@@ -659,3 +659,16 @@
 - Disposition: Update
 - Raw: raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md
 - Updated: M3 implementation status
+
+## [2026-12-13] ingest | Upstream AROS Vulkan and the M3c port (M3c port built, Dell run)
+- Disposition: Update; Outdated (the "on hold" status, superseded)
+- Raw: raw/platform/2026-12-13-vk4a-alignment-review.md; raw/platform/2026-12-13-m3c-port-and-dell-run.md; raw/platform/2026-12-13-dell-windowed-runs.md
+- Updated: Upstream AROS Vulkan and the M3c port (port built; two Dell defects fixed; the Dell run)
+- Updated: AROS platform facts the engine depends on (the loader GIPA/WSI rows marked Outdated)
+- Updated: Renderer (the AROS instance-extension rule marked Outdated; the M3c rule stated)
+- Updated: M3 implementation status (the M3c section rewritten as done)
+
+## [2026-12-13] lint | 19 issues found, 0 auto-fixed
+- The 19 fidelity suspects are the wiki's pre-existing inline-code-quote false positives (the
+  checker's literal grep cannot match text whose backticks it strips); the two owner quotes this
+  ingest introduced are now grounded in the round's raw file. 0 evidence errors, 0 unreferenced raws.
