@@ -1,7 +1,8 @@
 /* plat.cpp — AROS platform layer (CopperForge engine).
  * AROS-native only: exec.library / dos.library / timer.device / ahi.device
  * through the SDK proto inlines; no libc stdio, no printf family, no malloc.
- * D23 clock + pacing, D24 loader + GIPA, D25 WSI, D26 files/env/memory/log,
+ * D23 clock + pacing, D24 loader + GIPA (M3c: vulkan.library via the SDK
+ * stub), D25/M3c WSI (VK_AROS_surface), D26 files/env/memory/log,
  * D27 LP_NUM_THREADS, D28 AHI audio, D29 joystick probe, D30 presented-pixel
  * readback, D19 exit watchdog. */
 #include <exec/execbase.h>
@@ -43,14 +44,10 @@ struct IntuitionBase* IntuitionBase = 0;
 struct Library* CyberGfxBase = 0;
 struct Library* LowLevelBase = 0;
 
-/* The three D25 wrappers live in aros_wsi.c (the one C11 TU that includes the
- * loader header); C++ sees them through this declaration. */
-extern "C" VkResult cf_aros_create_surface(void* base, VkInstance inst, unsigned w, unsigned h,
-                                           const char* title, const VkAllocationCallbacks* alloc,
-                                           VkSurfaceKHR* out);
-extern "C" int cf_aros_poll(void* base, VkSurfaceKHR surf);
-extern "C" VkResult cf_aros_destroy_surface(void* base, VkInstance inst, VkSurfaceKHR surf);
-extern "C" int cf_aros_window_borders(const char* title, u32* bl, u32* bt, u32* br, u32* bb);
+/* The M3c window/surface boundary lives in aros_wsi.c (the one C11 TU on this
+ * path, which also defines VulkanBase for the SDK stubs); C++ sees it through
+ * this header. Nothing here touches the Vulkan4AROS loader tree any more. */
+#include "aros_wsi.h"
 
 Alloc plat_alloc_fn(Plat& p) { return p.alloc; }
 void plat_free(void* p) { FreeVec(p); }
@@ -179,11 +176,18 @@ void pl_env_get(Plat& p, const char* key, char* v, size_t n) {
 
 u64 pl_now_us(Plat& p) { (void)p; return timer_now_us(); }
 
-/* ---- D24 GIPA: the loader handle minus 40 is the loader's proc-address
- * entry (dlfcn.h / vulkan_loader.library) ---- */
+/* ---- M3c (D117) GIPA: the SDK's own inline stub for vkGetInstanceProcAddr,
+ * called in the C TU (aros_wsi.c), where the SDK header's vector read at LVO 30
+ * (<defines/vulkan_LVO.h>: LVOvkGetInstanceProcAddr 30) is a C construct. It
+ * reads the VulkanBase pl_init set when it opened vulkan.library — the same
+ * entry every AROS library call uses, and the one the engine's
+ * vk_api_load_instance needs. The route this replaced read a private vector at
+ * handle-40 of Vulkan4AROS' vulkan_loader.library, whose slot-5 layout is not
+ * upstream's (slot 5 there is vkACreateSurface), so that jump landed on the
+ * wrong entry — a wild call on real hardware. ---- */
 PFN_vkGetInstanceProcAddr pl_vk_gipa(Plat& p) {
     if (!p.vk_lib) return 0;
-    return (PFN_vkGetInstanceProcAddr)*(void**)((u8*)p.vk_lib - 40);
+    return cf_aros_gipa();
 }
 
 /* ---- D23: pl_step on the shared pace (main.cpp uses pace_step(due)) ---- */
@@ -260,24 +264,43 @@ void plat_exit_watchdog_cancel(void) {
     g_wd_stop = true;   /* it sleeps in DoIO and may already be gone: never Signal it */
 }
 
-/* ---- D25 WSI ---- */
+/* ---- D25 WSI (M3c, D118) ---- */
 u32 pl_wsi_instance_extensions(Plat& p, const char** names, u32 max) {
     (void)p;
-    if (!names || max == 0u) return 0u;
-    names[0] = "VK_KHR_surface";
-    return 1u;
+    if (max < 2u) return 0u;
+    if (!names) return 0u;
+    /* Upstream AROS's vulkan.library owns all three AROS WSI extensions
+     * (Vulkan4AROS' decision 2026-12-10: "VK_KHR_surface, VK_AROS_surface,
+     * VK_KHR_swapchain"). AROS needs both surface names: the surface itself is
+     * made from our Intuition window through VK_AROS_surface
+     * (vkCreateAROSSurfaceAROS, vulkan_aros.h: "the form ported code
+     * expects"), and the shared renderer queries it through the VK_KHR_surface
+     * functions (GetPhysicalDeviceSurface*KHR in render_init.cpp).
+     *
+     * Measured on the Dell 2026-12-13: requesting only the retired
+     * Vulkan4AROS loader's VK_KHR_surface and then calling
+     * vkCreateAROSSurfaceAROS on that instance faults inside the loader — the
+     * engine logged the device, then the task died in a kernel alert. */
+    names[0] = "VK_AROS_surface";
+    names[1] = "VK_KHR_surface";
+    return 2u;
 }
 
-/* The helper's window is GIMMEZEROZERO, its size is the outer size, and Mesa's
- * wsi_aros_blit writes at (BorderLeft, BorderTop) of the inner RastPort. So 320x256
- * of picture needs an inner size of 320+BorderLeft x 256+BorderTop. */
+/* M3c (D118): the helper opens our own Intuition window at an inner (drawing)
+ * size of 320x256 and takes its surface from VK_AROS_surface; upstream's WSI
+ * blits at the inner RastPort's (BorderLeft, BorderTop), so the surface's
+ * extent is exactly 320x256 and no border arithmetic belongs on this side.
+ * The old route needed the window's outer size (inner + 2 x borders) because
+ * the loader's helper sized its own window. */
 bool pl_wsi_create_surface(Plat& p, VkInstance inst, VkSurfaceKHR* out) {
     if (!out) return false;
-    u32 bl = 0u, bt = 0u, br = 0u, bb = 0u;
-    if (!cf_aros_window_borders(aros_window_title, &bl, &bt, &br, &bb))
-        alog_trap(__FILE__, __LINE__, "window border probe failed");
-    const VkResult r = cf_aros_create_surface(p.vk_lib, inst, 320u + bl + bl + br, 256u + bt + bt + bb,
-                                              aros_window_title, 0, out);
+    const PFN_vkGetInstanceProcAddr g = pl_vk_gipa(p);
+    if (!g) alog_trap(__FILE__, __LINE__, "vulkan GIPA missing before surface create");
+    pl_log(p, "surface_create=begin w=320 h=256");
+    const VkResult r = cf_aros_create_surface(g, inst, 320u, 256u, aros_window_title, out);
+    char line[128];
+    rt_fmt(line, sizeof line, "surface_create=done result=%d", (int)r);
+    pl_log(p, line);
     if (r != VK_SUCCESS) {
         char line[128];
         rt_fmt(line, sizeof line, "surface_create failed result=%d", (int)r);
@@ -306,13 +329,14 @@ extern "C" void close_titled_windows(const char* title);
 
 void pl_wsi_destroy_surface(Plat& p, VkInstance inst, VkSurfaceKHR s) {
     if (!s) return;
-    const VkResult r = cf_aros_destroy_surface(p.vk_lib, inst, s);
-    const char* how = "lvo80";
+    const PFN_vkGetInstanceProcAddr g = pl_vk_gipa(p);
+    const VkResult r = cf_aros_destroy_surface(g, inst, s);
+    const char* how = "aros_surface";
     if (r != VK_SUCCESS) {
         how = "fallback";
-        PFN_vkGetInstanceProcAddr g = pl_vk_gipa(p);
-        if (g) {
-            PFN_vkDestroySurfaceKHR d = (PFN_vkDestroySurfaceKHR)g(inst, "vkDestroySurfaceKHR");
+        PFN_vkGetInstanceProcAddr g2 = pl_vk_gipa(p);
+        if (g2) {
+            PFN_vkDestroySurfaceKHR d = (PFN_vkDestroySurfaceKHR)g2(inst, "vkDestroySurfaceKHR");
             if (d) d(inst, s, 0);
         }
         close_titled_windows(aros_window_title);
@@ -326,7 +350,7 @@ void pl_wsi_destroy_surface(Plat& p, VkInstance inst, VkSurfaceKHR s) {
 u32 pl_poll_events(Plat& p, EventSink* sink) {
     p.events_drained = p.events_drained + 1ull;
     if (!p.surf) return 0u;   /* headless: no window, and the helper answers 1 for no surface */
-    const int keep = cf_aros_poll(p.vk_lib, (VkSurfaceKHR)(size_t)p.surf);   /* non-zero: close */
+    const int keep = cf_aros_poll((VkSurfaceKHR)(size_t)p.surf);   /* non-zero: close */
     u32 n = 0u;
     if (keep != 0 && !p.quit) {
         p.quit = true;
@@ -784,7 +808,7 @@ static void wd_release(void) {
 }
 
 /* D37: every exit-4 path releases what pl_init (and the steps after it)
- * acquired, in reverse order. The loader is deliberately NOT released: D24
+ * acquired, in reverse order. The loader is deliberately NOT released: D24/M3c
  * says it is never closed. */
 static void plat_release_all(void) {
     wd_release();              /* child process (D19) */
@@ -872,7 +896,7 @@ void pl_cpu_model(Plat& p, char* out, size_t n) {
 
 /* D37: debug-only --plant-loader-fail (AROS only). main.cpp calls this before
  * pl_init; the release build and both Linux builds reject the flag with exit 2.
- * It skips all three OpenLibrary calls, so D24's real failure path (trap text
+ * It skips both OpenLibrary calls, so the loader-open failure path (trap text
  * and exit 4) runs verbatim. */
 static bool g_plant_loader_fail = false;
 
@@ -981,29 +1005,33 @@ void pl_init(Plat& p, const PlatArgs& args) {
     /* D30 readback needs cybergraphics for GetCyberMapAttr/ReadPixelArray. */
     CyberGfxBase = OpenLibrary((CONST_STRPTR)"cybergraphics.library", 0);
 
-    /* D24: open the loader once, in the dlfcn.h order; never closed.
-     * D37: --plant-loader-fail skips all three OpenLibrary calls and falls
-     * through to the real failure path below. */
+    /* M3c (D116): open upstream's vulkan.library once, in the D24 order; never
+       closed (C12). Vulkan4AROS' vulkan_loader.library and its RAM: deliveries
+       are retired on their side (P4 slices 1-3) and upstream's library is the
+       only loader, so there is exactly one name to try. D37:
+       --plant-loader-fail skips both opens and falls through to the real
+       failure path below. */
     struct Library* lib = 0;
-    const char* loader_name = "RAM:vulkan_loader.library";
+    const char* loader_name = "RAM:vulkan.library";
     if (!g_plant_loader_fail) {
-        lib = OpenLibrary((CONST_STRPTR)"RAM:vulkan_loader.library", 0);
+        lib = OpenLibrary((CONST_STRPTR)"RAM:vulkan.library", 0);
         if (!lib) {
-            lib = OpenLibrary((CONST_STRPTR)"vulkan_loader.library", 0);
-            loader_name = "vulkan_loader.library";
-            if (!lib) {
-                lib = OpenLibrary((CONST_STRPTR)"RAM:vulkan.library", 0);
-                loader_name = "RAM:vulkan.library";
-            }
+            lib = OpenLibrary((CONST_STRPTR)"vulkan.library", 0);
+            loader_name = "vulkan.library";
         }
     }
     if (!lib) {
         alog_trap(__FILE__, __LINE__,
-                  "vulkan loader open failed: RAM:vulkan_loader.library, "
-                  "vulkan_loader.library, RAM:vulkan.library");
+                  "vulkan loader open failed: RAM:vulkan.library, vulkan.library");
     }
     p.vk_lib = (void*)lib;
-    rt_fmt(line, sizeof line, "vk_loader=\"%s\"", loader_name);
+    /* the SDK stubs' base: pl_vk_gipa calls through it (D117) */
+    VulkanBase = lib;
+    /* D116: the library's version, revision and id string, copied from its Node */
+    rt_fmt(line, sizeof line, "vk_loader=\"%s\" v%u.%u id=\"%s\" open_count=%u",
+           loader_name, (u32)lib->lib_Version, (u32)lib->lib_Revision,
+           (lib->lib_IdString ? (const char*)lib->lib_IdString : "?"),
+           (u32)lib->lib_OpenCnt);
     pl_log(p, line);
 }
 

@@ -30,9 +30,21 @@ ARO_OBJ := $(addprefix build/aros/obj/,$(ARO_REL)) build/aros/obj/platform/aros/
 ARO_DEBUG_OBJ := $(addprefix build/aros-debug/obj/,$(ARO_REL)) build/aros-debug/obj/platform/aros/aros_wsi.o
 # devices/ahi.h is missing from the v1 SDK but present in the core-pc include
 # tree; -idirafter keeps every SDK header authoritative and only fills the gap.
+# (2026-12-13: both the v1 lane SDK and the aros-up SDK now ship devices/ahi.h,
+# so the gap the comment names is closed; the path stays as a harmless extra.)
 ARO_CORE_INC := $(VK4A)/src/abi/v1/core-pc-x86_64/bin/pc-x86_64/AROS/Developer/include
 INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO_CORE_INC)
-INC_WSI_AROS := -Isrc/include -I$(VK4A)/src/vulkan/loader
+# M3c (D117/D119): the AROS WSI TU takes nothing from the Vulkan4AROS tree —
+# its old-lane helper header (aros_window_surface.h, at
+# -I$(VK4A)/src/vulkan/loader) and the loader it rode are retired on their side
+# (P4 slices 1-3); our src/platform/aros/aros_wsi.{c,h} is the whole boundary
+# now. __INLINE_VULKAN_STACKCALL__ selects the SDK's inline stub for
+# proto/vulkan.h (the GIPA bootstrap): the header's vector read at LVO 30 is a
+# C construct, so it is compiled in the C TU. The alternative — the external
+# clib prototype — needs libvulkan.a linked, whose autoinit opens
+# vulkan.library at startup and defines VulkanBase itself, taking the engine's
+# own open and the D37 loader-failure path with it.
+INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
