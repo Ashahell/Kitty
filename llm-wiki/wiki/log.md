@@ -726,3 +726,14 @@
 ## [2026-12-14] ingest | Wiki branch practice (main pushed at 0cb08cb)
 - Disposition: Update
 - Raw: raw/process/2026-12-14-main-push-0cb08cb.md
+
+## [2026-12-14] ingest | M4b Dell run — the M4a gates, AROS-verified
+- Disposition: New; Update
+- Raw: raw/process/2026-12-14-m4b-dell-run.md
+- Updated: M4 implementation status (the M4b section: the byte-identical parity table, the deployment artifacts, the t-save finding)
+- Updated: M3 implementation status (M3b's section gains its first guest-run evidence)
+
+## [2026-12-14] ingest | M3 implementation status (M3b second run; M4b Dell run reviewed)
+- Disposition: Update; Disputed
+- Raw: raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md
+- Updated: M4 implementation status (the "M3b has never run" line marked Outdated; parity re-checked)

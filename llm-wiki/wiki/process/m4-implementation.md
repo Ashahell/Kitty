@@ -1,7 +1,7 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md)
 > Updated: 2026-12-14
 
 ## Overview
@@ -84,6 +84,31 @@ should check rather than assume. The check, in the Kitty tree:
 against the code before authoring its rooms, rather than assuming it. See
 [Splat maps and flowfields](../engine/splat-maps-and-flowfields.md) and
 [Determinism and snapshots](../engine/determinism-and-snapshots.md).
+
+## M4b — the Dell run (2026-12-14): the M4a gates, AROS-verified
+
+The guest re-run the M4a report planned, on the Dell E6320 (agent `e6320`) through the
+owner's live `dellvm` lane. **Identical on both platforms**: t-sim (96 checks), t-snapshot
+(44), t-input (60), t-level (234), t-flowfield (93) and the M4a t-session (36) all pass with
+byte-identical HASH lines — `diff` of the guest's lines against the host's is empty for every
+suite. Hash equality across fork, the rewind across the fork point and the join hold on AROS,
+which is the cross-platform half of the owner's M4a gates; the `forkjoin_defect` case passes on
+the guest too, so the defect is deterministic on both platforms. The first execution ran before
+the room and golden trees were deployed and failed on missing files (the tests' own FAIL lines
+name the paths); the deployed re-run is the evidence.
+
+One real guest failure, and it is not this round's: **t-save** fails with
+`checks=156 fails=108` from a `std::system("rm -rf … && mkdir -p …")` line in the test —
+a POSIX shell line that does not exist on AROS. That is precisely what M3b's S-save gate
+demands be removed, so this is first guest-run evidence for the M3b round. See
+[M3 implementation status](m3-implementation.md).
+
+> **Status: Outdated** (2026-12-14)
+> The M4b record said M3b "has never run". By then M3b had run twice, both 12/12; the second
+> patch is verified (`t-save checks=182 fails=0`, no `system(`) but its t-save has not run on the
+> Dell yet (M3b second run and M4b review, 2026-12-14).
+
+The review re-compared the guest's 58 HASH lines with the host's: identical.
 
 ## Not started
 

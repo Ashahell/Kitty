@@ -8,7 +8,7 @@
 > Published: 2026-12-14
 
 The round from `Docs/Development/dispatch/m4a_fork_join_opencode_prompt.md` (the session wiring
-the owner's 2026-12-13 Fork/Join settlement defined), run at pin `bcb889d`.
+the owner's 2026-12-13 Fork/Join settlement defined), run at pin `bcb889d` on 2026-12-14.
 
 Census: `CENSUS chain ok gates=13 pass=11 fails=2 blocked=0`.
 
