@@ -1,0 +1,39 @@
+// session.h — M4a (D121): the player-facing session.
+//
+// The session owns the SnapStore arena and the recording bookkeeping — the
+// promise the M1 additions made in sim_types.h ("the session owns the ForkRec
+// (snapshot/); clone slots are attached and fed by it"). It is a pure router:
+// no heap after init, no globals, no platform calls, no floats, no libm, no
+// time reads, no RNG (D125). The World never moves; src/sim/ and
+// src/snapshot/ are untouched, and S-hash proves it.
+#pragma once
+#include "sim_types.h"
+
+enum { SESSION_NO_SLOT = 0xFFFFFFFFu };
+
+struct Session {
+    SnapStore store;                  // fixed arenas (§5.3 BUDGET, unchanged)
+    SnapRing  ring;
+    World     world;
+
+    Input     in;                     // the player's physical channel (input/)
+    bool      has_world;
+
+    u32       fork_slot;              // the open recording's slot, else NO_SLOT
+    u32       rec_len;                // lines appended to the open recording
+    u32       forks;                  // recordings opened this room (diagnostics)
+    u32       joins;                  // commits this room (diagnostics)
+    u32       fed[MAX_CLONES];        // 1 = this clone slot replays store.fork[slot]
+    u32       prev_fire;              // the fire edge the commit gesture reads
+};
+
+void session_init(Session& s);
+void session_load_room(Session& s, const RoomBin& r);
+bool session_poll(Session& s, PlatEvents* pe);
+void session_tick(Session& s);
+bool session_fork_open(Session& s);   // the FORK gesture (D122)
+bool session_join(Session& s);        // the JOIN gesture (D123)
+bool session_rewind(Session& s, TickId target);
+u32  session_hash(const Session& s);
+bool session_recording(const Session& s);
+u32  session_fork_len(const Session& s);

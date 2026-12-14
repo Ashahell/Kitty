@@ -1,0 +1,196 @@
+// session.cpp — M4a (D121–D124, D128): the player-facing session.
+//
+// The GDD v2 verb table's FORK row is the normative semantics: "the world
+// pauses, and Kitty records a thread of up to 10 s. On commit, a clone replays
+// that thread on its own Core from the fork moment, while Kitty continues from
+// the same moment". So while a recording is open the World does not advance —
+// this module is the loop driver, so the pause is simply "do not call tick()"
+// — and on the commit the record becomes a clone through the existing
+// sim_clone_spawn/sim_clone_feed Step-3 path, with Kitty resuming from the
+// fork moment. There is no rollback of the player's own post-fork inputs.
+//
+// Gestures (D122/D128, all derived from the InputLine stream and the World, so
+// a replay reproduces them):
+//   fork   — fire held PIE_HOLD_TICKS while the room has a forkjoin gate and no
+//            recording is open -> verb_commit(V_FORK_COMMIT), recording opens.
+//            The hold's ticks tick the World (the player stands still, exactly
+//            as the solver's 25-tick M_VERB does) and the verb commits at the
+//            boundary. The room's forkjoin gate is the "Fork Pad": the grammar
+//            has no node object (rev5 §8.1's listing) and adding one is beyond
+//            D126, so the gate's presence is the pad. A room with no forkjoin
+//            gate never offers the gesture, so it cannot collide with FORBID's.
+//   commit — a fire press edge while a recording is open ->
+//            verb_commit(V_JOIN_WAIT), the clone spawns. The 500-tick ForkRec
+//            cap (v2's 10 s) commits on its own.
+//   pie    — fire held PIE_HOLD_TICKS with no fork gesture available ->
+//            in_pie's choice; E (0) rewinds. The pie's depth and thread choices
+//            are Ch3 content (D128, out of scope).
+#include "session.h"
+#include <cstring>
+
+// The fork gesture needs a forkjoin gate in the room (the Fork Pad).
+static bool room_has_forkjoin(const World& w) {
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        if (w.gate[g].pos != 0 && w.gate[g].kind == G_FORKJOIN) return true;
+    }
+    return false;
+}
+
+// A live joined clone consumes one recorded line per tick from its record;
+// the offset is the clone's cursor, which lives in the World (R8).
+static void feed_clones(Session& s) {
+    for (u32 i = 0; i < MAX_CLONES; i++) {
+        if (!s.fed[i]) continue;
+        CloneRec& c = s.world.clone[i];
+        if (!c.active || c.cursor >= c.length) continue;
+        InputLine in;
+        fork_read(s.store.fork[i], c.cursor, in);
+        sim_clone_feed(s.world, i, in);
+    }
+}
+
+void session_init(Session& s) {
+    std::memset(&s, 0, sizeof s);
+    // snap_ring_init wires the pointers but never zeroes the arenas, so the
+    // owner (here: the session) zeroes the store first — the rule t-snapshot
+    // documents.
+    snap_ring_init(s.ring, s.store);
+    s.fork_slot = SESSION_NO_SLOT;
+}
+
+void session_load_room(Session& s, const RoomBin& r) {
+    lv_world_from_room(s.world, r);
+    s.has_world = true;
+    s.fork_slot = SESSION_NO_SLOT;
+    s.rec_len = 0;
+    s.forks = 0;
+    s.joins = 0;
+    std::memset(s.fed, 0, sizeof s.fed);
+    s.prev_fire = 0;
+}
+
+bool session_poll(Session& s, PlatEvents* pe) {
+    in_poll(s.in, pe);
+    return true;
+}
+
+bool session_recording(const Session& s) {
+    return s.fork_slot != SESSION_NO_SLOT;
+}
+
+u32 session_fork_len(const Session& s) {
+    return s.rec_len;
+}
+
+// The FORK gesture: the recording opens on the fork-moment World, which
+// snap_fork_begin itself stashes into fork_base (one keyframe outside the
+// ring, §5.3). The lowest free slot is used; 1.0 keeps one open at a time.
+bool session_fork_open(Session& s) {
+    if (s.fork_slot != SESSION_NO_SLOT) return false;         // one at a time
+    if (!s.has_world || s.world.player.win || s.world.player.lose) return false;
+    u32 slot = SESSION_NO_SLOT;
+    for (u32 i = 0; i < MAX_CLONES; i++) {
+        if (!s.ring.fork_live[i]) { slot = i; break; }
+    }
+    if (slot == SESSION_NO_SLOT) return false;                // the 16-slot cap
+    snap_fork_begin(s.ring, slot, s.world, s.world.head.tick);
+    s.fork_slot = slot;
+    s.rec_len = 0;
+    s.forks++;
+    return true;
+}
+
+// The JOIN gesture: the recorded thread becomes a clone at the fork-moment
+// player position, Kitty continues from the fork moment. The verb commits
+// first, at the tick boundary, as a record-log replay applies its verbs.
+bool session_join(Session& s) {
+    if (s.fork_slot == SESSION_NO_SLOT) return false;
+    u32 slot = s.fork_slot;
+    u32 len = s.rec_len;
+    TickId start = s.ring.fork_start[slot];
+    s.fork_slot = SESSION_NO_SLOT;
+    s.rec_len = 0;
+    if (!s.has_world || s.world.player.win || s.world.player.lose ||
+        verb_commit(s.world, V_JOIN_WAIT, 0) != OK) {
+        snap_fork_end(s.ring, slot);              // an inert world keeps no thread
+        return false;
+    }
+    // The fork-moment player position, from the stashed fork_base keyframe
+    // (a World inside the store; SnapRing::fork_base is its wired pointer).
+    const PlayerRec& fp = s.store.fork_base.player;
+    sim_clone_spawn(s.world, slot, start, len,
+                    (i32)(fp.cell_x << 16), (i32)(fp.cell_y << 16));
+    s.fed[slot] = 1;                              // Step 3 replays it
+    snap_fork_end(s.ring, slot);
+    s.joins++;
+    return true;
+}
+
+// The rewind path (the pie's E). M1's rules: the rewind truncates the
+// abandoned future and closes any recording opened after the target tick, so
+// a rewind during a recording discards it.
+bool session_rewind(Session& s, TickId target) {
+    if (!s.has_world) return false;
+    if (!restore_to_tick(s.ring, target, s.world)) return false;
+    // M1's rule lives in the snapshot layer: restore_to_tick -> truncate_after
+    // -> snap_discard_recordings_after closes every recording opened after the
+    // target. The session only forgets its own slot beside it.
+    if (s.fork_slot != SESSION_NO_SLOT &&
+        s.ring.fork_start[s.fork_slot] > target) {
+        s.fork_slot = SESSION_NO_SLOT;
+        s.rec_len = 0;
+    }
+    // A joined clone restored into existence keeps its World cursor (R8) and
+    // so keeps replaying its record from where the snapshot left it.
+    return true;
+}
+
+u32 session_hash(const Session& s) {
+    HashState h;
+    hash_state(s.world, &h);
+    return (u32)(h.fnv ^ (h.fnv >> 32));
+}
+
+// One tick of the player path. The order mirrors a record-log replay: the
+// line is applied (tick), then a verb commits at the boundary.
+void session_tick(Session& s) {
+    if (!s.has_world) return;
+    if (s.world.player.win || s.world.player.lose) return;    // an inert world
+
+    InputLine line;
+    in_next(s.in, &line);
+    u32 fire_now = s.in.fire & FIRE_BIT;
+
+    if (s.fork_slot != SESSION_NO_SLOT) {
+        // RECORDING (the pause): the line programs the thread; the World does
+        // not advance. The commit edge's own tick is not recorded — the thread
+        // is what the player held before confirming.
+        if (fire_now && !s.prev_fire) {
+            s.prev_fire = fire_now;
+            session_join(s);
+            return;
+        }
+        s.prev_fire = fire_now;
+        snap_fork_put(s.ring, s.fork_slot, line);
+        s.rec_len++;
+        if (s.rec_len >= FORK_TICKS) session_join(s);         // the 10 s cap
+        return;
+    }
+
+    // The clones are fed BEFORE the tick that consumes their line: clone_step
+    // (Step 3) takes c.pad1 and advances the cursor whatever the line holds,
+    // so a feed after the tick would burn the record's first line on a zero.
+    feed_clones(s);
+    snap_log_input(s.ring, line);
+    tick(s.world, line);
+    if (s.ring.period && s.world.head.tick % s.ring.period == 0) {
+        keyframe(s.ring, s.world);
+    }
+    s.prev_fire = fire_now;
+
+    // The fork gesture's boundary: the hold's 25th tick has ticked, the verb
+    // commits here and the recording opens.
+    if (s.in.fire_hold >= PIE_HOLD_TICKS && room_has_forkjoin(s.world)) {
+        if (verb_commit(s.world, V_FORK_COMMIT, 0) == OK) session_fork_open(s);
+    }
+}

@@ -243,6 +243,11 @@ bool room_parse_file(const char* path, RoomSource* out) {
             GateKind k;
             if (std::strcmp(tok[2], "semaphore") == 0) k = G_SEMA;
             else if (std::strcmp(tok[2], "mutex") == 0) k = G_MUTEX;
+            // M4a (D126): the forkjoin gate. The GateKind and the sim's
+            // Step-5 evaluation already exist (rev5 §5.2's "forkjoin joins at
+            // the FORK gate"); only the grammar lacked the token, so no room
+            // could author one. Additive: r01–r42 compile byte-identically.
+            else if (std::strcmp(tok[2], "forkjoin") == 0) k = G_FORKJOIN;
             else if (std::strcmp(tok[2], "requester") == 0) k = G_REQUESTER;
             else { ok = fail("unknown gate type '%s'", tok[2]); break; }
             u32 gx = 0, gy = 0, n = 0, retry = 0, sx = 0, sy = 0;

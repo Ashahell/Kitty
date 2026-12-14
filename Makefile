@@ -7,6 +7,7 @@ INC_AUDIO := -Isrc/include -Isrc/platform/rt -Isrc/audio
 INC_GURU := -Isrc/include -Isrc/platform/rt -Isrc/guru
 INC_BENCH := -Isrc/include -Isrc/platform/rt -Isrc/benchmark -Isrc/render
 INC_SIM := -Isrc/include -Isrc/platform/rt -Isrc/sim -Isrc/render
+INC_SESSION := $(INC_SIM) -Isrc/session
 INC_LINUX := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
 INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 INC_TEST := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
@@ -48,7 +49,7 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
@@ -431,6 +432,23 @@ build/tests/t-save: build/tests/t-save.o build/tests/obj/save.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M4a (D121): the session owns the arena; t-session links it with the snapshot
+# and level objects it drives.
+build/tests/obj/session.o: src/session/session.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SESSION) -fwrapv -c $< -o $@
+
+build/tests/t-session.o: tests/t-session.cpp src/session/session.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_SESSION) -c $< -o $@
+
+build/tests/t-session: build/tests/t-session.o build/tests/obj/session.o \
+                       build/tests/obj/sim.o build/tests/obj/snapshot.o \
+                       build/tests/obj/input.o build/tests/obj/level.o \
+                       build/tools/obj/room_parse.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 build/tests/t-trap: build/tests/t-trap.o build/tests/obj/plat.o build/tests/obj/rt_fmt.o
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
@@ -443,7 +461,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -604,6 +622,51 @@ build/aros-m3a/t-save: build/aros-m3a/obj/t-save.o build/aros-m3a/obj/save.o | a
 aros-m3a: $(AROS_M3A_BINS)
 	@for b in $(AROS_M3A_BINS); do echo "aros-m3a: $$b"; done
 	@echo "AROS-M3A PASS"
+
+# M4a (D121): cross-build the session test for AROS with the aros-m2 flags.
+# Compile and link only; no guest is started in M4a (the AROS parity run of the
+# same gates is M4b, boot-granted).
+AROS_M4A_BINS := build/aros-m4a/t-session
+
+build/aros-m4a/obj/sim.o: src/sim/sim.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m4a/obj/snapshot.o: src/snapshot/snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m4a/obj/input.o: src/input/input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m4a/obj/level.o: src/level/level.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m4a/obj/session.o: src/session/session.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m4a/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m4a/obj/t-session.o: tests/t-session.cpp src/session/session.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
+
+build/aros-m4a/t-session: build/aros-m4a/obj/t-session.o build/aros-m4a/obj/session.o \
+                          build/aros-m4a/obj/sim.o build/aros-m4a/obj/snapshot.o \
+                          build/aros-m4a/obj/input.o build/aros-m4a/obj/level.o \
+                          build/aros-m4a/obj/room_parse.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+aros-m4a: $(AROS_M4A_BINS)
+	@for b in $(AROS_M4A_BINS); do echo "aros-m4a: $$b"; done
+	@echo "AROS-M4A PASS"
 
 tools: $(TOOLS)
 
