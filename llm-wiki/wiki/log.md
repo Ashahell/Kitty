@@ -714,3 +714,7 @@
 ## [2026-12-14] ingest | Wiki branch practice (main pushed at 9ce4f1d)
 - Disposition: Update
 - Raw: raw/process/2026-12-14-main-push-9ce4f1d.md
+
+## [2026-12-14] ingest | Wiki branch practice (record-only push exception)
+- Disposition: Update
+- Raw: raw/process/2026-12-14-push-record-exception.md
