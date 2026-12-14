@@ -698,3 +698,7 @@
 - Raw: raw/process/2026-12-14-m4a-fork-join-round.md
 - Updated: Room format (the `forkjoin` gate kind: additive, the design's grammar listing still needs the token)
 - Updated: Determinism and snapshots (a rewind replays the dense log and does not re-derive verb commits — the M4a proof, every verb affected)
+
+## [2026-12-14] ingest | M3 implementation status (M3b first run lost, re-dispatched)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md

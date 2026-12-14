@@ -1,8 +1,8 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md)
-> Updated: 2026-12-13
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md)
+> Updated: 2026-12-14
 
 ## Overview
 
@@ -25,7 +25,7 @@ built in host-only rounds first, each dispatched to OpenCode through Harness2 wi
   `main`'s tree; the owner chose the Harness2 patch, and the other copy sits on the local branch
   `m3a-desktop-backup` (`3ce7cf6`, not pushed).
 
-## M3b — the save tree on disk (dispatched 2026-12-10)
+## M3b — the save tree on disk (re-dispatched 2026-12-14)
 
 Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path join gives
 `PROGDIR:/Saves` on AROS (the parent of the program's directory); t-save needs a shell.
@@ -36,7 +36,16 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - The prompt requires the relevant skills, both llm-wikis (Kitty and Vulkan4AROS), source or web
   research with citations, and the Vulkan4AROS audit as gate S-v4a (baseline `4 error(s), 0
   warning(s)`, all outside Kitty). 12 gates; HEAD pinned at `1765eb5`.
-- Status: running in Harness2 at the time of writing; nothing applied to `main`.
+- First run (2026-12-10): 12/12, reproduced independently (`t-save checks=187 fails=0`, hashes and
+  the 14 replays unchanged, both AROS targets pass); no defect in review. Its one departure: the
+  test-ubsan t-save also needs `fs.o`.
+- The verified patch was lost before it was applied (its only copy sat in a session scratch folder
+  that was wiped). Lesson: a run's output goes under the repo's ignored `build/`, not a scratch
+  folder.
+- Re-dispatched 2026-12-14 on `e6fc797` (after M3c and M4a), facts re-measured, the test-ubsan link
+  written into D115, `t-session` added to S-hash, and S-v4a expecting the now-clean audit (`0
+  error(s), 0 warning(s)` at Vulkan4AROS `5089788d`). Running at the time of writing; nothing
+  applied to `main`.
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
