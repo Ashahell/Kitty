@@ -737,3 +737,10 @@
 - Disposition: Update; Disputed
 - Raw: raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md
 - Updated: M4 implementation status (the "M3b has never run" line marked Outdated; parity re-checked)
+
+## [2026-12-14] ingest | the r43 fixture move and the guest delivery recipe
+- Disposition: Update; cascade
+- Raw: raw/process/2026-12-14-m4b-dell-run.md
+- Updated: Room format (r43_forkjoin is a tracked fixture under tests/session/ since c55703b — the build/ path made a fresh checkout fail 26 of 43 checks)
+- Updated: M4 implementation status (the M4b pointer reads as run)
+- Updated: Verification and CI (the guest delivery recipe: the MakeDir-before-put rule, the D103 run shape, the no-ui-jobs rule, the evidence discipline)

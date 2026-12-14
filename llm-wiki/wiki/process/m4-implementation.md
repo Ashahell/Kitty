@@ -39,8 +39,9 @@ clone stands exactly on that cell — so the clone can never arrive. `r43_forkjo
 unsolvable (`kitty-solve`: `min_ticks=0 status=FAIL`), the test was kept, and the fix is the
 owner's decision (`src/sim/` was outside the round's WRITE list): exempt a clone from the
 gate-cell block for `G_FORKJOIN` — the barrier is where threads meet. Until then the solver's
-fork edges (D127) stay deferred, `r43` stays out of `tests/rooms/`, and the AROS parity re-run of
-these gates is **M4b**, boot-granted, following the M2a/M2b precedent.
+fork edges (D127) stay deferred and `r43` stays out of `tests/rooms/` (it is tracked as a
+fixture under `tests/session/` since `c55703b`). The AROS parity re-run of the gates ran as
+**M4b** on the Dell (below), following the M2a/M2b precedent.
 
 The normative semantics are the GDD v2 verb table:
 

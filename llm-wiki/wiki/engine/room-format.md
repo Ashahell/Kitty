@@ -52,10 +52,12 @@ evaluated forkjoin gates since M1); the change is purely the missing grammar tok
 additive — the 42 existing rooms compile byte-identically, which the M4a round's S-hash gate
 proved. No shipped room uses it yet: the only fork room (`r43_forkjoin`) is unsolvable until a
 sim defect is fixed (`move_actor` blocks a clone at a closed gate cell, while the forkjoin
-open-check requires a clone standing on that cell), so it is kept under `build/m4a/rooms/`
-rather than promoted into `tests/rooms/`. The design's own grammar listing still shows only the
-three kinds and needs the token added (owner doc edit). See
-[M4 implementation status](../process/m4-implementation.md).
+open-check requires a clone standing on that cell), so it is tracked as a test fixture under
+`tests/session/` (`c55703b`; byte-identical, sha256 `e4b244a4…`) rather than promoted into
+`tests/rooms/` — the room census is unchanged. The fixture's path matters: while the room sat
+under the ignored `build/`, t-session failed 26 of 43 checks on a fresh checkout. The design's
+own grammar listing still shows only the three kinds and needs the token added (owner doc edit).
+See [M4 implementation status](../process/m4-implementation.md).
 
 ## Extensions (2026-12-10; accepted or deferred, not implemented)
 
