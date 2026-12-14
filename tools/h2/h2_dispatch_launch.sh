@@ -1,0 +1,99 @@
+#!/bin/bash
+# h2_dispatch_launch.sh - launch a Harness² dispatch for OpenCode against the Kitty repository.
+# Kitty's copy of Vulkan4AROS scripts/h2_dispatch_launch.sh (5089788d), with Kitty's harness tree.
+#
+#   tools/h2/h2_dispatch_launch.sh --task FILE --out DIR [--ref REV] [--model PROVIDER/MODEL]
+#                                  [--secs N] [--dry-run] [-- extra h2dispatch.sh options]
+#
+# Takes: a dispatch brief (Docs/Development/dispatch/*_opencode_prompt.md) and an output
+#   directory, which must sit under this repo's git-ignored build/ (a session scratch folder can
+#   be wiped, and with it the only copy of a run's patch).
+# Does:
+#   1. builds a fresh harness tree in /tmp/opencode/h2tree-<out dir name>: tools/h2/h2tree/*.md
+#      plus the skills in $H2_SKILLS (default: aros-development aros-audit karpathy-guidelines
+#      karpathy-llm-wiki) copied from ~/.claude/skills;
+#   2. for an nvidia/* model, finds the API key: $NVIDIA_API_KEY if set, else OpenCode's own
+#      stored credential (`opencode auth login nvidia`, in its opencode.db), else a hidden prompt.
+#      The key is never printed. h2dispatch's sandbox hides OpenCode's data directory and clears
+#      the environment, so the key has to be read here and handed in with --env;
+#   3. runs ~/Work/Opencode/tools/h2/h2dispatch.sh (override with $H2DISPATCH) with
+#      --repo <this repo> --ref REV --tree <tree> --task FILE --out DIR --copy Docs, plus
+#      --harvest build/<round> when the extra options do not name one.
+#   --dry-run does step 1, prints the h2dispatch command, and stops (no key is read).
+# Writes: DIR/ (changes.patch, status.txt, trajectory.txt, h2run.log, ...), as h2dispatch does.
+# Defaults: --ref HEAD, --model nvidia/stepfun-ai/step-5-preview, --secs 10800.
+set -eu
+K=$(cd "$(dirname "$0")/../.." && pwd)
+H2DISPATCH=${H2DISPATCH:-$HOME/Work/Opencode/tools/h2/h2dispatch.sh}
+SKILLS=${H2_SKILLS:-aros-development aros-audit karpathy-guidelines karpathy-llm-wiki}
+task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 dry=0
+die() { echo "h2_dispatch_launch: $*" >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --task)    task=$2;  shift 2 ;;
+        --out)     out=$2;   shift 2 ;;
+        --ref)     ref=$2;   shift 2 ;;
+        --model)   model=$2; shift 2 ;;
+        --secs)    secs=$2;  shift 2 ;;
+        --dry-run) dry=1;    shift ;;
+        --) shift; break ;;
+        *) die "unknown option $1 (see the header)" ;;
+    esac
+done
+[ -n "$task" ] && [ -n "$out" ] || die "--task and --out are required"
+[ -r "$task" ] || die "no task file $task"
+task=$(cd "$(dirname "$task")" && pwd)/$(basename "$task")
+out=$(realpath -m "$out")
+case $out/ in "$K"/build/*) ;; *) die "--out must be under $K/build/ (git-ignored, durable)";; esac
+[ -x "$H2DISPATCH" ] || die "no h2dispatch.sh at $H2DISPATCH"
+[ -d "$K/Docs" ] || die "no $K/Docs (aros-env.sh and the dispatch prompts live there)"
+ref=$(git -C "$K" rev-parse --verify "$ref^{commit}") || die "bad --ref"
+
+# the round's build directory: --harvest build/<round>, unless the caller named one
+extra=("$@")
+case " ${extra[*]-} " in
+    *" --harvest "*) ;;
+    *) round=$(sed -n 's/.*build\/\(m[0-9][0-9a-z.]*\)\/.*/\1/p' "$task" | head -1)
+       [ -n "$round" ] || die "cannot find the round's build/<round>/ in $task; pass -- --harvest build/<round>"
+       extra+=(--harvest "build/$round") ;;
+esac
+
+T=/tmp/opencode/h2tree-$(basename "$out")
+rm -rf "$T" && mkdir -p "$T/skills"
+cp "$K"/tools/h2/h2tree/*.md "$T/"
+for s in $SKILLS; do
+    [ -d "$HOME/.claude/skills/$s" ] || die "no skill $s in ~/.claude/skills"
+    cp -r "$HOME/.claude/skills/$s" "$T/skills/"
+done
+
+cmd=("$H2DISPATCH" --repo "$K" --ref "$ref" --tree "$T" --task "$task" --out "$out" --copy Docs)
+if [ "$dry" = 1 ]; then
+    echo "h2_dispatch_launch: dry run; tree $T ($(ls "$T" | tr '\n' ' ')skills: $(ls "$T/skills" | tr '\n' ' '))"
+    echo "would run: ${cmd[*]} ${extra[*]} [--env NVIDIA_API_KEY for nvidia/*] -- model=$model secs=$secs"
+    exit 0
+fi
+
+envargs=()
+case $model in
+    nvidia/*)
+        if [ -z "${NVIDIA_API_KEY:-}" ]; then
+            db=${XDG_DATA_HOME:-$HOME/.local/share}/opencode/opencode.db
+            if [ -r "$db" ] && command -v sqlite3 >/dev/null && command -v jq >/dev/null; then
+                NVIDIA_API_KEY=$(sqlite3 -readonly "$db" \
+                    "select value from credential where integration_id='nvidia' and active=1 order by time_updated desc limit 1;" \
+                    2>/dev/null | jq -r '.key // empty' 2>/dev/null) || NVIDIA_API_KEY=
+                [ -n "$NVIDIA_API_KEY" ] && echo "NVIDIA_API_KEY: from OpenCode's stored credential"
+            fi
+        fi
+        if [ -z "${NVIDIA_API_KEY:-}" ]; then
+            read -r -s -p "NVIDIA_API_KEY (not echoed): " NVIDIA_API_KEY; echo
+        fi
+        [ -n "$NVIDIA_API_KEY" ] || die "no NVIDIA_API_KEY; stopping"
+        export NVIDIA_API_KEY
+        envargs=(--env NVIDIA_API_KEY)
+        ;;
+esac
+
+echo "h2_dispatch_launch: ref $ref, model $model, tree $T, out $out"
+cd "$(dirname "$H2DISPATCH")/../.."
+exec "${cmd[@]}" "${envargs[@]}" "${extra[@]}" -- "model=$model" "secs=$secs"
