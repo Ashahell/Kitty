@@ -718,3 +718,7 @@
 ## [2026-12-14] ingest | Wiki branch practice (record-only push exception)
 - Disposition: Update
 - Raw: raw/process/2026-12-14-push-record-exception.md
+
+## [2026-12-14] ingest | Wiki branch practice (main pushed at 8d4ea7d)
+- Disposition: Update
+- Raw: raw/process/2026-12-14-main-push-8d4ea7d.md
