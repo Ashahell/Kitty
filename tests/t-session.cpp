@@ -94,7 +94,9 @@ static void load_room(Session& s, const char* path, RoomBin* bin) {
     session_load_room(s, *bin);
 }
 
-#define R43 "build/m4a/rooms/r43_forkjoin.room"
+// The fork room: tracked here, not in tests/rooms/ (unsolvable until the forkjoin-gate
+// defect is fixed, so it stays out of the room census).
+#define R43 "tests/session/r43_forkjoin.room"
 
 int main() {
     // --- the arena is wired and zeroed --------------------------------------
