@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md)
 > Updated: 2026-12-14
 
 ## Overview
@@ -48,7 +48,8 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - Second run (2026-12-14): `CENSUS chain ok gates=12 pass=12 fails=0 blocked=0`, 13 plants all
   caught, reaching Harness2's 3-hour limit only after its report. Reproduced on a fresh worktree:
   `t-save checks=182 fails=0`, no `system(` in t-save, hashes and replays unchanged, `AROS-M3A
-  PASS`, `AROS-M2 PASS`; no defect in review. Not applied to `main` at the time of writing.
+  PASS`, `AROS-M2 PASS`; no defect in review; on the Dell `t-save checks=182 fails=0`. Not applied to
+  `main` at the time of writing.
 - Both the run and the re-run hit a defect already on `main`: `tests/t-session.cpp` reads
   `build/m4a/rooms/r43_forkjoin.room`, an untracked M4a output, so a fresh checkout fails
   t-session (`FAIL r43 parses`). See [M4 implementation status](m4-implementation.md).
@@ -99,7 +100,9 @@ clears them. Gate state after the fixes: `gates=11 pass=10 fails=1 blocked=0` �
 - `t-save` on AROS waits for M3b (the M3a version needs a shell). The M4b Dell run (2026-12-14)
   ran the M3a t-save on the guest for the first time: `checks=156 fails=108`, from the
   `std::system("rm -rf … && mkdir -p …")` line M3b removes. The M3b t-save has not run on the
-  Dell yet.
+  Dell yet. The M3b t-save then ran on the Dell (2026-12-14, from the test worktree, before
+  M3b was applied): `t-save checks=182 fails=0` on two runs in a row, rc=0, the save tree made
+  from scratch with `CreateDir`. Scratch folders pile up across runs (no directory delete).
 - The renderer's tiering (lavapipe vs NVK) and golden images still run only on the host; the
   Dell run proves the platform path, not the render tiers.
 

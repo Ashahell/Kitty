@@ -744,3 +744,7 @@
 - Updated: Room format (r43_forkjoin is a tracked fixture under tests/session/ since c55703b — the build/ path made a fresh checkout fail 26 of 43 checks)
 - Updated: M4 implementation status (the M4b pointer reads as run)
 - Updated: Verification and CI (the guest delivery recipe: the MakeDir-before-put rule, the D103 run shape, the no-ui-jobs rule, the evidence discipline)
+
+## [2026-12-14] ingest | M3 implementation status (M3b t-save on the Dell)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md
