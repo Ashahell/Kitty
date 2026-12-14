@@ -1,0 +1,101 @@
+# M4 implementation status
+
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
+> Updated: 2026-12-14
+
+## Overview
+
+M4 is **Chapters 2–3**: the FORK/JOIN chapters at L2/L3, the Window verbs, the disk *Marchers*,
+level-upgrade cutscenes, solver-verified rooms (GDD v3's milestone table). The owner's 2026-12-13
+settlement moved the player-facing fork wiring to the front of the milestone: the deterministic
+core was not the missing piece, the session was. So M4 opens with **M4a**, a host-only slice, and
+the chapters and the *Marchers* follow.
+
+## M4a — the session's FORK/JOIN (run 2026-12-14)
+
+M1 shipped the machine; M4a ships the player path. `Session` (in `src/session/`) owns the
+`SnapStore` arena and the recording bookkeeping and drives the gestures from the input stream;
+`src/sim/`, `src/snapshot/` and `src/include/` are untouched and the host hash baselines are
+byte-identical to the pin. While a recording is open the World does not advance (the session is
+the loop driver, so the pause is "do not call tick()"), and on the commit the record becomes a
+clone through the existing Step-3 path at the fork-moment position, with Kitty continuing from the
+fork moment — no rollback of her own inputs. The gestures: a 25-tick fire hold on a forkjoin-gate
+room opens the recording, a fire press edge commits it, the 500-tick `ForkRec` cap commits by
+itself, and the pie's rewind runs the existing rewind path (a rewind during a recording discards
+it). The grammar gained the `forkjoin` gate token (`tools/room_parse.cpp`, additive — the `GateKind`
+and the sim's evaluation already existed).
+
+The census: `gates=13 pass=11 fails=2 blocked=0`. Eleven gates PASS — the host suites,
+ubsan, lint, the 42 rooms, the hash baselines, **hash equality across fork** (the joined timeline
+matches a hand-fed clone tick by tick), **rewind across the fork point**, **the join**, five
+known-bad plants proved, the AROS cross-build (no guest boots), and the Vulkan4AROS audit (0
+errors). The two FAILs are S0.pin (the previous task's wiki ingest was still uncommitted, so the
+tree was not the pin — state, not the round) and S-solver (below).
+
+**The defect the gates caught.** The forkjoin gate can never open: `move_actor` refuses every
+actor entry to a closed gate cell, while `gate_open`'s `G_FORKJOIN` case opens only when a live
+clone stands exactly on that cell — so the clone can never arrive. `r43_forkjoin` is therefore
+unsolvable (`kitty-solve`: `min_ticks=0 status=FAIL`), the test was kept, and the fix is the
+owner's decision (`src/sim/` was outside the round's WRITE list): exempt a clone from the
+gate-cell block for `G_FORKJOIN` — the barrier is where threads meet. Until then the solver's
+fork edges (D127) stay deferred, `r43` stays out of `tests/rooms/`, and the AROS parity re-run of
+these gates is **M4b**, boot-granted, following the M2a/M2b precedent.
+
+The normative semantics are the GDD v2 verb table:
+
+> **FORK** — fork(): a second thread from the current state | Step on a **Fork Pad**: the world
+> pauses, and Kitty records a thread of up to 10 s. On commit, a clone replays that thread *on its
+> own Core* from the fork moment, while Kitty continues from the same moment | Ch2
+
+> **JOIN** — join / barrier: wait for threads to finish | **Join Gates** open only when every live
+> thread has arrived. Arriving threads merge back, and their carried items transfer to Kitty | Ch3
+
+So while a recording is open the World does not advance — the session is the loop driver and simply
+does not tick it — and on commit the recorded thread becomes a clone through the existing
+`sim_clone_spawn`/`sim_clone_feed` Step-3 path, with Kitty continuing from the same moment. There
+is no rollback of the player's own post-fork inputs, and the `fork_base` keyframe outside the ring
+holds the fork-moment World.
+
+The round is D121–D129 in the prompt: the session owns the fixed-arena `SnapStore`; FORK opens the
+recording and appends every `InputLine`; JOIN spawns and feeds the record as a clone; one recording
+at a time (sixteen slots reserved); the gesture layer derived from the input stream; the additive
+`forkjoin` grammar token and one new room the solver must solve with exactly one fork; and the
+known-bad plants. `src/sim/`, `src/snapshot/` and `src/include/` are not edited — the host hash
+baselines prove it. The pie's thread-cycle and the JOIN merge-back are Ch3 chapter content, named
+for the next slice.
+
+## The *Marchers* check (2026-12-14, in code, before the dispatch)
+
+The owner's caveat was that the *Marchers*' independence had not been confirmed, so the M4 dispatch
+should check rather than assume. The check, in the Kitty tree:
+
+- No *Marchers* code exists — the name appears only in the docs. One field per job site is the
+  delta's F2 row: derived integer BFS state rebuilt after every `World` restore, stepping cell to
+  cell in entity-ID order.
+- The clone/task simulation the disk reuses is `CloneRec` — inside `World`, part of the state hash
+  — driven by `sim_clone_spawn`/`sim_clone_feed`. M4a's join adds a *caller* of those two functions
+  and no new machinery, so the shared surface is exactly those entry points plus the
+  restore-triggered rebuild.
+- The delta's FORK-clones row is normative: a clone that followed a field would stop being a replay
+  of what the player did — "never".
+
+**Conclusion: M4a does not block the *Marchers*.** The M4 dispatch still confirms the disk's reuse
+against the code before authoring its rooms, rather than assuming it. See
+[Splat maps and flowfields](../engine/splat-maps-and-flowfields.md) and
+[Determinism and snapshots](../engine/determinism-and-snapshots.md).
+
+## Not started
+
+- The Chapter 2 and 3 rooms at L2/L3, the Window verbs' chapter content, the level-upgrade
+  cutscenes, and the *Marchers* disk itself (F2: one field per job site, ≤ 4 per room).
+- M4b: the AROS guest re-run of the M4a gates (needs the owner's boot grant).
+- Hub v0 (M3's first flowfield reader), the cutscene player and the L4 test room are still M3 work.
+
+## See Also
+
+- [Determinism and snapshots](../engine/determinism-and-snapshots.md)
+- [Splat maps and flowfields](../engine/splat-maps-and-flowfields.md)
+- [M3 implementation status](m3-implementation.md)
+- [M2 implementation status](m2-implementation.md)
+- [Open owner questions](open-questions.md)

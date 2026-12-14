@@ -679,3 +679,22 @@
 - Updated: Open owner questions (the Fork/Join item closed with the decision)
 - Updated: Kitty project overview (the AGENTS.md claim)
 - Updated: M2 implementation status, M3 implementation status
+
+## [2026-12-14] ingest | M4a dispatch prompt (the session's FORK/JOIN)
+- Disposition: New
+- Raw: raw/dispatch/2026-12-14-m4a-fork-join-prompt.md
+- New: M4 implementation status (M4a dispatched; the GDD verb semantics; the Marchers check)
+- Measured at dispatch time: the Vulkan4AROS audit at `e3e02306` (owner's uncommitted changes) exits
+  rc 0 with `0 error(s), 0 warning(s)` — the four environment errors earlier rounds baselined are
+  closed, so the prompt's S-v4a bar is now zero.
+
+## [2026-12-14] ingest | M4a run — the session's FORK/JOIN
+- Disposition: Update
+- Raw: raw/process/2026-12-14-m4a-fork-join-round.md
+- Updated: M4 implementation status (M4a run: the session, the gestures, the census 11/13, the caught defect, the deferred D127 and the replay-currency gap)
+
+## [2026-12-14] ingest | M4a cascade — the room format and determinism articles
+- Disposition: Update; cascade
+- Raw: raw/process/2026-12-14-m4a-fork-join-round.md
+- Updated: Room format (the `forkjoin` gate kind: additive, the design's grammar listing still needs the token)
+- Updated: Determinism and snapshots (a rewind replays the dense log and does not re-derive verb commits — the M4a proof, every verb affected)

@@ -1,8 +1,8 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
-> Updated: 2026-12-10
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M4a run, 2026-12-14
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
+> Updated: 2026-12-14
 
 ## Overview
 
@@ -43,6 +43,19 @@ Rooms are written as text and compiled on the host. `kitty-cc` validates a room 
 ## PAR lower bound (2026-12-10, `0b559fc`)
 
 `kitty-cc` now builds the goal-distance field (an integer BFS from WIN) and refuses a room whose PAR is below it, or whose WIN is unreachable, with the Guru line at the PAR line: `Software Failure. tests/rooms-bad/bad_par_below_bound.room:5: PAR 32 below goal-distance bound 40`. The same field is the solver's A* bound. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+
+## The `forkjoin` gate (2026-12-14, M4a D126)
+
+The grammar gained a fourth gate type: `GATE id forkjoin pos=x,y`, beside `semaphore`, `mutex`
+and `requester`. The `GateKind` and the sim's Step-5 evaluation already existed (the sim has
+evaluated forkjoin gates since M1); the change is purely the missing grammar token, so it is
+additive — the 42 existing rooms compile byte-identically, which the M4a round's S-hash gate
+proved. No shipped room uses it yet: the only fork room (`r43_forkjoin`) is unsolvable until a
+sim defect is fixed (`move_actor` blocks a clone at a closed gate cell, while the forkjoin
+open-check requires a clone standing on that cell), so it is kept under `build/m4a/rooms/`
+rather than promoted into `tests/rooms/`. The design's own grammar listing still shows only the
+three kinds and needs the token added (owner doc edit). See
+[M4 implementation status](../process/m4-implementation.md).
 
 ## Extensions (2026-12-10; accepted or deferred, not implemented)
 

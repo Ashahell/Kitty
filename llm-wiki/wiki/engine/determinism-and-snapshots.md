@@ -1,8 +1,8 @@
 # Determinism and snapshots
 
-> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09; Engine design delta proposal, 2026-12-10
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md)
-> Updated: 2026-12-10
+> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09; Engine design delta proposal, 2026-12-10; M4a run, 2026-12-14
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
+> Updated: 2026-12-14
 
 ## Overview
 
@@ -51,6 +51,16 @@ Budgets stay provisional until M0 measures entity counts. Q07 defaults to full k
 - Rewind closes any fork recording opened after the target tick — the M1 answer to the rev-2
   critique's fork/rewind state-ownership gap. A frozen world stops the patrol clocks and
   accumulates the frozen ticks per entity, so a resumed sweep continues instead of snapping.
+
+> **Status: Incomplete** (2026-12-14)
+> A rewind replays the dense input log and does not re-derive verb commits, so a rewind across
+> a verb commit restores the pre-commit world — it lands on the timeline as if the commit never
+> happened. The M4a round proved this from both directions and its S-rewindfork gate asserts it.
+> The design's "pie and verb commits are derived from hold-ticks, not extra bytes" implies the
+> replay should re-derive them; `restore_to_tick` does not, so the derived gesture must be
+> re-committed by whoever drives the timeline forward. It applies to every verb (FORBID, MUTEX,
+> SEMA, FORK), not only the fork gesture. See
+> [M4 implementation status](../process/m4-implementation.md).
 - FORBID is a hold: releasing fire unfreezes (starvation accrues while frozen, STARVE_MAX
   2500 ticks in the greybox tuning). Semaphore permits are spent on enter and never return;
   a claimed mutex stays open; requester Cancel seals its linked grid cell.
