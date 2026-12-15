@@ -1,0 +1,6 @@
+; a SUB of 0 (D140: subtitle ids are 1..65535)
+SEQ sub0
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 5 SUB 0

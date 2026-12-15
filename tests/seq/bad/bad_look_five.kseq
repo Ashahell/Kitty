@@ -1,0 +1,6 @@
+; a LOOK of 5 (D140: the look level is 1..4)
+SEQ look5
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 5 LOOK 5

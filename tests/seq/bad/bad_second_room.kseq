@@ -1,0 +1,6 @@
+; a second ROOM line (D140: one of each, in file order)
+SEQ secroom
+ROOM tests/seq/seq_v0.room
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600

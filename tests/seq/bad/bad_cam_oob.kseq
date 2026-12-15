@@ -1,0 +1,6 @@
+; a CAM cell outside the room (D140: the room is 10x7)
+SEQ camoob
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 5 CAM 10,3

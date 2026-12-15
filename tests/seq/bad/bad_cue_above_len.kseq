@@ -1,0 +1,6 @@
+; a cue past LEN (D140: a cue tick above LEN is refused; a cue at LEN fires on the last tick)
+SEQ cueabovelen
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 601 SUB 1

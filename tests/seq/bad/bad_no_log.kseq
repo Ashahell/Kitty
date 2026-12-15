@@ -1,0 +1,3 @@
+; a sequence with no LOG line (D140: a missing LOG)
+SEQ nolog
+ROOM tests/seq/seq_v0.room

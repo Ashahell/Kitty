@@ -49,7 +49,7 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
@@ -59,7 +59,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d aros-m3e clean
 
 all: linux tests tools
 
@@ -120,6 +120,12 @@ build/linux/obj/session/%.o: src/session/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
+# M3e (D144): the sequence player is part of the engine build (ENGINE_SRC
+# finds every src/*.cpp), so the same deterministic-core flags apply.
+build/linux/obj/seq/%.o: src/seq/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -175,6 +181,11 @@ build/linux-debug/obj/hub/%.o: src/hub/%.cpp
 build/linux-debug/obj/session/%.o: src/session/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+# M3e (D144): the sequence player, linux-debug variant.
+build/linux-debug/obj/seq/%.o: src/seq/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux-debug/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
@@ -255,6 +266,11 @@ build/aros/obj/session/%.o: src/session/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
+# M3e (D144): the sequence player, AROS variant.
+build/aros/obj/seq/%.o: src/seq/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -314,6 +330,11 @@ build/aros-debug/obj/hub/%.o: src/hub/%.cpp | aros-precheck
 build/aros-debug/obj/session/%.o: src/session/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+# M3e (D144): the sequence player, aros-debug variant.
+build/aros-debug/obj/seq/%.o: src/seq/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-debug/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -412,6 +433,15 @@ build/tests/obj/hub.o: src/hub/hub.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
+# M3e (D144): the cutscene player and its parser objects.
+build/tests/obj/seq.o: src/seq/seq.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tools/obj/seq_parse.o: tools/seq_parse.cpp tools/seq_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
 build/tests/obj/save.o: src/save/save.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
@@ -500,6 +530,21 @@ build/tests/t-hub: build/tests/t-hub.o build/tests/obj/hub.o build/tools/obj/hub
                    build/tests/obj/level.o build/tests/obj/sim.o \
                    build/tests/obj/session.o build/tests/obj/snapshot.o \
                    build/tests/obj/input.o
+
+# M3e (D144): the cutscene test. It links the sequence player and its parser
+# beside the level objects lv_world_from_room/lv_replay live in (t-hub's set,
+# minus the hub's own flowfield reader).
+build/tests/t-seq.o: tests/t-seq.cpp src/include/seq.h tools/seq_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tests/t-seq: build/tests/t-seq.o build/tests/obj/seq.o build/tools/obj/seq_parse.o \
+                   build/tools/obj/solve.o build/tools/obj/goalfield.o \
+                   build/tools/obj/room_parse.o build/tests/obj/level.o \
+                   build/tests/obj/sim.o build/tests/obj/session.o \
+                   build/tests/obj/snapshot.o build/tests/obj/input.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -515,7 +560,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -810,6 +855,69 @@ aros-m3d: $(AROS_M3D_BINS)
 	@for b in $(AROS_M3D_BINS); do echo "aros-m3d: $$b"; done
 	@echo "AROS-M3D PASS"
 
+# M3e (D144): cross-build the cutscene test for AROS with the aros-m2 flags.
+# Compile and link only; no guest is started in M3e (a guest run is a later
+# round with its own grant).
+AROS_M3E_BINS := build/aros-m3e/t-seq
+
+build/aros-m3e/obj/sim.o: src/sim/sim.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/snapshot.o: src/snapshot/snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/input.o: src/input/input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/level.o: src/level/level.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/session.o: src/session/session.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/seq.o: src/seq/seq.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3e/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3e/obj/solve.o: tools/solve.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
+
+build/aros-m3e/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3e/obj/seq_parse.o: tools/seq_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3e/obj/t-seq.o: tests/t-seq.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3e/t-seq: build/aros-m3e/obj/t-seq.o build/aros-m3e/obj/seq.o \
+                     build/aros-m3e/obj/seq_parse.o build/aros-m3e/obj/solve.o \
+                     build/aros-m3e/obj/goalfield.o build/aros-m3e/obj/room_parse.o \
+                     build/aros-m3e/obj/level.o build/aros-m3e/obj/sim.o \
+                     build/aros-m3e/obj/session.o build/aros-m3e/obj/snapshot.o \
+                     build/aros-m3e/obj/input.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+aros-m3e: $(AROS_M3E_BINS)
+	@for b in $(AROS_M3E_BINS); do echo "aros-m3e: $$b"; done
+	@echo "AROS-M3E PASS"
+
 tools: $(TOOLS)
 
 build/tools/kitty-lint: tools/kitty-lint.cpp
@@ -908,6 +1016,11 @@ test-ubsan:
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/hub/hub.cpp -o build/tests-ubsan/obj/hub.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c tools/hub_parse.cpp -o build/tests-ubsan/obj/hub_parse.o
+	# M3e (D144): the sequence player and its parser get the same UBSan job
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/seq/seq.cpp -o build/tests-ubsan/obj/seq.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/seq_parse.cpp -o build/tests-ubsan/obj/seq_parse.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover $(INC_TEST) -c tests/t-modplay.cpp -o build/tests-ubsan/t-modplay.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) -c tests/t-sim.cpp -o build/tests-ubsan/t-sim.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) -c tests/t-flowfield.cpp -o build/tests-ubsan/t-flowfield.o
@@ -934,11 +1047,22 @@ test-ubsan:
 	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
 	    -o build/tests-ubsan/t-hub \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3e (D144): the cutscene test, built and run under the same UBSan job
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-seq.cpp -o build/tests-ubsan/t-seq.o
+	g++ build/tests-ubsan/t-seq.o build/tests-ubsan/obj/seq.o build/tests-ubsan/obj/seq_parse.o \
+	    build/tests-ubsan/obj/solve.o build/tests-ubsan/obj/goalfield.o \
+	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o \
+	    build/tests-ubsan/obj/sim.o build/tests-ubsan/obj/session.o \
+	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
+	    -o build/tests-ubsan/t-seq \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
 	build/tests-ubsan/t-save
 	build/tests-ubsan/t-hub
+	build/tests-ubsan/t-seq
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

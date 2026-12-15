@@ -1,0 +1,15 @@
+; seq_v0.room — the cutscene room: a 10x7 plaza with one pillar at (4,3)
+ROOM seq_v0 10 7 ch1
+SEED 0x7
+PAR 600 0 0
+GRID
+##########
+#........#
+#........#
+#...#....#
+#........#
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+WIN exit pos=8,5

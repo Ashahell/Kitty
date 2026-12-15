@@ -1,0 +1,5 @@
+; a log with a reserved bit set (D140)
+SEQ reserved
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/bad/reserved.log
+LEN 600

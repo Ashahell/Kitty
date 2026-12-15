@@ -1,0 +1,3 @@
+; a sequence whose SEQ line is not first (D140: SEQ is the first line)
+ROOM tests/seq/seq_v0.room
+SEQ late

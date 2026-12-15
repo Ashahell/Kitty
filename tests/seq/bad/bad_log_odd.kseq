@@ -1,0 +1,5 @@
+; a log that is not whole 2 B/tick pairs (D140)
+SEQ odd
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/bad/odd.log
+LEN 600

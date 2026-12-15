@@ -1,0 +1,5 @@
+; a LEN above 3000 (D140: 1..3000)
+SEQ lenbig
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 3001

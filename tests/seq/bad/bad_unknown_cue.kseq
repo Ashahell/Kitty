@@ -1,0 +1,6 @@
+; an unknown cue kind (D140)
+SEQ cuekind
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 5 FADE 3

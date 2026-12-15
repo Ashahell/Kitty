@@ -1,0 +1,6 @@
+; an unknown keyword (D140)
+SEQ kw
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+WINDOW left

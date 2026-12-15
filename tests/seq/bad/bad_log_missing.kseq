@@ -1,0 +1,5 @@
+; a LOG path that does not exist (D140)
+SEQ nologfile
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/bad/nosuch.log
+LEN 600

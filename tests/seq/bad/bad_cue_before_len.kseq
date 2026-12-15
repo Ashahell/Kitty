@@ -1,0 +1,6 @@
+; a CUE before LEN (D140: the fixed order is SEQ, ROOM, LOG, LEN, CUE)
+SEQ cuefirst
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+CUE 5 SUB 1
+LEN 600

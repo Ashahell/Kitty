@@ -1,0 +1,4 @@
+; a sequence with no LEN line (D140: a missing LEN)
+SEQ nolen
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log

@@ -1,0 +1,5 @@
+; a LEN of 0 (D140: 1..3000)
+SEQ len0
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 0

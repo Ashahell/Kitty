@@ -1,0 +1,5 @@
+; a LEN before LOG (D140: the fixed order is SEQ, ROOM, LOG, LEN, CUE)
+SEQ lenfirst
+ROOM tests/seq/seq_v0.room
+LEN 600
+LOG tests/seq/seq_v0.log

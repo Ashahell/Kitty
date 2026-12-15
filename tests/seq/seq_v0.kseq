@@ -1,0 +1,22 @@
+; seq_v0 — the first in-engine cutscene (GDD v3 §4.2): Kitty walks the plaza
+; while the camera and the subtitles move. 600 ticks (12 s at the 50 Hz tick);
+; the input log runs out at tick 320 and the rest is idle input.
+;
+; The log (320 ticks, 2 B/tick pairs): 48 ticks east (six cells, (1,1) to
+; (7,1)), 48 idle, 80 west (seven cells home), 32 with fire held, 112 east
+; again — the log ends in motion, so the idle input that follows it (past its
+; end) is observable in the World.
+SEQ seq_v0
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 1 SUB 1001
+CUE 50 SUB 1002
+CUE 200 CAM 4,2
+CUE 200 LOOK 2
+CUE 201 CLEAR
+CUE 350 CAM 7,5
+CUE 351 LOOK 3
+CUE 500 SUB 3
+CUE 599 CLEAR
+CUE 599 LOOK 4

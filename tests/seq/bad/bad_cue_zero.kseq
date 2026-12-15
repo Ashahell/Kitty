@@ -1,0 +1,6 @@
+; a cue at tick 0 (D140: a cue tick of 1..LEN-1)
+SEQ cue0
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 0 SUB 1

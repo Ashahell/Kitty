@@ -1,0 +1,7 @@
+; cue ticks that go down (D140: equal ticks are allowed, down is not)
+SEQ cuedown
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 600
+CUE 100 SUB 1
+CUE 99 SUB 2

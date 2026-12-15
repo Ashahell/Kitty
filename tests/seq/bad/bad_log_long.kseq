@@ -1,0 +1,5 @@
+; a log longer than LEN (D140)
+SEQ longlog
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/bad/long.log
+LEN 4
