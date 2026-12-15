@@ -1,0 +1,3 @@
+; a hub with no PLACE line (D135: 1..4 places)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room

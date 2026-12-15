@@ -1,0 +1,4 @@
+; an unknown keyword after the room (D135)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+WINDOW win 1,1

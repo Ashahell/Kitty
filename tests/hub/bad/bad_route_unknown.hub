@@ -1,0 +1,5 @@
+; a route naming a place that was never declared (D135)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE plaza 1,1
+NYBBLE n1 2,1 route=nope:5

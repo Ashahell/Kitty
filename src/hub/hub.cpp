@@ -1,0 +1,150 @@
+// hub.cpp — M3d D136/D137: the resident step and the hub hash. Integer only,
+// fixed arrays, no allocation, no globals with constructors, no libm.
+#include <cstring>
+#include "hub.h"
+
+namespace {
+
+// N, E, S, W in the DIR_* bit order (the step order of the sim's own actors).
+const i32 step_dx[4] = { 0, 1, 0, -1 };
+const i32 step_dy[4] = { -1, 0, 1, 0 };
+const u8  step_bit[4] = { DIR_N, DIR_E, DIR_S, DIR_W };
+
+}  // namespace
+
+bool hub_fields_build(HubFields& f, const HubDef& def, const World& w, u16 rw, u16 rh) {
+    // One cached field per place, in place order: the slot IS the place index,
+    // so a route stop's place index selects its field directly.
+    std::memset(&f.cache, 0, sizeof f.cache);
+    f.queue[0] = 0;
+    f.rw = rw;
+    f.rh = rh;
+    if (def.place_count == 0 || def.place_count > HUB_MAX_PLACES) return false;
+    for (u32 p = 0; p < def.place_count; p++) {
+        u32 goal = def.place[p].x | (def.place[p].y << 16);
+        u32 slot = ff_cache_add(f.cache, w, rw, rh, &goal, 1, f.queue);
+        if (slot != p) {
+            // A refused add never consumes a slot, but a hub whose place could
+            // not be cached has no field to walk: leave it empty and refuse.
+            std::memset(&f.cache, 0, sizeof f.cache);
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool def_valid(const HubDef& def, u16 rw, u16 rh) {
+    if (def.res_count == 0 || def.res_count > HUB_MAX_RESIDENTS) return false;
+    for (u32 i = 0; i < def.res_count; i++) {
+        const HubResidentDef& d = def.res[i];
+        if (d.x >= rw || d.y >= rh) return false;
+        if (d.stops == 0 || d.stops > HUB_MAX_STOPS) return false;
+        for (u32 s = 0; s < d.stops; s++) {
+            if (d.stop[s].place >= def.place_count) return false;
+            if (d.stop[s].dwell == 0 || d.stop[s].dwell > HUB_MAX_DWELL) return false;
+        }
+    }
+    return true;
+}
+
+bool hub_init(HubState& h, HubFields& f, const HubDef& def, const World& w, u16 rw, u16 rh) {
+    std::memset(&h, 0, sizeof h);
+    if (!def_valid(def, rw, rh)) { std::memset(&f.cache, 0, sizeof f.cache); return false; }
+    if (!hub_fields_build(f, def, w, rw, rh)) return false;
+    h.res_count = def.res_count;
+    for (u32 i = 0; i < def.res_count; i++) {
+        HubResident& r = h.res[i];
+        const HubResidentDef& d = def.res[i];
+        r.id = d.id;
+        r.x = d.x;
+        r.y = d.y;
+        r.stop = 0;
+        r.timer = 0;
+        r.mode = HUB_WALK;
+        r.stops = d.stops;
+        for (u32 s = 0; s < d.stops; s++) r.route[s] = d.stop[s];
+    }
+    // Ascending id order: hub_tick's resident order (delta §3.2) and
+    // hub_hash's per-resident order. Insertion sort: 16 entries, integer only.
+    for (u32 i = 1; i < h.res_count; i++) {
+        HubResident v = h.res[i];
+        u32 j = i;
+        while (j > 0 && h.res[j - 1].id > v.id) { h.res[j] = h.res[j - 1]; j--; }
+        h.res[j] = v;
+    }
+    return true;
+}
+
+void hub_tick(HubState& h, const HubFields& hf) {
+    h.tick++;
+    for (u32 i = 0; i < h.res_count; i++) {
+        HubResident& r = h.res[i];
+        if (r.stops == 0) { r.mode = HUB_STUCK; continue; }
+        if (r.mode == HUB_DWELL) {
+            r.timer -= 1;
+            if (r.timer == 0) {
+                r.stop = (r.stop + 1u) % r.stops;
+                r.mode = HUB_WALK;
+                r.timer = 0;
+            }
+            continue;
+        }
+        if (r.mode == HUB_STUCK) continue;               // nothing: v0 has no rescue
+        const HubStop& to = r.route[r.stop < r.stops ? r.stop : 0];
+        const FlowField& f = hf.cache.f[to.place < hf.cache.count ? to.place : 0];
+        u16 dist = ff_dist(f, r.x, r.y);
+        if (dist == 0) {
+            r.mode = HUB_DWELL;
+            r.timer = to.dwell;
+        } else if (dist == FF_UNREACHED) {
+            r.mode = HUB_STUCK;
+        } else {
+            r.timer += 1;
+            if (r.timer == TICKS_PER_CELL) {
+                // The field only points at a passable in-room neighbour (a
+                // lower distance exists by BFS construction), so the bounds
+                // check is belt-and-braces, not a behaviour.
+                u32 d = ff_dir(f, r.x, r.y);
+                for (u32 k = 0; k < 4; k++) {
+                    if (d != step_bit[k]) continue;
+                    i32 nx = (i32)r.x + step_dx[k];
+                    i32 ny = (i32)r.y + step_dy[k];
+                    if (nx >= 0 && ny >= 0 && (u32)nx < (u32)hf.rw && (u32)ny < (u32)hf.rh) {
+                        r.x = (u32)nx;
+                        r.y = (u32)ny;
+                    }
+                    break;
+                }
+                r.timer = 0;
+            }
+        }
+    }
+}
+
+bool hub_rebuild(HubState& h, HubFields& hf, const World& w) {
+    bool ok = ff_cache_rebuild(hf.cache, w, hf.rw, hf.rh, hf.queue);
+    for (u32 i = 0; i < h.res_count; i++) {
+        if (h.res[i].mode == HUB_STUCK) {
+            h.res[i].mode = HUB_WALK;
+            h.res[i].timer = 0;
+        }
+    }
+    return ok;
+}
+
+u64 hub_hash(const HubState& h) {
+    HashState hs;
+    hs.fnv = FNV_OFFSET;
+    fnv1a_bytes(&hs, &h.tick, sizeof h.tick);
+    fnv1a_bytes(&hs, &h.res_count, sizeof h.res_count);
+    for (u32 i = 0; i < h.res_count; i++) {
+        const HubResident& r = h.res[i];
+        fnv1a_bytes(&hs, &r.id, sizeof r.id);
+        fnv1a_bytes(&hs, &r.x, sizeof r.x);
+        fnv1a_bytes(&hs, &r.y, sizeof r.y);
+        fnv1a_bytes(&hs, &r.stop, sizeof r.stop);
+        fnv1a_bytes(&hs, &r.timer, sizeof r.timer);
+        fnv1a_bytes(&hs, &r.mode, sizeof r.mode);    // one byte value: no padding
+    }
+    return hs.fnv;
+}

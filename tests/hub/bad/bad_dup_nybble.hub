@@ -1,0 +1,6 @@
+; the same resident id twice (D135)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE plaza 1,1
+NYBBLE n1 2,1 route=plaza:5
+NYBBLE n1 3,1 route=plaza:5

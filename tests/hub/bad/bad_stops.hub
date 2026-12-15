@@ -1,0 +1,8 @@
+; a route of 9 stops: HUB_MAX_STOPS is 8 (D135)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE a 1,1
+PLACE b 2,1
+PLACE c 3,1
+PLACE d 4,1
+NYBBLE n1 5,1 route=a:1,b:1,c:1,d:1,a:1,b:1,c:1,d:1,a:1

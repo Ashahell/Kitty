@@ -1,0 +1,15 @@
+; hub_v0 — the hub neighbourhood (GDD v3 §7, delta F1): four places on the
+; 12x9 plaza and six residents walking four-stop routes. The plaza floor is
+; open, so every place is reachable from every resident.
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE clock 2,2
+PLACE shop 9,2
+PLACE well 2,6
+PLACE gate 9,6
+NYBBLE ada 5,3 route=clock:12,well:18,shop:9,gate:24
+NYBBLE bo 6,3 route=shop:10,gate:20,clock:8,well:14
+NYBBLE cy 5,5 route=well:16,clock:6,gate:22,shop:12
+NYBBLE dee 6,5 route=gate:14,shop:18,well:8,clock:20
+NYBBLE ed 4,4 route=clock:10,shop:10,well:10,gate:10
+NYBBLE fay 7,4 route=gate:8,well:12,shop:16,clock:6

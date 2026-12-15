@@ -1,0 +1,5 @@
+; a resident outside the room (D135): the room is 12 wide
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE plaza 1,1
+NYBBLE n1 12,1 route=plaza:5

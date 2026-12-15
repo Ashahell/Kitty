@@ -49,7 +49,7 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
@@ -59,7 +59,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d clean
 
 all: linux tests tools
 
@@ -110,6 +110,12 @@ build/linux/obj/save/%.o: src/save/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3d (D139): the hub module is part of the engine build (ENGINE_SRC finds
+# every src/*.cpp), so the same deterministic-core flags apply.
+build/linux/obj/hub/%.o: src/hub/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -155,6 +161,10 @@ build/linux-debug/obj/level/%.o: src/level/%.cpp
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux-debug/obj/save/%.o: src/save/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/hub/%.o: src/hub/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -229,6 +239,10 @@ build/aros/obj/save/%.o: src/save/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+build/aros/obj/hub/%.o: src/hub/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -278,6 +292,10 @@ build/aros-debug/obj/level/%.o: src/level/%.cpp | aros-precheck
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-debug/obj/save/%.o: src/save/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/hub/%.o: src/hub/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -373,6 +391,11 @@ build/tests/obj/flowfield.o: src/sim/flowfield.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
+# M3d (D139): the hub simulation object, compiled like the flowfield it reads.
+build/tests/obj/hub.o: src/hub/hub.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
 build/tests/obj/save.o: src/save/save.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
@@ -453,6 +476,17 @@ build/tests/t-session: build/tests/t-session.o build/tests/obj/session.o \
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M3d (D139): the hub test. It links the flowfield and the room/hub parsers
+# beside the level objects lv_world_from_room lives in (t-flowfield's set).
+build/tests/t-hub: build/tests/t-hub.o build/tests/obj/hub.o build/tools/obj/hub_parse.o \
+                   build/tests/obj/flowfield.o build/tools/obj/solve.o \
+                   build/tools/obj/goalfield.o build/tools/obj/room_parse.o \
+                   build/tests/obj/level.o build/tests/obj/sim.o \
+                   build/tests/obj/session.o build/tests/obj/snapshot.o \
+                   build/tests/obj/input.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 build/tests/t-trap: build/tests/t-trap.o build/tests/obj/plat.o build/tests/obj/rt_fmt.o
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
@@ -465,7 +499,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -693,6 +727,73 @@ aros-m4a: $(AROS_M4A_BINS)
 	@for b in $(AROS_M4A_BINS); do echo "aros-m4a: $$b"; done
 	@echo "AROS-M4A PASS"
 
+# M3d (D139): cross-build the hub test for AROS with the aros-m2 flags.
+# Compile and link only; no guest is started in M3d (a guest run is a later
+# round with its own grant).
+AROS_M3D_BINS := build/aros-m3d/t-hub
+
+build/aros-m3d/obj/sim.o: src/sim/sim.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/snapshot.o: src/snapshot/snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/input.o: src/input/input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/level.o: src/level/level.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/session.o: src/session/session.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3d/obj/solve.o: tools/solve.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
+
+build/aros-m3d/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3d/obj/flowfield.o: src/sim/flowfield.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/hub.o: src/hub/hub.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3d/obj/hub_parse.o: tools/hub_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3d/obj/t-hub.o: tests/t-hub.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3d/t-hub: build/aros-m3d/obj/t-hub.o build/aros-m3d/obj/hub.o \
+                     build/aros-m3d/obj/hub_parse.o build/aros-m3d/obj/flowfield.o \
+                     build/aros-m3d/obj/solve.o build/aros-m3d/obj/goalfield.o \
+                     build/aros-m3d/obj/room_parse.o build/aros-m3d/obj/level.o \
+                     build/aros-m3d/obj/sim.o build/aros-m3d/obj/session.o \
+                     build/aros-m3d/obj/snapshot.o build/aros-m3d/obj/input.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+aros-m3d: $(AROS_M3D_BINS)
+	@for b in $(AROS_M3D_BINS); do echo "aros-m3d: $$b"; done
+	@echo "AROS-M3D PASS"
+
 tools: $(TOOLS)
 
 build/tools/kitty-lint: tools/kitty-lint.cpp
@@ -704,6 +805,11 @@ build/tools/kitty-shaders: tools/kitty-shaders.cpp
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror tools/kitty-shaders.cpp -o $@
 
 build/tools/obj/room_parse.o: tools/room_parse.cpp tools/room_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+
+# M3d (D139): the .hub parser object, in room_parse's shape.
+build/tools/obj/hub_parse.o: tools/hub_parse.cpp tools/hub_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
 
@@ -781,6 +887,11 @@ test-ubsan:
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SESSION) -c src/session/session.cpp -o build/tests-ubsan/obj/session.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/room_parse.cpp -o build/tests-ubsan/obj/room_parse.o
+	# M3d (D139): the hub simulation and its parser get the same UBSan job
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/hub/hub.cpp -o build/tests-ubsan/obj/hub.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c tools/hub_parse.cpp -o build/tests-ubsan/obj/hub_parse.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover $(INC_TEST) -c tests/t-modplay.cpp -o build/tests-ubsan/t-modplay.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) -c tests/t-sim.cpp -o build/tests-ubsan/t-sim.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) -c tests/t-flowfield.cpp -o build/tests-ubsan/t-flowfield.o
@@ -799,10 +910,19 @@ test-ubsan:
 	g++ build/tests-ubsan/t-save.o build/tests-ubsan/obj/save.o build/tests-ubsan/obj/fs.o \
 	    -o build/tests-ubsan/t-save \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-hub.cpp -o build/tests-ubsan/t-hub.o
+	g++ build/tests-ubsan/t-hub.o build/tests-ubsan/obj/hub.o build/tests-ubsan/obj/hub_parse.o \
+	    build/tests-ubsan/obj/flowfield.o build/tests-ubsan/obj/solve.o build/tests-ubsan/obj/goalfield.o \
+	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o build/tests-ubsan/obj/sim.o \
+	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
+	    -o build/tests-ubsan/t-hub \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
 	build/tests-ubsan/t-save
+	build/tests-ubsan/t-hub
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

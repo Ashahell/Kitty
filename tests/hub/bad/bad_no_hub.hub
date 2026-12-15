@@ -1,0 +1,3 @@
+; a hub file with no HUB line (D135: a missing HUB)
+ROOM tests/hub/hub_v0.room
+PLACE plaza 1,1

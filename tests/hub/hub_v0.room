@@ -1,0 +1,17 @@
+; hub_v0.room — the hub grid: a 12x9 Workbench plaza, wall border, open floor
+ROOM hub_v0 12 9 ch1
+SEED 0x1
+PAR 160 0 0
+GRID
+############
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+#..........#
+############
+ENDGRID
+SPAWN 1,1
+WIN exit pos=10,7

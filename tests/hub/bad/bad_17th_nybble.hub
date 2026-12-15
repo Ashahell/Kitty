@@ -1,0 +1,21 @@
+; a 17th resident: HUB_MAX_RESIDENTS is 16 (D135)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+PLACE plaza 1,1
+NYBBLE n2 2,1 route=plaza:5
+NYBBLE n3 3,1 route=plaza:5
+NYBBLE n4 4,1 route=plaza:5
+NYBBLE n5 5,1 route=plaza:5
+NYBBLE n6 6,1 route=plaza:5
+NYBBLE n7 7,1 route=plaza:5
+NYBBLE n8 8,1 route=plaza:5
+NYBBLE n9 9,1 route=plaza:5
+NYBBLE m2 2,2 route=plaza:5
+NYBBLE m3 3,2 route=plaza:5
+NYBBLE m4 4,2 route=plaza:5
+NYBBLE m5 5,2 route=plaza:5
+NYBBLE m6 6,2 route=plaza:5
+NYBBLE m7 7,2 route=plaza:5
+NYBBLE m8 8,2 route=plaza:5
+NYBBLE m9 9,2 route=plaza:5
+NYBBLE n17 10,1 route=plaza:5
