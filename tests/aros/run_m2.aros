@@ -52,6 +52,8 @@ RAM:kitty/kitty-hash RAM:kitty/r11_forbid_long.bin RAM:kitty/r11_forbid_long.krp
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r11_forbid_long.txt
 RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check 4cdf0070ee87f134 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r12_mixed.txt
+RAM:kitty/kitty-hash RAM:kitty/r43_forkjoin.bin RAM:kitty/r43_forkjoin.krpl --session --name r43_forkjoin --check 31f3cd4ca0b63db7 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r43_forkjoin.txt
 RAM:kitty/kitty-hash RAM:kitty/r06_forbid.bin RAM:kitty/flip.krpl --verbs --check 8b23ab80dfe42602 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_flip.txt
 ; rc_kitty-hash.txt is the last kitty-hash line above: the flipped-bit known-bad,
