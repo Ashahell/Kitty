@@ -1,8 +1,8 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md)
-> Updated: 2026-12-14
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md)
+> Updated: 2026-12-15
 
 ## Overview
 
@@ -42,6 +42,10 @@ gate-cell block for `G_FORKJOIN` — the barrier is where threads meet. Until th
 fork edges (D127) stay deferred and `r43` stays out of `tests/rooms/` (it is tracked as a
 fixture under `tests/session/` since `c55703b`). The AROS parity re-run of the gates ran as
 **M4b** on the Dell (below), following the M2a/M2b precedent.
+
+> **Status: Outdated** (2026-12-15)
+> The fix is no longer pending: the owner chose M4c on 2026-12-15 and approved the rule ("a clone
+> is exempt from the closed-gate block on G_FORKJOIN cells"). M4c is dispatched; see below.
 
 The normative semantics are the GDD v2 verb table:
 
@@ -111,11 +115,39 @@ demands be removed, so this is first guest-run evidence for the M3b round. See
 
 The review re-compared the guest's 58 HASH lines with the host's: identical.
 
+## M4c — the forkjoin gate fix (dispatched 2026-12-15)
+
+Offered M4c or Hub v0, the owner chose **"M4c forkjoin fix (Recommended)"**, approving the sim
+rule. The round is host-only (`BOOTS GRANTED: 0`), pinned at `a6e253d`, sent to OpenCode through
+the Kitty Harness2 launcher on `nvidia/stepfun-ai/step-5-preview`, output to `build/m4c-run`.
+
+- **D130** — in `move_actor`, a clone moving onto a `G_FORKJOIN` cell is not blocked by the closed
+  gate; the player still is, and no other gate kind or rule changes.
+- **D131** — the solver's FORK/JOIN edges (M4a's deferred D127): the 25-tick fire hold, a bounded
+  recorded thread, the commit; the successor computed by the session's own code; the solution log
+  is the session-level input stream, pause lines included.
+- **D132** — `kitty-hash --session` replays a log through `session_tick`, closing M4a's
+  replay-currency gap; the default mode is unchanged.
+- **D133** — `t-session`'s `forkjoin_defect` case becomes `forkjoin_join` (the room is won), plus
+  player-still-blocked and dead-clone cases and five known-bad plants.
+- **D134** — `r43_forkjoin` moves into `tests/rooms/` with its PAR from the solver (exactly one
+  fork); `check.sh` derives the census from the room count.
+
+The prompt requires the relevant skills, both llm-wikis, the design sources, web research with
+citations where those fall short, and the Vulkan4AROS audit as gate S-v4a (baseline `0 error(s),
+0 warning(s)` at `6b4954b2`). 12 gates; the key ones: every HASH line byte-identical except the
+replaced `t-session` lines, `CENSUS rooms pass=45`, r43 solved with one fork, and the session
+replay equal to the plain replay on all 12 fork-free rooms. Running; not yet reviewed.
+
 ## Not started
 
 - The Chapter 2 and 3 rooms at L2/L3, the Window verbs' chapter content, the level-upgrade
   cutscenes, and the *Marchers* disk itself (F2: one field per job site, ≤ 4 per room).
 - M4b: the AROS guest re-run of the M4a gates (needs the owner's boot grant).
+
+> **Status: Outdated** (2026-12-14)
+> M4b ran on the Dell on 2026-12-14 (above), so it is no longer "not started".
+
 - Hub v0 (M3's first flowfield reader), the cutscene player and the L4 test room are still M3 work.
 
 ## See Also

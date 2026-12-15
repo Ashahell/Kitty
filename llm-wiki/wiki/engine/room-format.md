@@ -1,8 +1,8 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M4a run, 2026-12-14
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
-> Updated: 2026-12-14
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M4a run, 2026-12-14; M4c dispatch prompt, 2026-12-15
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md)
+> Updated: 2026-12-15
 
 ## Overview
 
@@ -54,7 +54,8 @@ proved. No shipped room uses it yet: the only fork room (`r43_forkjoin`) is unso
 sim defect is fixed (`move_actor` blocks a clone at a closed gate cell, while the forkjoin
 open-check requires a clone standing on that cell), so it is tracked as a test fixture under
 `tests/session/` (`c55703b`; byte-identical, sha256 `e4b244a4…`) rather than promoted into
-`tests/rooms/` — the room census is unchanged. The fixture's path matters: while the room sat
+`tests/rooms/` — the room census is unchanged. (M4c, dispatched 2026-12-15, fixes the defect and moves the room into
+`tests/rooms/`; see [M4 implementation status](../process/m4-implementation.md).) The fixture's path matters: while the room sat
 under the ignored `build/`, t-session failed 26 of 43 checks on a fresh checkout. The design's
 own grammar listing still shows only the three kinds and needs the token added (owner doc edit).
 See [M4 implementation status](../process/m4-implementation.md).

@@ -753,3 +753,8 @@
 - Disposition: Update
 - Raw: raw/process/2026-12-15-main-push-37c3532.md
 - Updated: Wiki branch practice (push list)
+
+## [2026-12-15] ingest | M4 implementation status (M4c dispatched)
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md
+- Updated: Room format (r43 note)
