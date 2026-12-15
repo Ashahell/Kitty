@@ -1,8 +1,8 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md)
-> Updated: 2026-12-14
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md)
+> Updated: 2026-12-15
 
 ## Overview
 
@@ -25,7 +25,7 @@ built in host-only rounds first, each dispatched to OpenCode through Harness2 wi
   `main`'s tree; the owner chose the Harness2 patch, and the other copy sits on the local branch
   `m3a-desktop-backup` (`3ce7cf6`, not pushed).
 
-## M3b — the save tree on disk (re-dispatched 2026-12-14)
+## M3b — the save tree on disk (committed `37c3532`, 2026-12-15)
 
 Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path join gives
 `PROGDIR:/Saves` on AROS (the parent of the program's directory); t-save needs a shell.
@@ -103,6 +103,8 @@ clears them. Gate state after the fixes: `gates=11 pass=10 fails=1 blocked=0` �
   Dell yet. The M3b t-save then ran on the Dell (2026-12-14, from the test worktree, before
   M3b was applied): `t-save checks=182 fails=0` on two runs in a row, rc=0, the save tree made
   from scratch with `CreateDir`. Scratch folders pile up across runs (no directory delete).
+- M3b applied to `main` as `37c3532` on 2026-12-15 and pushed; gates re-run on `main` first
+  (`t-save checks=182 fails=0`, `CENSUS rooms pass=42 fails=0 blocked=0`, `AROS-M3A PASS`).
 - The renderer's tiering (lavapipe vs NVK) and golden images still run only on the host; the
   Dell run proves the platform path, not the render tiers.
 

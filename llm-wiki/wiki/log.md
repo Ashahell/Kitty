@@ -748,3 +748,8 @@
 ## [2026-12-14] ingest | M3 implementation status (M3b t-save on the Dell)
 - Disposition: Update
 - Raw: raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md
+
+## [2026-12-15] ingest | M3 implementation status (M3b applied, main pushed at 37c3532)
+- Disposition: Update
+- Raw: raw/process/2026-12-15-main-push-37c3532.md
+- Updated: Wiki branch practice (push list)
