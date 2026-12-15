@@ -42,3 +42,15 @@ replays. The 2 blocked lines are the stamp lines, which only the VM lane runner 
 
 t-hub and t-seq need a round build folder (or `/tmp`) to capture the parser's Guru line, so on a
 fresh AROS tree their bad-fixture checks fail without it.
+
+## Fix (same day)
+
+On the owner's go-ahead ("Yes, fix the tests"), t-hub and t-seq now make `build/` and their round
+folder (`build/m3d`, `build/m3e`) with `pl_make_dir` before capturing, as t-save does; the real
+`fs.cpp` is linked into the host, UBSan, aros-m3d and aros-m3e builds. Committed as `8a22b65`.
+
+Checks: `make test`, `make test-ubsan` and `kitty-lint src` rc 0. With `build/m3d` and `build/m3e`
+removed on the host, both tests recreate them and pass. HASH lines unchanged; `AROS-M3D PASS` and
+`AROS-M3E PASS` at `und=0 r12=0`. On the Dell from a fresh `RAM:m3fix` with no build folder:
+`t-hub checks=119 fails=0`, `t-seq checks=133 fails=0`, both rc 0, HASH lines identical to Linux,
+and `RAM:m3fix/build/m3d/t-hub-guru.txt` and `RAM:m3fix/build/m3e/t-seq-guru.txt` were created.

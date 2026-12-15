@@ -812,3 +812,7 @@
 ## [2026-12-15] ingest | M3 implementation status (M3e gates on the Dell)
 - Disposition: Update
 - Raw: raw/reviews/2026-12-15-m3e-gates-on-the-dell.md
+
+## [2026-12-15] ingest | M3 implementation status (t-hub, t-seq capture-folder fix)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-15-m3e-gates-on-the-dell.md

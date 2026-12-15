@@ -117,6 +117,8 @@ identical to `91fd4f5`, `ROOMS PASS`, `make linux` and `make aros` building, `AR
   every bad-fixture check (`fails=17`, `fails=25`): they capture the Guru line in
   `build/m3d/` or `build/m3e/`, or `/tmp`, none of which exists on a fresh guest. With those
   folders made, `t-hub checks=119 fails=0` and `t-seq checks=133 fails=0`.
+  Fixed in `8a22b65`: both tests now make their own folders with `pl_make_dir`, and pass from a
+  fresh `RAM:m3fix` with no build folder.
 
 ## M3c — port the AROS platform to upstream `vulkan.library` (done 2026-12-13)
 
