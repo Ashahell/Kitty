@@ -792,3 +792,7 @@
 ## [2026-12-15] ingest | Wiki branch practice (main pushed at 8b1bde6)
 - Disposition: Update
 - Raw: raw/process/2026-12-15-main-push-8b1bde6.md
+
+## [2026-12-15] ingest | M3 implementation status (M3e dispatch)
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-15-m3e-seq-player-prompt.md

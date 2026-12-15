@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15; M3e dispatch prompt, 2026-12-15
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md); [M3e dispatch](../../raw/dispatch/2026-12-15-m3e-seq-player-prompt.md)
 > Updated: 2026-12-15
 
 ## Overview
@@ -75,6 +75,26 @@ rule for `src/session/`); that fix is a separate task.
 > The build fix is merged as `d0fc4a4`. There were two breaks: no `src/session/` object rule
 > since M4a (`18d6904`), and the AROS engine link missing M3b's `platform/aros/fs.cpp` since
 > `37c3532`. All four engine variants build again.
+
+## M3e — the in-engine cutscene player v0 (dispatched 2026-12-15)
+
+GDD v3 §4.2: in-engine cutscenes are "scripted sequences on the replay/input-log path",
+deterministic and skippable. M3e builds the player's simulation side, host only, pinned at
+`5402a91`, Harness2 on Step 5 preview, output `build/m3e-run/`:
+
+- D140: a `.kseq` file (`SEQ`, `ROOM`, `LOG` of 2 B/tick pairs, `LEN` 1..3000, and `CUE <tick>`
+  lines of kind `SUB`, `CLEAR`, `CAM`, `LOOK`), parsed by `tools/seq_parse` with Guru refusals.
+- D141: `SeqState` outside `World`; each `seq_tick` ticks the World with the log line (idle past
+  its end) through `tick`, then fires that tick's cues in file order; `seq_skip` is the same loop
+  run to the end, never a shortcut.
+- D142: `seq_hash`, separate from `hash_state`.
+- D143: fixtures and `t-seq` (a hand-worked cue table, the replay-path equality with
+  `lv_replay`, skip from tick 0 and from tick 137, hash sensitivity).
+- D144: `t-seq` in the test targets, engine object rules for `src/seq/` in all four variants
+  (with a new gate that `make linux` keeps building), and `aros-m3e`.
+
+12 gates; no rendering, audio, locale loading or movie clips. Baselines: `CENSUS rooms pass=45`,
+Vulkan4AROS audit at `4ea8b682` 0 errors and 0 warnings.
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
