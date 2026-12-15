@@ -10,6 +10,7 @@ struct SolveResult {
     bool exhausted;      // the budget ran out: the minimum is not proven
     u32 ticks;
     u32 verbs;
+    u32 forks;           // D131: FORK gestures in the solution (0 without one)
     u64 expansions;
 };
 

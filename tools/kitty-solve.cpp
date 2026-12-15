@@ -53,9 +53,9 @@ int main(int argc, char** argv) {
         if (under_par && no_cheese) { status = "PASS"; rc = 0; }
         else status = "FAIL";
     }
-    std::printf("solve room=%s min_ticks=%u min_verbs=%u par_ticks=%u par_verbs=%u "
+    std::printf("solve room=%s min_ticks=%u min_verbs=%u min_forks=%u par_ticks=%u par_verbs=%u "
                 "expansions=%llu status=%s\n",
-                path, r.ticks, r.verbs, rb.par, rb.par_verbs,
+                path, r.ticks, r.verbs, r.forks, rb.par, rb.par_verbs,
                 (unsigned long long)r.expansions, status);
     if (logged && final_hash) {
         std::printf("solve-log ticks=%u win=1 hash=%016llx\n", r.ticks,

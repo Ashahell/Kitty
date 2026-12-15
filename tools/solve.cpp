@@ -10,11 +10,88 @@
 #include "solve.h"
 #include "room_parse.h"
 #include "goalfield.h"
+#include "session.h"     // D131: the fork edge's successor is the session's own
 
 namespace {
 
 constexpr u32 SOLVE_MEM = 1u << 20;      // memo slots (hash -> best cost)
 constexpr u32 SOLVE_DEFAULT_BUDGET = 500000;
+
+// D131 — the FORK/JOIN edges (M4a's deferred D127). In a room with a forkjoin
+// gate the 25-tick fire hold is not a verb hold: it is the FORK gesture, the
+// World pauses while the recording is open, and the commit's fire press spawns
+// the recorded thread as a clone that replays it from the fork moment. That is
+// the session's code, not the sim's, so the solver links session.o and drives
+// the edge through it — the search's successor and kitty-hash --session's
+// replay then cannot disagree. Rooms with no forkjoin gate take the plain
+// macro path (verb holds included) exactly as before.
+//
+// The thread is capped in macro moves and by the recording's own FORK_TICKS,
+// and the edge is offered only beside the forkjoin cell (the Fork Pad: the
+// grammar has no pad object, so the gate's presence is the pad). With the cap
+// the edge's branching stays bounded, so the budget and "INCONCLUSIVE, never
+// hangs" are unchanged.
+constexpr u32 FORK_THREAD_MACROS = 4;    // macro moves in a recorded thread
+constexpr u32 FORK_VERB_COMMITS = 2;     // V_FORK_COMMIT + V_JOIN_WAIT
+
+// One recorded thread, as the macro moves whose InputLines the player held
+// while the World was paused: a wait is one line, a held direction is
+// TICKS_PER_CELL. The clone replays exactly these lines (Step 3), one per
+// tick from the fork moment; the World holds each clone's cursor, so the
+// thread's suffix from the cursor is what still matters.
+struct ThreadSpec {
+    u8 n;                          // macro moves in this thread (0 = none live)
+    u8 mv[FORK_THREAD_MACROS];     // 0 = wait, 1..4 = hold N/E/S/W
+};
+
+// mv 1..4 maps onto the direction bits N/E/S/W in order.
+static u8 thread_dir(u8 mv) { return mv == 0 ? 0 : (u8)(1u << (mv - 1)); }
+
+static u32 thread_lines(const ThreadSpec& t) {
+    u32 n = 0;
+    for (u32 i = 0; i < t.n; i++) n += (t.mv[i] == 0) ? 1u : TICKS_PER_CELL;
+    return n;
+}
+
+// The solver's Worlds are driven through a Session in a forkjoin room. The
+// session is restored from a World plus the live threads (not re-initialised:
+// the arenas it never reads — the keyframe ring, the input log, fork_base — are
+// left as they are, and the fork records the live clones still replay are the
+// only arena state the next ticks read).
+static Session g_sess;
+static bool g_sess_ready = false;
+
+static void session_seed(const World& w, const ThreadSpec* thr) {
+    if (!g_sess_ready) { session_init(g_sess); g_sess_ready = true; }
+    g_sess.world = w;
+    g_sess.has_world = true;
+    g_sess.fork_slot = SESSION_NO_SLOT;
+    g_sess.rec_len = 0;
+    std::memset(g_sess.fed, 0, sizeof g_sess.fed);
+    for (u32 i = 0; i < MAX_CLONES; i++) {
+        const CloneRec& c = w.clone[i];
+        g_sess.ring.fork_live[i] = 0;                 // no recording is open
+        if (!c.active || c.length == 0 || c.cursor >= c.length || thr[i].n == 0) continue;
+        // A clone an earlier fork spawned keeps replaying its record; the
+        // record lives in the session, so it is rebuilt from the thread that
+        // fork chose (the World's cursor picks the line Step 3 reads).
+        g_sess.fed[i] = 1;
+        u32 k = 0;
+        for (u32 m = 0; m < thr[i].n && k < FORK_TICKS; m++) {
+            u8 d = thread_dir(thr[i].mv[m]);
+            u32 lines = thr[i].mv[m] == 0 ? 1u : TICKS_PER_CELL;
+            for (u32 t = 0; t < lines && k < FORK_TICKS; t++) {
+                g_sess.store.fork[i].input[k][0] = d;
+                g_sess.store.fork[i].input[k][1] = 0;
+                k++;
+            }
+        }
+        g_sess.ring.fork_len[i] = k;
+        g_sess.ring.fork_start[i] = c.start_tick;
+    }
+}
+
+static void session_line(const InputLine& l) { session_tick_line(g_sess, l); }
 
 struct MemoSlot {
     u64 key;
@@ -58,10 +135,17 @@ struct Ctx {
     u32 bound;
     u64 expansions;
     Best best;
-    struct Step { u8 kind; u8 dir; u8 arg; } path[4096];
+    // One search edge. The fork edge carries its recorded thread as the macro
+    // moves that produce its InputLines, and the clone slot the session gave
+    // the recording (the lowest slot whose recording was closed).
+    struct Step { u8 kind; u8 dir; u8 arg; u8 slot; u8 tn; u8 tmv[FORK_THREAD_MACROS]; } path[4096];
     u32 path_len;
     struct Step cur[4096];
     u32 cur_len;
+    // The live recorded threads by path depth: a clone spawned by a fork at
+    // depth d keeps replaying its record, and the record lives in the session,
+    // so the next edges rebuild it from here (the World holds the cursor).
+    ThreadSpec thr[4096][MAX_CLONES];
 };
 
 // macro kinds
@@ -71,14 +155,24 @@ constexpr u8 M_JUMP = 2;      // tap-fire + 8 ticks holding a direction
 constexpr u8 M_VERB = 3;      // 25-tick hold-fire, then verb_commit(v, arg)
 constexpr u8 M_UNFORBID = 4;  // 1 tick releasing fire
 constexpr u8 M_FHOLD = 5;     // 8 ticks holding a direction with fire held (frozen)
+constexpr u8 M_FORK = 6;      // D131: 25-tick fire hold, a recorded thread, the commit press
 
 struct World g_stack_worlds[4200];
+
+// true in a room with a forkjoin gate: the search then runs through the
+// session (the fork edge exists and the 25-tick fire hold is the FORK gesture,
+// not a verb hold), and the memo's reduced key carries the clone array.
+bool g_session_mode = false;
 
 // Reduced state key: the parts of the World that decide the future. The dense
 // hold counters and the sub-cell offsets are excluded so that states reached
 // by different paths with the same meaning dedupe (that is what keeps the
 // memo effective); the grid is hashed because cancel-seals mutate it.
-void state_key(const World& w, u64* key) {
+// In a forkjoin room the key also carries the clone array (position, cursor,
+// record length) and each live clone's recorded thread: the World holds the
+// cursor but not the record's remaining lines, and two Worlds that differ
+// only in a live clone's future are different states.
+void state_key(const World& w, const ThreadSpec* thr, u64* key) {
     HashState h;
     h.fnv = FNV_OFFSET;
     u32 head[6];
@@ -110,17 +204,118 @@ void state_key(const World& w, u64* key) {
         fnv1a_bytes(&h, q, sizeof q);
     }
     fnv1a_bytes(&h, w.grid, GRID_BYTES);
+    if (g_session_mode) {
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            const CloneRec& c = w.clone[i];
+            u32 cl[6];
+            cl[0] = c.active;
+            cl[1] = c.state;
+            cl[2] = c.cur_x;
+            cl[3] = c.cur_y;
+            cl[4] = c.cursor;
+            cl[5] = c.length;
+            fnv1a_bytes(&h, cl, sizeof cl);
+            if (!c.active || c.length == 0 || c.cursor >= c.length) continue;
+            for (u32 m = 0; m < thr[i].n; m++) {
+                u32 mv = thr[i].mv[m];
+                fnv1a_bytes(&h, &mv, sizeof mv);
+            }
+        }
+    }
     *key = h.fnv;
 }
 
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
 
+// D131: the FORK edge. The World is handed to a Session, the 25-tick fire hold
+// opens the recording, the thread's lines are appended while the World is
+// paused, and the fire press commits it — session_join spawns the record as a
+// clone at the fork-moment cell and feeds it from the fork moment, exactly as
+// the live session does. The cost is the player's time: the hold, the paused
+// recording's ticks and the commit press (the world pauses, the player's clock
+// runs). The two verb commits are V_FORK_COMMIT and V_JOIN_WAIT.
+bool apply_fork(const World& in, World& out, const ThreadSpec* thr,
+                const ThreadSpec& thread, u32* slot_out, u32* cost, u32* verbs) {
+    session_seed(in, thr);
+    InputLine hold;
+    hold.dir = 0;
+    hold.fire = 1;
+    for (u32 t = 0; t < PIE_HOLD_TICKS; t++) session_line(hold);
+    if (!session_recording(g_sess)) return false;        // no forkjoin pad: no edge
+    u32 lines = thread_lines(thread);
+    for (u32 m = 0; m < thread.n; m++) {
+        InputLine l;
+        l.dir = thread_dir(thread.mv[m]);
+        l.fire = 0;
+        u32 n = thread.mv[m] == 0 ? 1u : TICKS_PER_CELL;
+        for (u32 t = 0; t < n; t++) session_line(l);
+    }
+    InputLine press;                                    // the commit's press edge
+    press.dir = 0;
+    press.fire = 1;
+    session_line(press);
+    if (session_recording(g_sess)) return false;        // the press did not commit
+    out = g_sess.world;
+    *cost = PIE_HOLD_TICKS + lines + 1;
+    *verbs = FORK_VERB_COMMITS;
+    // The slot the recording took: the lowest whose recording was closed, the
+    // session's own rule (a second fork replaces the first clone, as the
+    // session does, since a join closes its recording).
+    u32 slot = SESSION_NO_SLOT;
+    for (u32 i = 0; i < MAX_CLONES; i++) if (!g_sess.ring.fork_live[i]) { slot = i; break; }
+    if (slot_out) *slot_out = slot;
+    return !out.player.lose;
+}
+
 // Apply one macro to a copy of w; returns false when the macro is not legal.
+// In a forkjoin room every macro runs through the session, so a live clone
+// keeps replaying its record and the successor is the session's own.
 bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
-                 u32* cost, u32* verbs) {
+                 const ThreadSpec* thr, u32* cost, u32* verbs) {
     out = in;
     *cost = 0;
     *verbs = 0;
+    if (g_session_mode) {
+        session_seed(in, thr);
+        if (kind == M_WAIT || kind == M_UNFORBID) {
+            InputLine l;
+            l.dir = 0;
+            l.fire = 0;
+            session_line(l);
+            *cost = 1;
+            return !out.player.lose;
+        }
+        if (kind == M_HOLD || kind == M_FHOLD) {
+            InputLine l;
+            l.dir = dir;
+            l.fire = (kind == M_FHOLD) ? 1 : 0;
+            for (u32 i = 0; i < TICKS_PER_CELL; i++) {
+                session_line(l);
+                if (g_sess.world.player.win || g_sess.world.player.lose) break;
+            }
+            *cost = TICKS_PER_CELL;
+            out = g_sess.world;
+            return !out.player.lose || out.player.win;
+        }
+        if (kind == M_JUMP) {
+            InputLine tap;
+            tap.dir = 0;
+            tap.fire = 1;
+            session_line(tap);                          // the tap-fire tick
+            if (verb_commit(g_sess.world, V_JUMP, 0) != OK) return false;
+            InputLine l;
+            l.dir = dir;
+            l.fire = 0;
+            for (u32 i = 0; i < TICKS_PER_CELL; i++) {
+                session_line(l);
+                if (g_sess.world.player.win || g_sess.world.player.lose) break;
+            }
+            *cost = TICKS_PER_CELL + 1;
+            out = g_sess.world;
+            return !out.player.lose || out.player.win;
+        }
+        return false;    // M_VERB is not offered in a forkjoin room (D131)
+    }
     if (kind == M_WAIT || kind == M_UNFORBID) {
         InputLine l;
         l.dir = 0;
@@ -186,31 +381,71 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
         }
         if (block) { kinds[n] = M_JUMP; dirs[n] = d4[d]; args[n] = 0; n++; }
     }
-    // gate verbs, only from next to the gate; dirs carries the gate index
-    for (u32 g = 0; g < MAX_GATES; g++) {
-        if (w.gate[g].pos == 0) continue;
-        u32 gx = w.gate[g].pos & 0xFFFFu;
-        u32 gy = (w.gate[g].pos >> 16) & 0xFFFFu;
-        i32 dx = (i32)gx - (i32)w.player.cell_x;
-        i32 dy = (i32)gy - (i32)w.player.cell_y;
-        if (dx < -1 || dx > 1 || dy < -1 || dy > 1) continue;
-        if (w.gate[g].kind == G_MUTEX && w.gate[g].holders == 0) {
-            kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_MUTEX_CLAIM; n++;
+    // gate verbs, only from next to the gate; dirs carries the gate index.
+    // D131: in a forkjoin room there is no verb-hold edge at all — the 25-tick
+    // fire hold IS the FORK gesture there (session_tick derives it), so a
+    // M_VERB successor would not be the state the session reaches. The fork
+    // edge below is the fire-hold edge such a room offers.
+    if (!g_session_mode) {
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].pos == 0) continue;
+            u32 gx = w.gate[g].pos & 0xFFFFu;
+            u32 gy = (w.gate[g].pos >> 16) & 0xFFFFu;
+            i32 dx = (i32)gx - (i32)w.player.cell_x;
+            i32 dy = (i32)gy - (i32)w.player.cell_y;
+            if (dx < -1 || dx > 1 || dy < -1 || dy > 1) continue;
+            if (w.gate[g].kind == G_MUTEX && w.gate[g].holders == 0) {
+                kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_MUTEX_CLAIM; n++;
+            }
+            if (w.gate[g].kind == G_SEMA && w.gate[g].count > 0) {
+                kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_SEMA_PASS; n++;
+            }
         }
-        if (w.gate[g].kind == G_SEMA && w.gate[g].count > 0) {
-            kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_SEMA_PASS; n++;
+        // requester verbs, only while standing on an unresolved requester
+        for (u32 q = 0; q < MAX_REQUESTERS; q++) {
+            if (w.req[q].id == 0) continue;
+            if (w.req[q].x != w.player.cell_x || w.req[q].y != w.player.cell_y) continue;
+            if (w.req[q].state & REQ_RESOLVED) continue;
+            kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_RETRY; n++;
+            kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
         }
+        if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
     }
-    // requester verbs, only while standing on an unresolved requester
-    for (u32 q = 0; q < MAX_REQUESTERS; q++) {
-        if (w.req[q].id == 0) continue;
-        if (w.req[q].x != w.player.cell_x || w.req[q].y != w.player.cell_y) continue;
-        if (w.req[q].state & REQ_RESOLVED) continue;
-        kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_RETRY; n++;
-        kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
-    }
-    if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
     return n;
+}
+
+bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
+
+// D131: enumerate the fork edge's threads. Every sequence of 1..
+// FORK_THREAD_MACROS macro moves is a thread the player could have recorded;
+// the cap keeps the edge's branching (and so the search) bounded. Each
+// complete thread is one successor: the World after the session's join.
+static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
+                        ThreadSpec& t, u32 depth) {
+    if (depth == t.n) {
+        u32 mcost = 0, mverbs = 0, slot = 0;
+        World& next = g_stack_worlds[c.cur_len];
+        if (!apply_fork(w, next, c.thr[c.cur_len], t, &slot, &mcost, &mverbs)) return;
+        Ctx::Step& st = c.cur[c.cur_len];
+        st.kind = M_FORK;
+        st.dir = (u8)gate;
+        st.arg = 0;
+        st.slot = (u8)slot;
+        st.tn = t.n;
+        for (u32 i = 0; i < t.n; i++) st.tmv[i] = t.mv[i];
+        // the child's threads: this slot's record is the thread just recorded
+        for (u32 i = 0; i < MAX_CLONES; i++) c.thr[c.cur_len + 1][i] = c.thr[c.cur_len][i];
+        c.thr[c.cur_len + 1][slot] = t;
+        c.cur_len++;
+        walk(c, next, cost + mcost, verbs + mverbs);
+        c.cur_len--;
+        return;
+    }
+    for (u32 mv = 0; mv <= 4; mv++) {
+        t.mv[depth] = (u8)mv;
+        fork_thread(c, w, cost, verbs, gate, t, depth + 1);
+        if (c.expansions >= c.budget) return;
+    }
 }
 
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
@@ -235,9 +470,32 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
     if (h == GF_NO_BOUND || cost + h > c.bound) return false;
     if (c.best.found && cost + h > c.best.ticks) return false;
     u64 key;
-    state_key(w, &key);
+    state_key(w, c.thr[c.cur_len], &key);
     if (!memo_better(key, cost)) return false;
     c.expansions++;
+
+    // D131: the fork edge, beside the macro edges. Offered from a cell
+    // adjacent to the forkjoin cell (the Fork Pad), in a room whose gate the
+    // search can use. The player does not move during the edge, so the F4
+    // bound of the successor is this state's h and the edge's cost is the only
+    // addition — the A* bound stays admissible.
+    if (g_session_mode) {
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].pos == 0 || w.gate[g].kind != G_FORKJOIN) continue;
+            u32 gx = w.gate[g].pos & 0xFFFFu;
+            u32 gy = (w.gate[g].pos >> 16) & 0xFFFFu;
+            i32 dx = (i32)gx - (i32)w.player.cell_x;
+            i32 dy = (i32)gy - (i32)w.player.cell_y;
+            if (dx < -1 || dx > 1 || dy < -1 || dy > 1) continue;
+            for (u32 tn = 1; tn <= FORK_THREAD_MACROS; tn++) {
+                ThreadSpec t;
+                std::memset(&t, 0, sizeof t);
+                t.n = (u8)tn;
+                fork_thread(c, w, cost, verbs, g, t, 0);
+                if (c.expansions >= c.budget) break;
+            }
+        }
+    }
 
     u8 kinds[24], dirs[24], args[24];
     u32 n = legal_macros(w, kinds, dirs, args);
@@ -245,7 +503,8 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
         if (c.cur_len >= 4096) break;
         u32 mcost = 0, mverbs = 0;
         World& next = g_stack_worlds[c.cur_len];
-        if (!apply_macro(w, next, kinds[i], dirs[i], args[i], &mcost, &mverbs)) continue;
+        if (!apply_macro(w, next, kinds[i], dirs[i], args[i], c.thr[c.cur_len],
+                         &mcost, &mverbs)) continue;
         c.cur[c.cur_len].kind = kinds[i];
         c.cur[c.cur_len].dir = dirs[i];
         c.cur[c.cur_len].arg = args[i];
@@ -259,31 +518,63 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
 
 // Replay the winning path into a 4 B/tick record log (dir, fire, verb, arg):
 // each tick applies its line, then a nonzero verb commits at the boundary.
+// D131: for a fork edge the log is the session-level stream — the 25 hold
+// lines (the fork verb on the hold's last tick), the thread's lines while the
+// World is paused, and the commit's press line (the join verb) — so
+// kitty-hash --session drives the same session_tick over the same lines.
 bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
     World r;
     lv_world_from_room(r, rb);
     std::FILE* f = std::fopen(path, "wb");
     if (!f) return false;
+    // The live threads by path position, exactly as walk keeps them: the
+    // session's replay of the log rebuilds them from the same edges.
+    ThreadSpec thr[MAX_CLONES];
+    std::memset(thr, 0, sizeof thr);
     for (u32 s = 0; s < c.path_len; s++) {
+        const Ctx::Step& st = c.path[s];
+        if (st.kind == M_FORK) {
+            for (u32 t = 0; t < PIE_HOLD_TICKS; t++) {
+                u8 rec[4] = { 0, 1, 0, 0 };
+                if (t == PIE_HOLD_TICKS - 1) { rec[2] = V_FORK_COMMIT; rec[3] = 0; }
+                std::fwrite(rec, 1, 4, f);
+            }
+            for (u32 m = 0; m < st.tn; m++) {
+                u8 d = thread_dir(st.tmv[m]);
+                u32 n = st.tmv[m] == 0 ? 1u : TICKS_PER_CELL;
+                for (u32 t = 0; t < n; t++) {
+                    u8 rec[4] = { d, 0, 0, 0 };
+                    std::fwrite(rec, 1, 4, f);
+                }
+            }
+            u8 rec[4] = { 0, 1, V_JOIN_WAIT, 0 };      // the commit's press edge
+            std::fwrite(rec, 1, 4, f);
+            ThreadSpec t;
+            std::memset(&t, 0, sizeof t);
+            t.n = st.tn;
+            for (u32 i = 0; i < st.tn; i++) t.mv[i] = st.tmv[i];
+            thr[st.slot] = t;
+            continue;
+        }
         u32 ticks = 0;
         u8 fire = 0;
         u8 verb = 0;
-        if (c.path[s].kind == M_WAIT || c.path[s].kind == M_UNFORBID) ticks = 1;
-        else if (c.path[s].kind == M_HOLD) ticks = TICKS_PER_CELL;
-        else if (c.path[s].kind == M_FHOLD) { ticks = TICKS_PER_CELL; fire = 1; }
-        else if (c.path[s].kind == M_JUMP) {
+        if (st.kind == M_WAIT || st.kind == M_UNFORBID) ticks = 1;
+        else if (st.kind == M_HOLD) ticks = TICKS_PER_CELL;
+        else if (st.kind == M_FHOLD) { ticks = TICKS_PER_CELL; fire = 1; }
+        else if (st.kind == M_JUMP) {
             u8 rec[4] = { 0, 1, V_JUMP, 0 };
             std::fwrite(rec, 1, 4, f);
             ticks = TICKS_PER_CELL;
         }
-        else ticks = PIE_HOLD_TICKS, fire = 1, verb = c.path[s].arg;
+        else ticks = PIE_HOLD_TICKS, fire = 1, verb = st.arg;
         InputLine l;
-        l.dir = (c.path[s].kind == M_HOLD || c.path[s].kind == M_JUMP ||
-                 c.path[s].kind == M_FHOLD) ? c.path[s].dir : 0;
+        l.dir = (st.kind == M_HOLD || st.kind == M_JUMP ||
+                 st.kind == M_FHOLD) ? st.dir : 0;
         l.fire = fire;
         for (u32 t = 0; t < ticks; t++) {
             u8 rec[4] = { l.dir, l.fire, 0, 0 };
-            if (verb && t == ticks - 1) { rec[2] = verb; rec[3] = c.path[s].dir; }
+            if (verb && t == ticks - 1) { rec[2] = verb; rec[3] = st.dir; }
             std::fwrite(rec, 1, 4, f);
         }
     }
@@ -292,8 +583,18 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
     for (u32 s = 0; s < c.path_len; s++) {
         u32 mcost = 0, mverbs = 0;
         World next;
-        apply_macro(r, next, c.path[s].kind, c.path[s].dir, c.path[s].arg,
-                    &mcost, &mverbs);
+        if (c.path[s].kind == M_FORK) {
+            ThreadSpec t;
+            std::memset(&t, 0, sizeof t);
+            t.n = c.path[s].tn;
+            for (u32 i = 0; i < c.path[s].tn; i++) t.mv[i] = c.path[s].tmv[i];
+            u32 slot = 0;
+            if (!apply_fork(r, next, thr, t, &slot, &mcost, &mverbs)) return false;
+            thr[slot] = t;
+        } else {
+            apply_macro(r, next, c.path[s].kind, c.path[s].dir, c.path[s].arg,
+                        thr, &mcost, &mverbs);
+        }
         r = next;
     }
     HashState h;
@@ -310,6 +611,14 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     c->budget = budget;
     c->bound = bound > 0 ? bound : rb.par;
     std::memset(g_memo, 0, sizeof g_memo);
+    // D131: a room with a forkjoin gate is searched through the session (the
+    // FORK gesture, the pause and the join are the session's, not the sim's);
+    // every other room searches exactly as before.
+    g_session_mode = false;
+    for (u32 g = 0; g < src.gate_count && g < MAX_GATES; g++) {
+        if (src.gate[g].kind == G_FORKJOIN) { g_session_mode = true; break; }
+    }
+    g_sess_ready = false;
     World w;
     lv_world_from_room(w, rb);
     goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
@@ -320,6 +629,13 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     out->ticks = c->best.ticks;
     out->verbs = c->best.verbs;
     out->expansions = c->expansions;
+    // D131: the solution's FORK count, so a room can be checked for exactly
+    // one fork (the room file never asserts it).
+    if (c->best.found) {
+        for (u32 s = 0; s < c->path_len; s++) {
+            if (c->path[s].kind == M_FORK) out->forks++;
+        }
+    }
     return true;
 }
 

@@ -46,7 +46,11 @@ R06WANT=$(sed -n 's/^HASH replay\.[^ ]* //p' "$REPO/tests/replays/r06_forbid.has
       name=$(basename "$h" .hash)
       want=$(sed -n 's/^HASH replay\.[^ ]* //p' "$h")
       if [ "$first" = 1 ]; then r='>'; else r='>>'; fi
-      echo "RAM:kitty/kitty-hash RAM:kitty/$name.bin RAM:kitty/$name.krpl --verbs --name $name --check $want $r""RAM:kitty/out/hash_kitty-hash.txt"
+      # M4c: a forkjoin room's log replays through the session (gen_replays.sh)
+      mode=--verbs
+      src="$REPO/tests/rooms/$name.room"
+      if [ -f "$src" ] && grep -Eq '^GATE .* forkjoin' "$src"; then mode=--session; fi
+      echo "RAM:kitty/kitty-hash RAM:kitty/$name.bin RAM:kitty/$name.krpl $mode --name $name --check $want $r""RAM:kitty/out/hash_kitty-hash.txt"
       echo 'Echo "rc=$RC" >RAM:kitty/out/rc_h2_'$name'.txt'
       first=0
   done

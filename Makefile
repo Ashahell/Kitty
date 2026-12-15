@@ -424,11 +424,11 @@ build/tests/t-snapshot: build/tests/t-snapshot.o build/tests/obj/snapshot.o buil
 build/tests/t-input: build/tests/t-input.o build/tests/obj/input.o
 	g++ $^ -o $@
 
-build/tests/t-level: build/tests/t-level.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tests/t-level: build/tests/t-level.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o build/tests/obj/session.o build/tests/obj/snapshot.o build/tests/obj/input.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
-build/tests/t-flowfield: build/tests/t-flowfield.o build/tests/obj/flowfield.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tests/t-flowfield: build/tests/t-flowfield.o build/tests/obj/flowfield.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o build/tests/obj/session.o build/tests/obj/snapshot.o build/tests/obj/input.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -512,7 +512,7 @@ build/aros-m2/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
 
 build/aros-m2/obj/solve.o: tools/solve.cpp | aros-precheck
 	@mkdir -p $(dir $@)
-	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
 
 build/aros-m2/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -520,7 +520,11 @@ build/aros-m2/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
 
 build/aros-m2/obj/kitty-hash.o: tools/kitty-hash.cpp | aros-precheck
 	@mkdir -p $(dir $@)
-	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
+
+build/aros-m2/obj/session.o: src/session/session.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-m2/obj/t-sim.o: tests/t-sim.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -556,12 +560,12 @@ build/aros-m2/t-input: build/aros-m2/obj/t-input.o build/aros-m2/obj/input.o | a
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
 
-build/aros-m2/t-level: build/aros-m2/obj/t-level.o build/aros-m2/obj/solve.o build/aros-m2/obj/goalfield.o build/aros-m2/obj/room_parse.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
+build/aros-m2/t-level: build/aros-m2/obj/t-level.o build/aros-m2/obj/solve.o build/aros-m2/obj/goalfield.o build/aros-m2/obj/room_parse.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o build/aros-m2/obj/session.o build/aros-m2/obj/snapshot.o build/aros-m2/obj/input.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
 
-build/aros-m2/kitty-hash: build/aros-m2/obj/kitty-hash.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o | aros-precheck
+build/aros-m2/kitty-hash: build/aros-m2/obj/kitty-hash.o build/aros-m2/obj/level.o build/aros-m2/obj/sim.o build/aros-m2/obj/session.o build/aros-m2/obj/snapshot.o build/aros-m2/obj/input.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -600,7 +604,7 @@ build/aros-m3a/obj/goalfield.o: tools/goalfield.cpp | aros-precheck
 
 build/aros-m3a/obj/solve.o: tools/solve.cpp | aros-precheck
 	@mkdir -p $(dir $@)
-	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SESSION) -fwrapv -c $< -o $@
 
 build/aros-m3a/obj/room_parse.o: tools/room_parse.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -614,10 +618,23 @@ build/aros-m3a/obj/t-save.o: tests/t-save.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
+build/aros-m3a/obj/session.o: src/session/session.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3a/obj/snapshot.o: src/snapshot/snapshot.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3a/obj/input.o: src/input/input.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros-m3a/t-flowfield: build/aros-m3a/obj/t-flowfield.o build/aros-m3a/obj/flowfield.o \
                             build/aros-m3a/obj/solve.o build/aros-m3a/obj/goalfield.o \
                             build/aros-m3a/obj/room_parse.o build/aros-m3a/obj/level.o \
-                            build/aros-m3a/obj/sim.o | aros-precheck
+                            build/aros-m3a/obj/sim.o build/aros-m3a/obj/session.o \
+                            build/aros-m3a/obj/snapshot.o build/aros-m3a/obj/input.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -700,11 +717,11 @@ build/tools/obj/kitty-solve.o: tools/kitty-solve.cpp
 
 build/tools/obj/kitty-hash.o: tools/kitty-hash.cpp
 	@mkdir -p $(dir $@)
-	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SESSION) -c $< -o $@
 
 build/tools/obj/solve.o: tools/solve.cpp tools/solve.h tools/goalfield.h
 	@mkdir -p $(dir $@)
-	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SESSION) -c $< -o $@
 
 build/tools/obj/goalfield.o: tools/goalfield.cpp tools/goalfield.h
 	@mkdir -p $(dir $@)
@@ -714,11 +731,11 @@ build/tools/kitty-cc: build/tools/obj/kitty-cc.o build/tools/obj/goalfield.o bui
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
 
-build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/room_parse.o build/tests/obj/level.o build/tests/obj/sim.o build/tests/obj/session.o build/tests/obj/snapshot.o build/tests/obj/input.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
 
-build/tools/kitty-hash: build/tools/obj/kitty-hash.o build/tests/obj/level.o build/tests/obj/sim.o
+build/tools/kitty-hash: build/tools/obj/kitty-hash.o build/tests/obj/level.o build/tests/obj/sim.o build/tests/obj/session.o build/tests/obj/snapshot.o build/tests/obj/input.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
 
@@ -759,7 +776,9 @@ test-ubsan:
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/goalfield.cpp -o build/tests-ubsan/obj/goalfield.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
-	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/solve.cpp -o build/tests-ubsan/obj/solve.o
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SESSION) -c tools/solve.cpp -o build/tests-ubsan/obj/solve.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SESSION) -c src/session/session.cpp -o build/tests-ubsan/obj/session.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/room_parse.cpp -o build/tests-ubsan/obj/room_parse.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover $(INC_TEST) -c tests/t-modplay.cpp -o build/tests-ubsan/t-modplay.o
@@ -774,7 +793,8 @@ test-ubsan:
 	g++ build/tests-ubsan/t-flowfield.o build/tests-ubsan/obj/flowfield.o \
 	    build/tests-ubsan/obj/solve.o build/tests-ubsan/obj/goalfield.o \
 	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o \
-	    build/tests-ubsan/obj/sim.o -o build/tests-ubsan/t-flowfield \
+	    build/tests-ubsan/obj/sim.o build/tests-ubsan/obj/session.o \
+	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o -o build/tests-ubsan/t-flowfield \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	g++ build/tests-ubsan/t-save.o build/tests-ubsan/obj/save.o build/tests-ubsan/obj/fs.o \
 	    -o build/tests-ubsan/t-save \

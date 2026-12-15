@@ -4,10 +4,10 @@
 // rules hold across the fork point, and the join is proven equivalent to a
 // hand-fed clone (the synctest rule). One HASH line per case (D99).
 //
-// The forkjoin defect in existing src/sim/ is characterized here and kept:
-// the clone cannot enter the closed gate cell the forkjoin open-check
-// requires, so the gate never opens. It is outside this round's WRITE list;
-// the round's report carries the lines and the fix decision for the owner.
+// The forkjoin gate is the round's case (D130/D133): with the clone's
+// exemption the recorded thread reaches the gate cell, the barrier opens and
+// the room is won; the player alone stays blocked, and a dead clone keeps the
+// gate shut.
 #include <cstdio>
 #include <cstring>
 #include "session.h"
@@ -94,9 +94,70 @@ static void load_room(Session& s, const char* path, RoomBin* bin) {
     session_load_room(s, *bin);
 }
 
-// The fork room: tracked here, not in tests/rooms/ (unsolvable until the forkjoin-gate
-// defect is fixed, so it stays out of the room census).
-#define R43 "tests/session/r43_forkjoin.room"
+// The fork room (D134): it joined the room census in M4c, once D130 let a
+// clone step onto the forkjoin cell.
+#define R43 "tests/rooms/r43_forkjoin.room"
+
+// A second room for the dead-clone case, built in memory (room_compile takes a
+// RoomSource, so no fixture file is needed): r43's passage with a patrol that
+// sweeps the three cells from the gate eastward (period 24: 3 out, 3 back,
+// dwelling 3 ticks at each end). The gate cell is on its sweep, so a clone
+// standing there is swept into and despawns; the player's cell (4,2) is west
+// of the sweep, so she is never touched by it. The timing is the same
+// door-band shape the patrol rooms use: the sweep reaches the gate cell while
+// the recorded thread is still replaying (a finished clone is a zombie idle
+// slot, and a zombie cannot be killed).
+// RoomSource.grid has the same bit layout as World.grid; the source is not a
+// World, so the tiles are set here rather than through sim_wall_set.
+static void set_wall(u8* grid, u32 x, u32 y, bool on) {
+    u32 idx = y * GRID_W + x;
+    if (on) grid[idx >> 3] = (u8)(grid[idx >> 3] | (1u << (idx & 7)));
+    else grid[idx >> 3] = (u8)(grid[idx >> 3] & ~(1u << (idx & 7)));
+}
+
+static void load_patrol_room(Session& s, RoomBin* bin) {
+    RoomSource src;
+    std::memset(&src, 0, sizeof src);
+    std::strncpy(src.name, "r43_patrol", sizeof src.name - 1);
+    src.w = 12;
+    src.h = 5;
+    src.seed = 0x7;
+    src.par_ticks = 130;
+    src.par_verbs = 1;
+    src.par_clones = 1;
+    src.spawn_x = 1;
+    src.spawn_y = 1;
+    src.goal_x = 10;
+    src.goal_y = 1;
+    src.has_win = true;
+    // a wall box with the wall at x=5 and the passage at row 2
+    for (u32 y = 0; y < 5; y++) {
+        for (u32 x = 0; x < 12; x++) {
+            bool floor = (x > 0 && x < 11 && y > 0 && y < 4) &&
+                         !(x == 5 && y != 2);
+            if (floor) set_wall(src.grid, x, y, false);
+            else set_wall(src.grid, x, y, true);
+        }
+    }
+    src.gate_count = 1;
+    std::strncpy(src.gate[0].name, "g1", sizeof src.gate[0].name - 1);
+    src.gate[0].kind = G_FORKJOIN;
+    src.gate[0].x = 5;
+    src.gate[0].y = 2;
+    src.ent_count = 1;
+    std::strncpy(src.ent[0].name, "p1", sizeof src.ent[0].name - 1);
+    src.ent[0].kind = E_PATROL;
+    src.ent[0].x = 5;
+    src.ent[0].y = 2;
+    src.ent[0].ax = 5;                         // the sweep starts on the gate cell
+    src.ent[0].ay = 2;
+    src.ent[0].bx = 8;
+    src.ent[0].by = 2;
+    src.ent[0].phase = 0;
+    src.ent[0].period = 24;
+    room_compile(src, bin, 43);
+    session_load_room(s, *bin);
+}
 
 int main() {
     // --- the arena is wired and zeroed --------------------------------------
@@ -305,12 +366,12 @@ int main() {
         hash_case("join_limits", s.world);
     }
 
-    // --- the forkjoin defect, characterized and kept ------------------------
-    // The room's only passage is the forkjoin gate; the gate opens only when a
-    // live clone stands on its cell; and move_actor (existing src/sim/) blocks
-    // every actor at a closed gate cell — so the clone can never arrive, the
-    // gate never opens, and the win is unreachable. kitty-solve reports the
-    // same room unsolvable (min_ticks=0 status=FAIL), which is the cross-check.
+    // --- the forkjoin gate opens: the clone arrives, Kitty walks through ---
+    // D130 (the owner's rule): a clone moving onto a G_FORKJOIN cell is exempt
+    // from the closed-gate block, so the recorded thread reaches the barrier
+    // the open-check requires, the gate opens, and the player — blocked until
+    // then — walks through. The old M4a forkjoin_defect case drove the same
+    // path with a one-line thread and found the clone stuck west of the gate.
     {
         Session s;
         Drv d;
@@ -320,16 +381,76 @@ int main() {
         load_room(s, R43, &bin);
         walk_to_fork_spot(s, d);                        // stand on (4,2)
         hold_fire(s, d, 25);                            // fork
-        hold_dir(s, d, DIR_E, 1);                       // the thread: east onto the gate
+        record_cell(s, d, DIR_E);                       // the thread: one cell east
         tap_fire(s, d);                                 // commit
-        // the clone walks east toward the gate cell for far longer than one
-        // cell needs, and stays where it is: the closed gate blocks it.
-        for (u32 i = 0; i < 64; i++) step(s, d);
-        check(s.world.clone[0].active == 1, "the clone is still live");
-        check(s.world.clone[0].cur_x == 4 && s.world.clone[0].cur_y == 2,
-              "the clone is blocked west of the gate cell (the defect)");
-        check(s.world.player.win == 0, "the room cannot be won while the gate never opens");
-        hash_case("forkjoin_defect", s.world);
+        // the clone replays its thread on its own ticks and arrives
+        for (u32 i = 0; i < 10; i++) step(s, d);
+        check(s.world.clone[0].cur_x == 5 && s.world.clone[0].cur_y == 2,
+              "the recorded thread walks the clone onto the gate cell");
+        check(s.world.gate[0].holders == 1,
+              "the forkjoin gate opens when the clone arrives");
+        // the barrier is open, so the passage the wall left is usable
+        hold_dir(s, d, DIR_E, 2 * TICKS_PER_CELL);      // (4,2) -> (6,2)
+        hold_dir(s, d, DIR_N, TICKS_PER_CELL);          // (6,2) -> (6,1)
+        hold_dir(s, d, DIR_E, 4 * TICKS_PER_CELL);      // (6,1) -> (10,1) = WIN
+        check(s.world.player.win == 1, "the room is won through the opened barrier");
+        hash_case("forkjoin_join", s.world);
+    }
+
+    // --- the exemption is the clone's: the player alone is still blocked ----
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_room(s, R43, &bin);
+        walk_to_fork_spot(s, d);                        // stand on (4,2)
+        check(s.world.gate[0].holders == 0, "the forkjoin gate is closed before any fork");
+        // no fork at all: holding east for longer than several cells needs
+        // does not move the player onto the closed gate cell
+        drv_dir(d, DIR_E, true);
+        for (u32 i = 0; i < 4 * TICKS_PER_CELL; i++) step(s, d);
+        drv_dir(d, DIR_E, false);
+        step(s, d);
+        check(s.world.player.cell_x == 4 && s.world.player.cell_y == 2,
+              "the player alone stays west of the closed forkjoin gate");
+        check(s.world.player.win == 0, "the room is not won without the clone");
+        hash_case("forkjoin_blocked", s.world);
+    }
+
+    // --- a dead clone keeps the forkjoin gate shut (retry required) ---------
+    // The gate's open-check shuts on a clone that died away (§5.2's Clone
+    // death row: "any waiting gate keeps waiting"). The recorded thread walks
+    // the clone onto the gate cell, the barrier opens for a window, and the
+    // sweeping patrol then despawns the clone and the gate shuts again.
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_patrol_room(s, &bin);
+        walk_to_fork_spot(s, d);                        // stand on (4,2)
+        hold_fire(s, d, 25);                            // fork
+        hold_dir(s, d, DIR_E, 2 * TICKS_PER_CELL);      // the thread: two cells east
+        tap_fire(s, d);                                 // commit
+        // the clone crosses the gate cell (the gate opens) and the sweeping
+        // patrol, still inside the thread, despawns it
+        for (u32 i = 0; i < 30; i++) step(s, d);
+        check(s.world.clone[0].active == 0, "the clone died on the patrol");
+        check(s.world.clone[0].state == 3, "a dead clone is marked despawned");
+        check(s.world.gate[0].holders == 0,
+              "a dead clone keeps the forkjoin gate shut");
+        // the player, still west of the gate, cannot get through
+        drv_dir(d, DIR_E, true);
+        for (u32 i = 0; i < 4 * TICKS_PER_CELL; i++) step(s, d);
+        drv_dir(d, DIR_E, false);
+        step(s, d);
+        check(s.world.player.cell_x == 4 && s.world.player.cell_y == 2,
+              "the player is still blocked after the clone's death");
+        check(s.world.player.win == 0, "the room is not won with a dead clone");
+        hash_case("forkjoin_dead_clone", s.world);
     }
 
     std::printf("t-session checks=%d fails=%d\n", g_checks, g_fail);

@@ -34,6 +34,9 @@ gate() { # gate NAME rc [reason]
     else echo "GATE $1 FAIL ${3:-no reason}"; fails=$((fails+1)); fi
 }
 
+# D134: the census count comes from the room count, not a hardcoded product.
+rooms=$(ls "$HERE"/*.room 2>/dev/null | wc -l)
+
 for tool in "$CC" "$SOLVE" "$HASH"; do
     if [ ! -x "$tool" ]; then
         echo "CENSUS rooms pass=0 fail=0 blocked=1"
@@ -51,7 +54,14 @@ for r in "$HERE"/*.room; do
         gate "H3.solve.$name" 1 "$(echo "$out" | tail -1)"
         continue
     fi
-    # H2.replay: the solver's own log must replay to the solver's hash
+    # H2.replay: the solver's own log must replay to the solver's hash.
+    # D134: a room with a forkjoin gate replays through kitty-hash --session
+    # (its solution log is the session-level stream — the paused recording's
+    # lines included — and only the session's own replay can reproduce it);
+    # every fork-free room replays exactly as before. The gate token names the
+    # kind in the grammar, so a GATE line naming it is the check.
+    mode=--verbs
+    if grep -Eq '^GATE .* forkjoin' "$r"; then mode=--session; fi
     log=$OUT/$name.replay.log
     bin=$OUT/$name.bin
     "$SOLVE" "$r" --log "$log" >/dev/null 2>&1
@@ -61,7 +71,7 @@ for r in "$HERE"/*.room; do
         # solve --log prints solve-log; rerun capturing it
         want=$("$SOLVE" "$r" --log "$log" 2>&1 | sed -n 's/.*hash=\([0-9a-f]*\).*/\1/p' | tail -1)
     fi
-    got=$("$HASH" "$bin" "$log" --verbs --check "$want" 2>&1 | tail -1)
+    got=$("$HASH" "$bin" "$log" $mode --check "$want" 2>&1 | tail -1)
     if echo "$got" | grep -q MATCH; then
         gate "H2.replay.$name" 0
     else
@@ -78,7 +88,7 @@ p = sys.argv[1]
 d = bytearray(open(p,'rb').read())
 d[int(sys.argv[2])] ^= 0x01
 open(p,'wb').write(d)" "$log.flip" "$off"
-    got=$("$HASH" "$bin" "$log.flip" --verbs --check "$want" 2>&1 | tail -1)
+    got=$("$HASH" "$bin" "$log.flip" $mode --check "$want" 2>&1 | tail -1)
     if echo "$got" | grep -q MISMATCH; then
         gate "H2.known-bad.$name" 0
     else
@@ -137,7 +147,7 @@ PY
     gate "CC.self-load.$name" $?
 done
 
-echo "CENSUS rooms pass=$((12*3+6)) fails=$fails blocked=$blocked"
+echo "CENSUS rooms pass=$((${rooms}*3+6)) fails=$fails blocked=$blocked"
 [ $fails -eq 0 ] || exit 1
 echo "ROOMS PASS"
 exit 0

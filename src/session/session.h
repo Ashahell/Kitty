@@ -31,6 +31,12 @@ void session_init(Session& s);
 void session_load_room(Session& s, const RoomBin& r);
 bool session_poll(Session& s, PlatEvents* pe);
 void session_tick(Session& s);
+// D132: the smallest additive seam for a replay — one entry that hands
+// session_tick an InputLine instead of reading the physical channel. The
+// caller's line is loaded into the channel first, so in_next derives exactly
+// the line a poll would have produced and every gesture (the fork hold's
+// threshold, the commit's press edge) is derived identically.
+void session_tick_line(Session& s, const InputLine& line);
 bool session_fork_open(Session& s);   // the FORK gesture (D122)
 bool session_join(Session& s);        // the JOIN gesture (D123)
 bool session_rewind(Session& s, TickId target);

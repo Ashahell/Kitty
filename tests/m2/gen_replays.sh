@@ -34,8 +34,12 @@ gen_one() { # gen_one <room-src> <case>
     local src=$1 name=$2
     "$CC" "$src" "$BIN/$name.bin" > /dev/null
     "$SOLVE" "$src" --log "$OUT/$name.krpl" > /dev/null
+    # M4c: a room with a forkjoin gate has a session-level solution log (the
+    # paused recording's lines included); only kitty-hash --session replays it.
+    local mode=--verbs
+    if grep -Eq '^GATE .* forkjoin' "$src"; then mode=--session; fi
     local h
-    h=$("$HASH" "$BIN/$name.bin" "$OUT/$name.krpl" --verbs --name "$name" \
+    h=$("$HASH" "$BIN/$name.bin" "$OUT/$name.krpl" $mode --name "$name" \
         | sed -n 's/^HASH replay\.[^ ]* //p')
     # the corpus stamp names the commit that PRODUCED the corpus (third
     # addendum), never the commit that holds it: when the HASH body is

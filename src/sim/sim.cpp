@@ -101,8 +101,15 @@ bool gate_open(const World& w, u32 gi) {
 
 // One 1/8-cell of movement per held tick; the cell change lands when the
 // phase completes (TICKS_PER_CELL = 8 -> 6.25 cells/s, §5.1).
+//
+// D130 (the owner's 2026-12-15 rule): a closed gate still blocks every actor,
+// except that a CLONE moving onto a G_FORKJOIN cell is not blocked. The
+// forkjoin barrier is where the threads meet — the GDD's JOIN row, "Join Gates
+// open only when every live thread has arrived" — so the clone that must arrive
+// there is not turned away by the gate it arrives at; the player stays blocked
+// until the gate opens. No other gate kind, no other actor, no other rule.
 static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& in,
-                       bool jumping) {
+                       bool jumping, bool clone) {
     u32 dir = dir_normalize(in.dir);
     if (dir == 0) { *phase = 0; return; }
     u32 held = requester_at(w, *cx, *cy);
@@ -117,7 +124,10 @@ static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& 
     if (nx < 0 || ny < 0) return;
     if (cell_blocked(w, (u32)nx, (u32)ny, jumping)) { *phase = 0; return; }
     u32 gi = gate_at(w, (u32)nx, (u32)ny);
-    if (gi < MAX_GATES && !gate_open(w, gi)) { *phase = 0; return; }
+    if (gi < MAX_GATES && !gate_open(w, gi) &&
+        !(clone && w.gate[gi].kind == G_FORKJOIN)) {
+        *phase = 0; return;
+    }
     *phase += 1;
     if (*phase >= TICKS_PER_CELL) {
         *cx = (u32)nx;
@@ -178,7 +188,7 @@ static void clone_step(World& w) {
         c.pad1 = 0;
         c.cursor++;
         u32 phase = c.pad0;
-        move_actor(w, &c.cur_x, &c.cur_y, &phase, in, false);
+        move_actor(w, &c.cur_x, &c.cur_y, &phase, in, false, true);
         c.pad0 = phase;
         c.state = 1;
         for (u32 e = 0; e < MAX_ENTITIES; e++) {
@@ -207,7 +217,7 @@ void tick(World& w, const InputLine& in) {
     if (w.player.dir) w.hold[1]++;
     else w.hold[1] = 0;
     move_actor(w, &w.player.cell_x, &w.player.cell_y, &w.player.state, in,
-               w.player.jump_timer > 0);
+               w.player.jump_timer > 0, false);
     w.player.off_x = (Fixed)((u32)w.player.state << 13);   // render-only, derived
     w.player.off_y = 0;
 

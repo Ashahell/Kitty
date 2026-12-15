@@ -151,6 +151,19 @@ u32 session_hash(const Session& s) {
     return (u32)(h.fnv ^ (h.fnv >> 32));
 }
 
+// D132: the replay seam. A caller with a recorded session-level input stream
+// (one InputLine per session_tick, the paused recording's lines included)
+// hands each line here. The line is written into the physical channel first,
+// so session_tick derives it through in_next exactly as a poll would, and the
+// gestures it derives from the stream (the 25-tick fire hold, the commit's
+// press edge, the 500-tick cap) are the same ones the live player reached.
+// No other entry changes: this is the only additive one.
+void session_tick_line(Session& s, const InputLine& line) {
+    s.in.fire = (line.fire & FIRE_BIT) ? 1u : 0u;
+    s.in.dir = (u32)(line.dir & DIR_MASK);
+    session_tick(s);
+}
+
 // One tick of the player path. The order mirrors a record-log replay: the
 // line is applied (tick), then a verb commits at the boundary.
 void session_tick(Session& s) {

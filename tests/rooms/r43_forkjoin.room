@@ -1,0 +1,30 @@
+; r43_forkjoin — the fork room: the barrier that opens only when a thread
+; arrives at it. M4a kept it under tests/session/ because the forkjoin gate
+; could never open (move_actor refused every actor's entry to the closed gate
+; cell the open-check required); M4c fixed that (D130: a clone moving onto a
+; G_FORKJOIN cell is exempt from the block — the barrier is where threads
+; meet), so the room solves and joins the census.
+;
+; The wall at x=5 leaves one passage, and the passage's middle cell is a
+; forkjoin gate: a barrier that opens only when a live clone stands on it. No
+; sema, no mutex, no patrol (a clone death would force a retry), one fork, one
+; checkpoint. The intended solution: walk to (4,2), fork, record the one-cell
+; thread east onto the gate, commit, then walk through the opened barrier.
+;
+; PAR 130 2 1 — the solver's minimum (kitty-solve: min_ticks=130 min_verbs=2
+; min_forks=1, one fork; its two verb commits are V_FORK_COMMIT and V_JOIN_WAIT). The room's own solution log is the session-level
+; stream: its replay is `kitty-hash --session` (the plain --verbs replay ticks
+; the paused recording's lines, which is the gap D132 closes).
+ROOM r43_forkjoin 12 5 ch2
+SEED 0x7
+PAR 130 2 1
+GRID
+############
+#....#.....#
+####...#####
+#....#.....#
+############
+ENDGRID
+SPAWN 1,1
+GATE g1 forkjoin pos=5,2
+WIN exit pos=10,1
