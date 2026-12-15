@@ -784,3 +784,7 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md
 - Updated: Splat maps and flowfields (F1 shipped)
+
+## [2026-12-15] ingest | M3 implementation status (engine build fix merged)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-15-engine-build-fix-merged.md

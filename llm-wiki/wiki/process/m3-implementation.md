@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md)
 > Updated: 2026-12-15
 
 ## Overview
@@ -70,6 +70,11 @@ were split out of `HubState` into `HubFields`, and `hub_init` validates its defi
 `main`: `t-hub checks=119 fails=0`, 4 `HASH hub.*` lines, `CENSUS rooms pass=45`,
 `AROS-M3D PASS`. The run also found that `make linux` / `make aros` fail on `main` (no object
 rule for `src/session/`); that fix is a separate task.
+
+> **Status: Outdated** (2026-12-15)
+> The build fix is merged as `d0fc4a4`. There were two breaks: no `src/session/` object rule
+> since M4a (`18d6904`), and the AROS engine link missing M3b's `platform/aros/fs.cpp` since
+> `37c3532`. All four engine variants build again.
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
