@@ -11,6 +11,7 @@
 #include "sim_types.h"
 #include "seq.h"
 #include "seq_parse.h"
+#include "platform.h"
 #include "solve.h"
 
 static int g_fail = 0;
@@ -57,9 +58,23 @@ static const BadCase k_bad[] = {
 // seq_parse_file prints its Guru line to stderr; capture it in a file and
 // compare the whole line (the house style is one Guru line on the first error,
 // so an exact match pins file and line). The round's build directory first, a
-// temp path second, so the test runs from any tree (a plant copy, say).
+// temp path second, so the test runs from any tree (a plant copy, say). The
+// build directory is made first with pl_make_dir (one level at a time, no shell),
+// so a fresh tree, an AROS guest's RAM: copy included, needs no setup.
+struct Plat { int unused; };   // the real fs.cpp ignores it (as in t-save)
+static Plat g_plat;
+
+static void make_guru_dir() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    (void)pl_make_dir(g_plat, "build");
+    (void)pl_make_dir(g_plat, "build/m3e");
+}
+
 static bool capture_parse(const char* path, SeqDef* out, char* line, size_t cap) {
     static const char* k_guru[] = { "build/m3e/t-seq-guru.txt", "/tmp/kitty-t-seq-guru.txt" };
+    make_guru_dir();
     std::fflush(stderr);
     const char* guru = 0;
     for (u32 i = 0; i < 2 && !guru; i++) {

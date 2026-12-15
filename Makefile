@@ -529,7 +529,7 @@ build/tests/t-hub: build/tests/t-hub.o build/tests/obj/hub.o build/tools/obj/hub
                    build/tools/obj/goalfield.o build/tools/obj/room_parse.o \
                    build/tests/obj/level.o build/tests/obj/sim.o \
                    build/tests/obj/session.o build/tests/obj/snapshot.o \
-                   build/tests/obj/input.o
+                   build/tests/obj/input.o build/tests/obj/fs.o
 
 # M3e (D144): the cutscene test. It links the sequence player and its parser
 # beside the level objects lv_world_from_room/lv_replay live in (t-hub's set,
@@ -542,7 +542,8 @@ build/tests/t-seq: build/tests/t-seq.o build/tests/obj/seq.o build/tools/obj/seq
                    build/tools/obj/solve.o build/tools/obj/goalfield.o \
                    build/tools/obj/room_parse.o build/tests/obj/level.o \
                    build/tests/obj/sim.o build/tests/obj/session.o \
-                   build/tests/obj/snapshot.o build/tests/obj/input.o
+                   build/tests/obj/snapshot.o build/tests/obj/input.o \
+                   build/tests/obj/fs.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 	@mkdir -p build/tests
@@ -837,6 +838,10 @@ build/aros-m3d/obj/hub_parse.o: tools/hub_parse.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
 
+build/aros-m3d/obj/fs.o: src/platform/aros/fs.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros-m3d/obj/t-hub.o: tests/t-hub.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
@@ -846,7 +851,8 @@ build/aros-m3d/t-hub: build/aros-m3d/obj/t-hub.o build/aros-m3d/obj/hub.o \
                      build/aros-m3d/obj/solve.o build/aros-m3d/obj/goalfield.o \
                      build/aros-m3d/obj/room_parse.o build/aros-m3d/obj/level.o \
                      build/aros-m3d/obj/sim.o build/aros-m3d/obj/session.o \
-                     build/aros-m3d/obj/snapshot.o build/aros-m3d/obj/input.o | aros-precheck
+                     build/aros-m3d/obj/snapshot.o build/aros-m3d/obj/input.o \
+                     build/aros-m3d/obj/fs.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -900,6 +906,10 @@ build/aros-m3e/obj/seq_parse.o: tools/seq_parse.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
 
+build/aros-m3e/obj/fs.o: src/platform/aros/fs.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros-m3e/obj/t-seq.o: tests/t-seq.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
@@ -909,7 +919,7 @@ build/aros-m3e/t-seq: build/aros-m3e/obj/t-seq.o build/aros-m3e/obj/seq.o \
                      build/aros-m3e/obj/goalfield.o build/aros-m3e/obj/room_parse.o \
                      build/aros-m3e/obj/level.o build/aros-m3e/obj/sim.o \
                      build/aros-m3e/obj/session.o build/aros-m3e/obj/snapshot.o \
-                     build/aros-m3e/obj/input.o | aros-precheck
+                     build/aros-m3e/obj/input.o build/aros-m3e/obj/fs.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -1045,7 +1055,7 @@ test-ubsan:
 	    build/tests-ubsan/obj/flowfield.o build/tests-ubsan/obj/solve.o build/tests-ubsan/obj/goalfield.o \
 	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o build/tests-ubsan/obj/sim.o \
 	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
-	    -o build/tests-ubsan/t-hub \
+	    build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-hub \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	# M3e (D144): the cutscene test, built and run under the same UBSan job
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
@@ -1055,7 +1065,7 @@ test-ubsan:
 	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o \
 	    build/tests-ubsan/obj/sim.o build/tests-ubsan/obj/session.o \
 	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
-	    -o build/tests-ubsan/t-seq \
+	    build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-seq \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
