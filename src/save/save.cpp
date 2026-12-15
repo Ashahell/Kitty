@@ -1,6 +1,6 @@
-// save.cpp — M3a D109. Pure codec plus the two-slot file policy. The only
-// platform I/O is pl_read_file/pl_write_file; buffers are returned to the
-// platform with its matching plat_free.
+// save.cpp — M3a D109, M3b D112/D113. Pure codec plus the two-slot file policy.
+// The platform I/O is pl_read_file/pl_write_file plus the D111 tree calls;
+// buffers are returned to the platform with its matching plat_free.
 #include <cstring>
 #include "sim_types.h"
 #include "save.h"
@@ -70,15 +70,13 @@ bool parse_hex16(const char* s, u32 n, u64* out) {
     return true;
 }
 
-bool slot_path(char* out, u32 cap, const char* root, const char* name) {
-    const char* mid = "/Saves/Kitty/v1/";
-    size_t rl = std::strlen(root), ml = std::strlen(mid), nl = std::strlen(name);
-    if (rl + ml + nl + 1u > (size_t)cap) return false;
-    u32 p = 0;
-    for (size_t i = 0; i < rl; i++) out[p++] = root[i];
-    for (size_t i = 0; i < ml; i++) out[p++] = mid[i];
-    for (size_t i = 0; i < nl; i++) out[p++] = name[i];
-    out[p] = 0;
+bool slot_rel(char* out, u32 cap, const char* name) {
+    const char* mid = "Saves/Kitty/v1/";
+    size_t ml = std::strlen(mid), nl = std::strlen(name);
+    if (ml + nl + 1u > (size_t)cap) return false;
+    std::memcpy(out, mid, ml);
+    std::memcpy(out + ml, name, nl);
+    out[ml + nl] = 0;
     return true;
 }
 
@@ -92,8 +90,13 @@ void set_error(SvError* e, const char* name, u32 line) {
 
 bool read_slot(Plat& p, const char* root, const char* name,
                Progress* pr, u32* gen, SvError* err) {
+    char rel[64];
+    if (!slot_rel(rel, sizeof rel, name)) {
+        set_error(err, name, 0);
+        return false;
+    }
     char path[512];
-    if (!slot_path(path, sizeof path, root, name)) {
+    if (!sv_path(path, sizeof path, root, rel)) {
         set_error(err, name, 0);
         return false;
     }
@@ -194,6 +197,21 @@ int sv_pick(bool a_ok, u32 a_gen, bool b_ok, u32 b_gen) {
     return SV_NONE;
 }
 
+bool sv_path(char* out, u32 cap, const char* root, const char* rel) {
+    if (!out) return false;
+    const char* r = root ? root : "";
+    const char* s = rel ? rel : "";
+    size_t rl = std::strlen(r), sl = std::strlen(s);
+    bool sep = rl > 0 && r[rl - 1] != ':' && r[rl - 1] != '/';
+    if (rl + (sep ? 1u : 0u) + sl + 1u > (size_t)cap) return false;
+    u32 p = 0;
+    for (size_t i = 0; i < rl; i++) out[p++] = r[i];
+    if (sep) out[p++] = '/';
+    for (size_t i = 0; i < sl; i++) out[p++] = s[i];
+    out[p] = 0;
+    return true;
+}
+
 bool sv_save(Plat& p, const char* root, const Progress& pr) {
     if (!root) return false;
     Progress pa, pb;
@@ -212,8 +230,17 @@ bool sv_save(Plat& p, const char* root, const Progress& pr) {
     char buf[SV_MAX_BYTES];
     u32 n = sv_encode(pr, gen, buf, (u32)sizeof buf);
     if (!n) return false;
+    char dir[512];
+    if (!sv_path(dir, sizeof dir, root, "Saves")) return false;
+    if (!pl_make_dir(p, dir)) return false;
+    if (!sv_path(dir, sizeof dir, root, "Saves/Kitty")) return false;
+    if (!pl_make_dir(p, dir)) return false;
+    if (!sv_path(dir, sizeof dir, root, "Saves/Kitty/v1")) return false;
+    if (!pl_make_dir(p, dir)) return false;
+    char rel[64];
+    if (!slot_rel(rel, sizeof rel, name)) return false;
     char path[512];
-    if (!slot_path(path, sizeof path, root, name)) return false;
+    if (!sv_path(path, sizeof path, root, rel)) return false;
     return pl_write_file(p, path, buf, n);
 }
 

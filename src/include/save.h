@@ -30,6 +30,12 @@ u32  sv_decode(const char* buf, u32 n, Progress*, u32* gen);
 // Newest valid slot; equal generations pick a; none valid is a refusal.
 int  sv_pick(bool a_ok, u32 a_gen, bool b_ok, u32 b_gen);
 
-// Both use only pl_read_file/pl_write_file under <root>/Saves/Kitty/v1/.
+// D112: join root and rel with one '/' unless root ends in ':' or '/'.
+// Refuses (false) when the result does not fit in cap (including the NUL).
+bool sv_path(char* out, u32 cap, const char* root, const char* rel);
+
+// Both use only the platform file calls. D113: sv_save creates Saves, then
+// Saves/Kitty, then Saves/Kitty/v1 with pl_make_dir and refuses if one fails;
+// it never creates root. sv_load creates nothing.
 bool sv_save(Plat&, const char* root, const Progress&);
 bool sv_load(Plat&, const char* root, Progress*, SvError*);

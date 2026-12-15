@@ -31,6 +31,10 @@ void pl_step(Plat&, u64& due_us);
 u32  pl_poll_events(Plat&, EventSink*);
 bool pl_read_file(Plat&, const char* path, Buf* out);
 bool pl_write_file(Plat&, const char* path, const void* data, size_t n);
+bool pl_make_dir(Plat&, const char* path);    // create ONE directory; true if created or it
+                                              // already exists as a directory; false otherwise
+                                              // (parent missing, a file in the way, I/O error)
+bool pl_delete_file(Plat&, const char* path); // true if deleted or already absent
 void pl_env_get(Plat&, const char* key, char* v, size_t n);
 void pl_log(Plat&, const char* line);
 void pl_shutdown(Plat&, int code);

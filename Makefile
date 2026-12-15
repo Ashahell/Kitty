@@ -377,6 +377,10 @@ build/tests/obj/save.o: src/save/save.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
+build/tests/obj/fs.o: src/platform/linux/fs.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_LINUX) -c $< -o $@
+
 build/tests/obj/bench.o: src/benchmark/bench.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -c $< -o $@
@@ -428,7 +432,7 @@ build/tests/t-flowfield: build/tests/t-flowfield.o build/tests/obj/flowfield.o b
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
-build/tests/t-save: build/tests/t-save.o build/tests/obj/save.o
+build/tests/t-save: build/tests/t-save.o build/tests/obj/save.o build/tests/obj/fs.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -582,6 +586,10 @@ build/aros-m3a/obj/save.o: src/save/save.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+build/aros-m3a/obj/fs.o: src/platform/aros/fs.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros-m3a/obj/level.o: src/level/level.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
@@ -614,7 +622,7 @@ build/aros-m3a/t-flowfield: build/aros-m3a/obj/t-flowfield.o build/aros-m3a/obj/
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
 
-build/aros-m3a/t-save: build/aros-m3a/obj/t-save.o build/aros-m3a/obj/save.o | aros-precheck
+build/aros-m3a/t-save: build/aros-m3a/obj/t-save.o build/aros-m3a/obj/save.o build/aros-m3a/obj/fs.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -747,6 +755,8 @@ test-ubsan:
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/save/save.cpp -o build/tests-ubsan/obj/save.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover $(INC_LINUX) -c src/platform/linux/fs.cpp -o build/tests-ubsan/obj/fs.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/goalfield.cpp -o build/tests-ubsan/obj/goalfield.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) -c tools/solve.cpp -o build/tests-ubsan/obj/solve.o
@@ -766,7 +776,7 @@ test-ubsan:
 	    build/tests-ubsan/obj/room_parse.o build/tests-ubsan/obj/level.o \
 	    build/tests-ubsan/obj/sim.o -o build/tests-ubsan/t-flowfield \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
-	g++ build/tests-ubsan/t-save.o build/tests-ubsan/obj/save.o \
+	g++ build/tests-ubsan/t-save.o build/tests-ubsan/obj/save.o build/tests-ubsan/obj/fs.o \
 	    -o build/tests-ubsan/t-save \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
