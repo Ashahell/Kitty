@@ -25,7 +25,7 @@ AROS_SYSROOT ?= $(AROS_SDK_INCLUDE:%/include=%)
 AROS_CXX_FLAGS := $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -fno-pic -fno-pie -fno-stack-protector -fno-strict-aliasing -mno-ms-bitfields -O2
 AROS_CXX_DEBUG := -g -DKITTY_DEBUG
 ARO_CC_FLAGS := $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) -std=c11 -Dasm=__asm__ -ffp-contract=off -Wall -Wextra -Werror -fno-pic -fno-pie -fno-stack-protector -fno-strict-aliasing -mno-ms-bitfields -O2
-ARO_ALL_REL := $(filter-out platform/linux/%,$(ENGINE_REL)) platform/aros/plat.cpp
+ARO_ALL_REL := $(filter-out platform/linux/%,$(ENGINE_REL)) platform/aros/fs.cpp platform/aros/plat.cpp
 ARO_REL := $(ARO_ALL_REL:.cpp=.o)
 ARO_OBJ := $(addprefix build/aros/obj/,$(ARO_REL)) build/aros/obj/platform/aros/aros_wsi.o
 ARO_DEBUG_OBJ := $(addprefix build/aros-debug/obj/,$(ARO_REL)) build/aros-debug/obj/platform/aros/aros_wsi.o
@@ -116,6 +116,10 @@ build/linux/obj/hub/%.o: src/hub/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+build/linux/obj/session/%.o: src/session/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -167,6 +171,10 @@ build/linux-debug/obj/save/%.o: src/save/%.cpp
 build/linux-debug/obj/hub/%.o: src/hub/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/linux-debug/obj/session/%.o: src/session/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux-debug/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
@@ -243,6 +251,10 @@ build/aros/obj/hub/%.o: src/hub/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+build/aros/obj/session/%.o: src/session/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -298,6 +310,10 @@ build/aros-debug/obj/save/%.o: src/save/%.cpp | aros-precheck
 build/aros-debug/obj/hub/%.o: src/hub/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-debug/obj/session/%.o: src/session/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-debug/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
