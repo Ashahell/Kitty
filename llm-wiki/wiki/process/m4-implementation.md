@@ -1,7 +1,7 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md)
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md)
 > Updated: 2026-12-15
 
 ## Overview
@@ -45,7 +45,8 @@ fixture under `tests/session/` since `c55703b`). The AROS parity re-run of the g
 
 > **Status: Outdated** (2026-12-15)
 > The fix is no longer pending: the owner chose M4c on 2026-12-15 and approved the rule ("a clone
-> is exempt from the closed-gate block on G_FORKJOIN cells"). M4c is dispatched; see below.
+> is exempt from the closed-gate block on G_FORKJOIN cells"). M4c fixed it (`dd43462`); r43 is in
+> `tests/rooms/`. See below.
 
 The normative semantics are the GDD v2 verb table:
 
@@ -115,7 +116,7 @@ demands be removed, so this is first guest-run evidence for the M3b round. See
 
 The review re-compared the guest's 58 HASH lines with the host's: identical.
 
-## M4c — the forkjoin gate fix (dispatched 2026-12-15)
+## M4c — the forkjoin gate fix (committed `dd43462`, 2026-12-15)
 
 Offered M4c or Hub v0, the owner chose **"M4c forkjoin fix (Recommended)"**, approving the sim
 rule. The round is host-only (`BOOTS GRANTED: 0`), pinned at `a6e253d`, sent to OpenCode through
@@ -137,7 +138,22 @@ The prompt requires the relevant skills, both llm-wikis, the design sources, web
 citations where those fall short, and the Vulkan4AROS audit as gate S-v4a (baseline `0 error(s),
 0 warning(s)` at `6b4954b2`). 12 gates; the key ones: every HASH line byte-identical except the
 replaced `t-session` lines, `CENSUS rooms pass=45`, r43 solved with one fork, and the session
-replay equal to the plain replay on all 12 fork-free rooms. Running; not yet reviewed.
+replay equal to the plain replay on all 12 fork-free rooms.
+
+**The run and the review.** The run hit the Harness2 limit after its gates, before its report:
+`gates=12 pass=11 fails=1`. The FAIL was S-hash: besides the replaced cases, `join_spawn`,
+`forkhash` and `join_limits` changed hash. The review applied only D130 to the base and got
+exactly those hashes — they run in r43, where clones now enter the gate — so the gate's
+exception was too narrow, not the code wrong. Three review fixes went in with the round: r43's
+PAR verbs (1 → 2: V_FORK_COMMIT and V_JOIN_WAIT, matching every other room's PAR = solver
+minimum, so `PAR 130 2 1`); the replay generator and the AROS run script now replay a forkjoin
+room with `--session` (the plain replay of r43 is never won, `win=0`); and the forkjoin-room test
+matches a GATE line only. On main: `t-session checks=44 fails=0`, `CENSUS rooms pass=45 fails=0
+blocked=0`, the AROS targets pass. Committed as `dd43462`, with r43's corpus files as `161f5cf`.
+
+Limit to know: the solver forks only from a cell next to the gate, with a thread of at most 4
+macro moves, while the session lets the player fork anywhere; r43's minimum is under those
+limits.
 
 ## Not started
 

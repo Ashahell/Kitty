@@ -762,3 +762,8 @@
 ## [2026-12-15] ingest | Wiki branch practice (main pushed at fcf8746)
 - Disposition: Update
 - Raw: raw/process/2026-12-15-main-push-fcf8746.md
+
+## [2026-12-15] ingest | M4 implementation status (M4c run, review, commit)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-15-m4c-run-review-and-commit.md
+- Updated: Room format (r43 in the census)
