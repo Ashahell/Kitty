@@ -1,8 +1,8 @@
 # Splat maps and flowfields (accepted delta)
 
-> Sources: Engine design delta proposal, 2026-12-10; Flowfield and splat research notes, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
-> Raw: [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Research notes](../../raw/engine-design/2026-12-10-flowfield-splat-research-notes.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
-> Updated: 2026-12-10
+> Sources: Engine design delta proposal, 2026-12-10; Flowfield and splat research notes, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M3d Hub v0 run, review and commit, 2026-12-15
+> Raw: [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Research notes](../../raw/engine-design/2026-12-10-flowfield-splat-research-notes.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md)
+> Updated: 2026-12-15
 
 ## Overview
 
@@ -53,6 +53,13 @@ The delta is accepted. Only F4 is implemented; the rest is accepted but not impl
 - The hash constraint held: the `t-level` HASH lines, `kitty-hash` over the corpus, every `.krpl` and `make replays` are identical before and after, and so are min_ticks and min_verbs.
 - Solver expansions over the 14 corpus rooms went from 316160 to 54331 (-82.8%).
 - Known-bad tests: `tests/rooms-bad/bad_par_below_bound.room` (a `check.sh` gate and a `t-level` check), and a planted 2× heuristic that fails the admissibility check along each solution. `t-level checks=234 fails=0`; `CENSUS rooms pass=42 fails=0 blocked=0`; `AROS-M2 PASS`. `src/` is unchanged.
+
+## F1 shipped: Hub v0 (2026-12-15, `978ebd7`)
+
+The hub's Nybbles read one cached field per place (`ff_cache_add`, slot = place index), as F1
+proposed. The fields live in `HubFields`, apart from the hub's state, and are rebuilt with
+`hub_rebuild`; `World` and `hash_state` are unchanged. See
+[M3 implementation status](../process/m3-implementation.md).
 
 ## See Also
 

@@ -1,7 +1,7 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md)
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md)
 > Updated: 2026-12-15
 
 ## Overview
@@ -53,6 +53,23 @@ Fixes what the M3a review left open: no code creates `Saves/Kitty/v1/`; the path
 - Both the run and the re-run hit a defect already on `main`: `tests/t-session.cpp` reads
   `build/m4a/rooms/r43_forkjoin.room`, an untracked M4a output, so a fresh checkout fails
   t-session (`FAIL r43 parses`). See [M4 implementation status](m4-implementation.md).
+
+## M3d — Hub v0 (committed `978ebd7`, 2026-12-15)
+
+The flowfield's first reader (delta F1). Host-only simulation: a `.hub` file (1..4 places,
+1..16 Nybbles with routes of 1..8 `place:dwell` stops) parsed by `tools/hub_parse` with
+line-numbered Guru refusals; `src/hub/hub.cpp` steps each Nybble WALK → DWELL → next stop,
+one cell per `TICKS_PER_CELL` along its place's field, STUCK when the place is unreachable
+until `hub_rebuild`. A Nybble d cells away arrives on tick d * 8 + 1; Nybbles don't block each
+other in v0. `hub_hash` is separate from `hash_state`, so `World` and every existing hash are
+unchanged. No rendering, no save of hub state, no Shell kiosk or Prefs drawer yet.
+
+Opencode's Harness2 run passed 10 of 11 gates; the Vulkan4AROS audit was blocked in the sandbox
+and run here instead (0 errors, 0 warnings). Review changes: the derived fields (about 230 KB)
+were split out of `HubState` into `HubFields`, and `hub_init` validates its definition. On
+`main`: `t-hub checks=119 fails=0`, 4 `HASH hub.*` lines, `CENSUS rooms pass=45`,
+`AROS-M3D PASS`. The run also found that `make linux` / `make aros` fail on `main` (no object
+rule for `src/session/`); that fix is a separate task.
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
@@ -110,6 +127,10 @@ clears them. Gate state after the fixes: `gates=11 pass=10 fails=1 blocked=0` �
 
 - Hub v0 (the first reader of the flowfield), the cutscene player and the L4 test room are not
   started.
+
+> **Status: Outdated** (2026-12-15)
+> Hub v0's simulation is committed as `978ebd7` (M3d, above). The cutscene player and the L4
+> test room are still not started.
 - The AGENTS.md Fork/Join line is settled (2026-12-13, a stale line): the session wiring is
   M4a's first slice. See [Open owner questions](open-questions.md).
 

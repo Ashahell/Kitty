@@ -779,3 +779,8 @@
 ## [2026-12-15] ingest | Wiki branch practice (main pushed at 12a122a)
 - Disposition: Update
 - Raw: raw/process/2026-12-15-main-push-12a122a.md
+
+## [2026-12-15] ingest | M3 implementation status (M3d Hub v0 run, review, commit)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md
+- Updated: Splat maps and flowfields (F1 shipped)
