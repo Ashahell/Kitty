@@ -808,3 +808,7 @@
 ## [2026-12-15] ingest | Wiki branch practice (main pushed at c89dd48)
 - Disposition: Update
 - Raw: raw/process/2026-12-15-main-push-c89dd48.md
+
+## [2026-12-15] ingest | M3 implementation status (M3e gates on the Dell)
+- Disposition: Update
+- Raw: raw/reviews/2026-12-15-m3e-gates-on-the-dell.md
