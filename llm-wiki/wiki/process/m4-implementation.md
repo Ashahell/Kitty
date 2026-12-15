@@ -1,7 +1,7 @@
 # M4 implementation status
 
 > Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md)
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md)
 > Updated: 2026-12-15
 
 ## Overview
@@ -154,6 +154,19 @@ blocked=0`, the AROS targets pass. Committed as `dd43462`, with r43's corpus fil
 Limit to know: the solver forks only from a cell next to the gate, with a thread of at most 4
 macro moves, while the session lets the player fork anywhere; r43's minimum is under those
 limits.
+
+### M4c on the Dell (2026-12-15)
+
+The M4c gates ran on the Dell E6320 (ABI 1) from `main` at `a2ab180`, in `RAM:m4c/`, no reboot.
+All seven suites passed with the host's counts (t-session `checks=44 fails=0`, t-save
+`checks=182 fails=0`), all 15 replays passed, r43_forkjoin with `--session`, and the flipped log
+was refused (rc=1). Dell against Linux: `CENSUS h7 pass=75 fails=0 blocked=2` (the 2 are the
+STAMP lines only the VM lane writes). So D130's clone exemption, the r43 win and the solver's
+replay give the same hashes on real hardware.
+
+Found on the way: the committed `tests/aros/run_m2.aros` had no r43 line (last generated at
+`b5fc658`); regenerating it with `gen_run_m2.sh` adds the `--session` line. The spike server's
+`--put-tree` fails on the Dell (`tar: object not found`); single `--put`s work.
 
 ## Not started
 
