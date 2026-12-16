@@ -9,10 +9,24 @@
 static char g_spv[512] = "build/spv";
 static Plat* g_plat = 0;
 static bool g_force_fifo = false;
+// M3g D151: the look target of the profile the engine loaded. The default is
+// the 320x256 square-pixel nearest target every renderer before this round
+// used, so an unprofiled run is byte-for-byte what it was.
+static RenderLook g_look = { 320, 256, 1, 1, 0 };
 
 Plat* r_plat(void) { return g_plat; }
 void r_set_plat(Plat& p) { g_plat = &p; }
 void r_set_force_fifo(bool on) { g_force_fifo = on; }
+void r_set_look(const RenderLook& lk) { g_look = lk; }
+const RenderLook& r_look(void) { return g_look; }
+
+// The range a look target must fall in before renderer init uses it. Both tiers
+// use the profile's baseline target this round: the enhanced target
+// (RES ENH / RES ENH WINDOW) and MSAA are later rounds of art bible §11 E3.
+static bool look_range_ok(const RenderLook& lk) {
+    return lk.w >= 1u && lk.h >= 1u && lk.w <= 640u && lk.h <= 512u &&
+           lk.pw >= 1u && lk.ph >= 1u;
+}
 
 [[noreturn]] void rv_die(const char* file, u32 line, const char* msg) {
     if (!g_plat) pl_trap(file, line, msg);
@@ -947,9 +961,14 @@ static void probe_cleanup(RendCtx& tmp) {
     if (tmp.dev) { tmp.api.DestroyDevice(tmp.dev, 0); tmp.dev = 0; }
 }
 
+/* The probe's context lives at file scope, not on the stack: RendCtx holds the
+ * 640x512 readback copy (about 1.3 MB), past the 256 KiB AROS startup-stack
+ * floor. The probe runs once per device, one after the other, never nested. */
+static RendCtx g_probe_ctx = {};
+
 static bool probe_render_device(VkApi& api, VkInstance inst, VkPhysicalDevice phys,
                                 Alloc a, u32 plant_px, GoldenImg* out) {
-    RendCtx tmp;
+    RendCtx& tmp = g_probe_ctx;
     memset(&tmp, 0, sizeof tmp);
     tmp.alloc = a;
     tmp.api = api;
@@ -1267,10 +1286,12 @@ static void setup_resources(RendCtx* r) {
     pci.queueFamilyIndex = r->qfam;
     rv_chk(*r, "vkCreateCommandPool", r->api.CreateCommandPool(r->dev, &pci, 0, &r->cpool));
 
-    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, 320, 256,
+    // M3g D151: the internal image and its depth buffer are the look target's
+    // size, so a profile's baseline resolution is what the scene is drawn at.
+    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, r->look.w, r->look.h,
              VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
              &r->img, &r->img_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    rv_image(*r, VK_FORMAT_D32_SFLOAT, 320, 256, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+    rv_image(*r, VK_FORMAT_D32_SFLOAT, r->look.w, r->look.h, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
              &r->depth, &r->depth_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     VkImageViewCreateInfo vi;
     memset(&vi, 0, sizeof vi);
@@ -1287,7 +1308,7 @@ static void setup_resources(RendCtx* r) {
     vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
     rv_chk(*r, "vkCreateImageView", r->api.CreateImageView(r->dev, &vi, 0, &r->depth_view));
 
-    create_render_pass(*r, 320, 256);
+    create_render_pass(*r, r->look.w, r->look.h);
 
     VkDescriptorSetLayoutBinding b[2];
     memset(b, 0, sizeof b);
@@ -1329,7 +1350,7 @@ static void setup_resources(RendCtx* r) {
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_buffer(*r, (VkDeviceSize)r->icap * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &r->ibuf, &r->imem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    rv_buffer(*r, 320 * 256 * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r->rbuf, &r->rmem,
+    rv_buffer(*r, (VkDeviceSize)r->look.w * r->look.h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r->rbuf, &r->rmem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->vmem, 0, VK_WHOLE_SIZE, 0, (void**)&r->vmap));
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->imem, 0, VK_WHOLE_SIZE, 0, (void**)&r->imap));
@@ -1392,7 +1413,7 @@ static void setup_resources(RendCtx* r) {
     r->fs[3] = load_shader(*r, "FS_ui");
 
     u64 p0 = now_us();
-    rv_create_pipelines(*r, 320, 256);
+    rv_create_pipelines(*r, r->look.w, r->look.h);   // the viewport takes the internal size
     u64 p1 = now_us();
     r->pipe_ms = (float)(p1 - p0) / 1000.0f;
     RV_LOGF("shaders=5 pipelines=5 pipeline_ms=%.3f", (double)r->pipe_ms);
@@ -1420,6 +1441,13 @@ RendCtx* r_init(Alloc a, Tier want, TierPick* pick) {
     u64 t0 = now_us();
     RendCtx* r = common_init(a, want, pick, 0);
     if (!r) return 0;
+    if (look_range_ok(g_look)) {
+        r->look = g_look;
+    } else {
+        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the baseline target is 1..640 by 1..512)",
+                g_look.w, g_look.h, g_look.pw, g_look.ph);
+        rv_die("src/render/render_init.cpp", __LINE__, "look target outside the baseline range");
+    }
     setup_resources(r);
     r->init_ms = (float)(now_us() - t0) / 1000.0f;
     return r;
@@ -1429,6 +1457,13 @@ RendCtx* r_init_wsi(Alloc a, Tier want, TierPick* pick, Plat& plat) {
     u64 t0 = now_us();
     RendCtx* r = common_init(a, want, pick, &plat);
     if (!r) return 0;
+    if (look_range_ok(g_look)) {
+        r->look = g_look;
+    } else {
+        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the baseline target is 1..640 by 1..512)",
+                g_look.w, g_look.h, g_look.pw, g_look.ph);
+        rv_die("src/render/render_init.cpp", __LINE__, "look target outside the baseline range");
+    }
     setup_resources(r);
     r->force_fifo = g_force_fifo;
     create_swapchain(*r);

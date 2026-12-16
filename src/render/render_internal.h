@@ -3,6 +3,7 @@
 #include "vk_ctx.h"
 #include "plat_svc.h"
 #include "rt_fmt.h"
+#include "look.h"
 
 using i8 = int8_t;
 using i32 = int32_t;
@@ -87,6 +88,12 @@ struct RendCtx {
     u8* smap;
     u32 vcap, icap;
 
+    // M3g D151: the look target this context renders at — the baseline target of
+    // the loaded profile (its internal size, pixel aspect and upscale filter),
+    // or the default when no profile was given. Every internal image, the
+    // render area, the viewport, the readback and the blit read it from here.
+    RenderLook look;
+
     VkCommandPool cpool;
     VkCommandBuffer cb;
     VkSemaphore sem_acquire;
@@ -101,7 +108,10 @@ struct RendCtx {
     VkPipeline cur_pipe;
     float vp[16];
     float pal[16][4];
-    u8 pixels[320 * 256 * 4];
+    // M3g D151: the readback of the internal image. It holds the largest
+    // baseline target art bible §2.1 asks for (640x512); a bigger one is
+    // refused at init, never silently clamped.
+    u8 pixels[640 * 512 * 4];
     float init_ms;
     float pipe_ms;
     bool plant_bad_copy;
@@ -124,6 +134,14 @@ void r_set_plant_bad_present(RendCtx&, bool);
 void r_set_force_fifo(bool);
 void r_get_vp(RendCtx&, float out[16]);
 void r_set_plat(Plat&);
+// M3g D151/D152: the renderer's look target (the baseline target of the
+// profile the engine loaded, or the default). It is read by renderer init,
+// exactly like r_set_force_fifo, so a profile changes every internal size
+// before the first image is created.
+void r_set_look(const RenderLook&);
+// The target in force (the one passed to r_set_look, or the default), so the
+// engine can log one startup line about it without knowing the default itself.
+const RenderLook& r_look(void);
 Plat* r_plat(void);
 void r_set_probe_candidate(const char*);
 void r_set_probe_plant(bool);

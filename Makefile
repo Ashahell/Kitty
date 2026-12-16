@@ -48,9 +48,11 @@ INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO
 INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
-TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
+TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
+# M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
+LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
@@ -63,9 +65,11 @@ UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
 
 all: linux tests tools
 
-linux: shaders build/linux/kitty
+# M3g (D152): the engine loads a compiled profile, so `make linux` and
+# `make linux-debug` build the four shipped ones too.
+linux: shaders $(LOOK_BINS) build/linux/kitty
 
-linux-debug: shaders build/linux-debug/kitty
+linux-debug: shaders $(LOOK_BINS) build/linux-debug/kitty
 
 aros: build/aros/kitty
 
@@ -1049,6 +1053,29 @@ build/tools/kitty-solve: build/tools/obj/kitty-solve.o build/tools/obj/solve.o b
 build/tools/kitty-hash: build/tools/obj/kitty-hash.o build/tests/obj/level.o build/tests/obj/sim.o build/tests/obj/session.o build/tests/obj/snapshot.o build/tests/obj/input.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@
+
+# M3g (D150): kitty-look compiles data/look/*.klook to the .lookbin records the
+# engine loads. It writes through pl_write_file, so it links the platform
+# object that defines it (the same object build/tools/obj/plat.o's twin serves),
+# and look_parse for the .klook grammar. Host tool only, like kitty-cc.
+build/tools/obj/kitty-look.o: tools/kitty-look.cpp tools/look_parse.h src/include/look.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/obj/plat.o: src/platform/linux/plat.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_LINUX) -c $< -o $@
+
+build/tools/kitty-look: build/tools/obj/kitty-look.o build/tools/obj/look_parse.o \
+                        build/tests/obj/look.o build/tests/obj/rt_fmt.o build/tools/obj/plat.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
+
+# The compiled look profiles the engine loads (D151/D152): `make linux` depends
+# on them, so a fresh tree renders with the profiles it ships.
+build/look/%.lookbin: data/look/%.klook build/tools/kitty-look
+	@mkdir -p $(dir $@)
+	build/tools/kitty-look $< $@
 
 shaders: build/tools/kitty-shaders
 	@mkdir -p build/spv

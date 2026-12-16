@@ -93,8 +93,8 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
     rb.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
     rb.renderPass = r.rp;
     rb.framebuffer = r.fb;
-    rb.renderArea.extent.width = 320;
-    rb.renderArea.extent.height = 256;
+    rb.renderArea.extent.width = r.look.w;      // M3g D151: the internal size
+    rb.renderArea.extent.height = r.look.h;
     rb.clearValueCount = 2;
     rb.pClearValues = clear;
     r.api.CmdBeginRenderPass(r.cb, &rb, VK_SUBPASS_CONTENTS_INLINE);
@@ -158,19 +158,23 @@ static void blit_to_swapchain(RendCtx& r) {
         if (aw && aw < w) w = aw;
         if (ah && ah < h) h = ah;
     }
-    u32 sx = w / 320u, sy = h / 256u;
-    u32 s = sx < sy ? sx : sy;
-    if (s < 1u) s = 1u;
-    i32 dw = (i32)(320u * s), dh = (i32)(256u * s);
-    i32 ox = ((i32)w - dw) / 2, oy = ((i32)h - dh) / 2;
-    if (ox < 0) ox = 0;
-    if (oy < 0) oy = 0;
+    /* M3g D151/D154: the destination rectangle comes from the look target, so
+     * the pixel aspect and the upscale rule are the profile's. With the default
+     * target this is the rectangle the renderer drew before this round: the
+     * integer factor of the displayed 320x256, centred, nearest. */
+    LookRect rect;
+    rect.x = rect.y = rect.w = rect.h = 0;
+    if (!look_blit_rect(r.look, w, h, &rect)) {
+        rv_die("src/render/render_frame.cpp", __LINE__, "look target has no blit rectangle");
+    }
+    i32 dw = (i32)rect.w, dh = (i32)rect.h;
+    i32 ox = (i32)rect.x, oy = (i32)rect.y;
     VkImageBlit blit;
     memset(&blit, 0, sizeof blit);
     blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     blit.srcSubresource.layerCount = 1;
-    blit.srcOffsets[1].x = 320;
-    blit.srcOffsets[1].y = 256;
+    blit.srcOffsets[1].x = (i32)r.look.w;
+    blit.srcOffsets[1].y = (i32)r.look.h;
     blit.srcOffsets[1].z = 1;
     blit.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     blit.dstSubresource.layerCount = 1;
@@ -179,8 +183,9 @@ static void blit_to_swapchain(RendCtx& r) {
     blit.dstOffsets[1].x = ox + dw;
     blit.dstOffsets[1].y = oy + dh;
     blit.dstOffsets[1].z = 1;
+    VkFilter filt = r.look.linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
     r.api.CmdBlitImage(r.cb, r.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                       sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
+                       sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, filt);
     rv_barrier(r, r.cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                VK_ACCESS_TRANSFER_WRITE_BIT, 0);
@@ -194,8 +199,8 @@ VkResult r_present(RendCtx& r) {
     memset(&region, 0, sizeof region);
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
-    region.imageExtent.width = 320;
-    region.imageExtent.height = 256;
+    region.imageExtent.width = r.look.w;       // M3g D151: the internal size
+    region.imageExtent.height = r.look.h;
     region.imageExtent.depth = 1;
     r.api.CmdCopyImageToBuffer(r.cb, r.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r.rbuf, 1, &region);
 
@@ -241,7 +246,7 @@ VkResult r_present(RendCtx& r) {
     rv_chk(r, "vkQueueSubmit", r.api.QueueSubmit(r.queue, 1, &si, r.fence));
     rv_wait_fence(r, r.fence);
 
-    if (r.rmap) memcpy(r.pixels, r.rmap, 320u * 256u * 4u);
+    if (r.rmap) memcpy(r.pixels, r.rmap, (size_t)r.look.w * r.look.h * 4u);
 
     if (r.windowed) {
         if (r.plant_bad_present && !r.bad_sem) {

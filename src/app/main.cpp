@@ -10,6 +10,7 @@
 #include "audio_internal.h"
 #include "bench_internal.h"
 #include "m0_scene.h"
+#include "look.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
 
@@ -39,11 +40,12 @@ struct Opts {
     bool force_fifo;    // D30: debug-only FIFO present-mode plant
     int lp_threads;     // D27: debug-only LP_NUM_THREADS override (-1 = engine default)
     bool plant_loader_fail;  // D37: debug-only AROS plant (D24 failure path)
+    const char* look;        // D152: a compiled .lookbin profile, or 0
 };
 
 static void usage(void) {
     plat_log_raw("usage: kitty (--headless | --windowed | --tier-probe) [--frames N | --seconds S] "
-                  "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--bench] "
+                  "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] "
                   "[--plant-loader-fail]");
 }
@@ -68,10 +70,10 @@ static bool listed(const u32* list, int n, u32 f) {
     return false;
 }
 
-static void write_frame(Plat& p, const char* dir, u32 f, const u8* px) {
+static void write_frame(Plat& p, RendCtx& r, const char* dir, u32 f, const u8* px) {
     char path[512];
     rt_fmt(path, sizeof path, "%s/frame_%03u.bgra", dir, f);
-    if (!pl_write_file(p, path, px, 320u * 256u * 4u)) {
+    if (!pl_write_file(p, path, px, (size_t)r.look.w * r.look.h * 4u)) {
         char line_[1024];
         rt_fmt(line_, sizeof line_, "dump_failed path=%s", path);
         pl_log(p, line_);
@@ -124,7 +126,8 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
         }
         if (strcmp(a, "--frames") == 0 || strcmp(a, "--seconds") == 0 ||
             strcmp(a, "--overdraw") == 0 || strcmp(a, "--dump") == 0 ||
-            strcmp(a, "--out") == 0 || strcmp(a, "--spv") == 0 || strcmp(a, "--music") == 0) {
+            strcmp(a, "--out") == 0 || strcmp(a, "--spv") == 0 || strcmp(a, "--music") == 0 ||
+            strcmp(a, "--look") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             const char* v = argv[++i];
             if (strcmp(a, "--frames") == 0) o.frames = atoi(v);
@@ -133,6 +136,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
             else if (strcmp(a, "--dump") == 0) o.dump = v;
             else if (strcmp(a, "--out") == 0) o.out = v;
             else if (strcmp(a, "--spv") == 0) o.spv = v;
+            else if (strcmp(a, "--look") == 0) o.look = v;
             else o.music = v;
             continue;
         }
@@ -142,7 +146,9 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
-        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump) { usage(); return 2; }
+        /* The probe renders its own 64x64 scene (selftest), which no look
+         * profile sizes: refuse --look here rather than ignore it silently. */
+        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look) { usage(); return 2; }
     } else {
         if ((!o.headless && !o.windowed) || (o.headless && o.windowed)) { usage(); return 2; }
     }
@@ -203,7 +209,7 @@ struct RunArgs {
     for (u32 i = 0; i < n; i++) {
         render_frame(*a.r, *a.scene, i);
         frames++;
-        if (listed(a.dump_list, a.dump_n, i)) write_frame(*a.plat, a.out, i, r_pixels(*a.r));
+        if (listed(a.dump_list, a.dump_n, i)) write_frame(*a.plat, *a.r, a.out, i, r_pixels(*a.r));
         if (a.present_dump >= 0 && (u32)a.present_dump == i) pl_present_dump(*a.plat, i, a.out);
     }
     ticks = n;
@@ -226,7 +232,7 @@ struct RunArgs {
             ticks++;
             render_frame(*a.r, *a.scene, tick);
             frames++;
-            if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, a.out, tick, r_pixels(*a.r));
+            if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
             if (a.au->opened) aud_tick(*a.au);
             if (a.plant_present) break;
@@ -282,10 +288,49 @@ struct RunArgs {
     return 0;
 }
 
+// D152: a compiled profile, read and validated before Vulkan starts. The
+// baseline target of LOOK_BASE is the RenderLook; the window size does not
+// enter it (RES BASE is the profile's own), so the internal size is passed.
+struct LookLoad { LookProfile p; RenderLook lk; };
+
+[[gnu::noinline]] static bool load_look_file(Plat& plat, const char* path, LookLoad* out) {
+    Buf buf;
+    if (!pl_read_file(plat, path, &buf) || buf.n < (size_t)LOOK_BIN_SIZE) return false;
+    LookProfile p;
+    if (!look_decode((const u8*)buf.data, (u32)buf.n, &p)) return false;
+    LookTarget t;
+    if (!look_resolve(p, LOOK_BASE, p.base_w, p.base_h, &t)) return false;
+    out->p = p;
+    out->lk.w = t.w;
+    out->lk.h = t.h;
+    out->lk.pw = p.pix_pw;
+    out->lk.ph = p.pix_ph;
+    out->lk.linear = (p.upscale == LOOK_UP_LINEAR) ? 1 : 0;
+    return true;
+}
+
 [[gnu::noinline]] static int run_engine(Plat& plat, const Opts& o) {
     TierPick pick = {};
     RendCtx* r = 0;
     r_set_force_fifo(o.force_fifo);   // read by r_init_wsi, before the first swapchain
+    // D152: --look is read and validated before any Vulkan object exists, so a
+    // file that cannot be read or decoded never reaches the renderer. Without
+    // --look the target stays the default and nothing else changes.
+    u32 look_level = 0;
+    if (o.look) {
+        LookLoad loaded;
+        std::memset(&loaded, 0, sizeof loaded);
+        if (!load_look_file(plat, o.look, &loaded)) {
+            LOGF(plat, "look_refused path=%s", o.look);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        look_level = loaded.p.level;
+        r_set_look(loaded.lk);
+    }
+    const RenderLook& lk = r_look();
+    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s",
+         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest");
     if (o.headless) r = r_init(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick);
     else r = r_init_wsi(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick, plat);
     if (!r) return 4;

@@ -448,6 +448,401 @@ static void hash_sensitivity() {
     check(look_hash(m) != base, "D146: look_hash changes when the name's last byte changes");
 }
 
+// ---------------------------------------------------------------------------
+// M3g D150: the compiled record. Every shipped profile passes look_check and
+// survives encode -> decode field for field with the same hash; every range and
+// cross-field rule the grammar enforces is refused on a mutated copy; and
+// look_decode refuses a damaged record. The refused byte strings are built in
+// memory here (an encode of a shipped profile, then the damage), so the test
+// needs no fixture directory and runs from any tree.
+// ---------------------------------------------------------------------------
+
+// The record's own seal, rebuilt here: FNV-1a 64 over bytes 0..111 with the
+// sim's constants, the same sum look.cpp writes at LOOK_BIN_OFF_SUM. A mutated
+// record is re-sealed with it, so nothing but the rule under test can refuse it.
+static u64 bin_fnv(const u8* p, u32 n) {
+    u64 h = 0xcbf29ce484222325ull;
+    for (u32 i = 0; i < n; i++) { h ^= (u64)p[i]; h *= 0x100000001b3ull; }
+    return h;
+}
+
+static void bin_seal(u8* bin) {
+    u64 s = bin_fnv(bin, LOOK_BIN_OFF_SUM);
+    for (u32 i = 0; i < 8; i++) bin[LOOK_BIN_OFF_SUM + i] = (u8)((s >> (8u * i)) & 0xffu);
+}
+
+static bool same_profile(const LookProfile& a, const LookProfile& b) {
+    if (a.level != b.level) return false;
+    if (std::memcmp(a.name, b.name, sizeof a.name) != 0) return false;
+    if (a.res_kind != b.res_kind) return false;
+    if (a.base_w != b.base_w || a.base_h != b.base_h) return false;
+    if (a.enh_w != b.enh_w || a.enh_h != b.enh_h) return false;
+    if (a.pix_pw != b.pix_pw || a.pix_ph != b.pix_ph) return false;
+    if (a.upscale != b.upscale || a.colour != b.colour) return false;
+    if (a.palette != b.palette || a.shade != b.shade) return false;
+    if (a.tex != b.tex || a.tex_value != b.tex_value) return false;
+    if (a.transp != b.transp || a.shadow != b.shadow) return false;
+    if (a.aa_base != b.aa_base || a.aa_enh != b.aa_enh) return false;
+    if (a.light_key != b.light_key || a.light_points != b.light_points) return false;
+    if (a.fx != b.fx || a.tris != b.tris) return false;
+    return true;
+}
+
+static void round_trip() {
+    const u32 n = sizeof k_prof / sizeof k_prof[0];
+    for (u32 i = 0; i < n; i++) {
+        char msg[160];
+        std::snprintf(msg, sizeof msg, "D150: L%u passes look_check", i + 1);
+        check(look_check(g_set.p[i]), msg);
+        u8 bin[LOOK_BIN_SIZE];
+        u32 got = look_encode(g_set.p[i], bin, sizeof bin);
+        std::snprintf(msg, sizeof msg, "D150: L%u encodes to the fixed record size", i + 1);
+        check(got == LOOK_BIN_SIZE, msg);
+        LookProfile back;
+        std::snprintf(msg, sizeof msg, "D150: L%u decodes", i + 1);
+        check(look_decode(bin, LOOK_BIN_SIZE, &back), msg);
+        std::snprintf(msg, sizeof msg, "D150: L%u survives encode -> decode field for field", i + 1);
+        check(same_profile(g_set.p[i], back), msg);
+        std::snprintf(msg, sizeof msg, "D150: L%u survives encode -> decode with the same hash", i + 1);
+        check(look_hash(back) == look_hash(g_set.p[i]), msg);
+        // the record is little-endian on disk: the magic spells KLOK, the
+        // version is 1, and the first field is the level.
+        check(bin[0] == 'K' && bin[1] == 'L' && bin[2] == 'O' && bin[3] == 'K',
+              "D150: the record's magic spells KLOK");
+        check(bin[4] == 1 && bin[5] == 0 && bin[6] == 0 && bin[7] == 0,
+              "D150: the record's version is 1, little-endian");
+        check(bin[8] == (u8)(i + 1) && bin[9] == 0 && bin[10] == 0 && bin[11] == 0,
+              "D150: the record's first field is the level, little-endian");
+        // the seal covers every byte before it: one flipped bit anywhere in the
+        // sealed range is a checksum mismatch, not a silent change.
+        for (u32 b = 0; b < LOOK_BIN_OFF_SUM; b += 37) {
+            u8 cut[LOOK_BIN_SIZE];
+            for (u32 k = 0; k < LOOK_BIN_SIZE; k++) cut[k] = bin[k];
+            cut[b] ^= 1u;
+            std::snprintf(msg, sizeof msg, "D150: L%u refuses a flipped bit at byte %u", i + 1, b);
+            LookProfile junk;
+            check(!look_decode(cut, LOOK_BIN_SIZE, &junk), msg);
+            for (u32 k = 0; k < (u32)sizeof(LookProfile); k++) ((u8*)&junk)[k] = 0xff;
+            check(!look_decode(cut, LOOK_BIN_SIZE, &junk), msg);
+            for (u32 k = 0; k < (u32)sizeof(LookProfile); k++)
+                if (((u8*)&junk)[k]) { check(false, "D150: a refused decode zeroes the profile"); break; }
+        }
+    }
+}
+
+// One refusal per range the grammar enforces (D145) and one per cross-field
+// rule, each a mutation of a shipped profile's copy: the same rules on the
+// values that look_parse enforces on the text.
+enum { M_LEVEL = 0, M_NAME_CHAR, M_NAME_LONG, M_NAME_EMPTY, M_NAME_GAP, M_RES_KIND,
+       M_BASE_W, M_BASE_H, M_ENH_W, M_ENH_H, M_PIX_PW, M_PIX_PH, M_UPSCALE,
+       M_COLOUR, M_PALETTE, M_SHADE, M_TEX, M_TEX_VALUE, M_TRANSP, M_SHADOW,
+       M_AA_BASE, M_AA_ENH, M_LIGHT_KEY, M_LIGHT_POINTS, M_FX, M_TRIS, M_COUNT };
+struct MutCase { const char* what; u32 from; u32 field; u32 value; };
+
+static const MutCase k_mut[] = {
+    // the ranges
+    { "D150: look_check refuses level 0", 0, M_LEVEL, 0 },
+    { "D150: look_check refuses level 5", 0, M_LEVEL, 5 },
+    { "D150: look_check refuses a name with a space", 0, M_NAME_CHAR, (u32)' ' },
+    { "D150: look_check refuses a name with a dash", 0, M_NAME_CHAR, (u32)'-' },
+    { "D150: look_check refuses a 16th name character", 0, M_NAME_LONG, 0 },
+    { "D150: look_check refuses an empty name", 0, M_NAME_EMPTY, 0 },
+    { "D150: look_check refuses a byte past the name's NUL", 0, M_NAME_GAP, (u32)'x' },
+    { "D150: look_check refuses an unknown res kind", 0, M_RES_KIND, 2 },
+    { "D150: look_check refuses a baseline width of 0", 0, M_BASE_W, 0 },
+    { "D150: look_check refuses a baseline width of 1921", 0, M_BASE_W, 1921 },
+    { "D150: look_check refuses a baseline height of 0", 0, M_BASE_H, 0 },
+    { "D150: look_check refuses a baseline height of 1081", 0, M_BASE_H, 1081 },
+    { "D150: look_check refuses an enhanced width of 0", 0, M_ENH_W, 0 },
+    { "D150: look_check refuses an enhanced width of 1921", 0, M_ENH_W, 1921 },
+    { "D150: look_check refuses an enhanced height of 0", 0, M_ENH_H, 0 },
+    { "D150: look_check refuses an enhanced height of 1081", 0, M_ENH_H, 1081 },
+    { "D150: look_check refuses a pixel aspect w of 0", 0, M_PIX_PW, 0 },
+    { "D150: look_check refuses a pixel aspect w of 5", 0, M_PIX_PW, 5 },
+    { "D150: look_check refuses a pixel aspect h of 0", 0, M_PIX_PH, 0 },
+    { "D150: look_check refuses a pixel aspect h of 5", 0, M_PIX_PH, 5 },
+    { "D150: look_check refuses an unknown upscale", 0, M_UPSCALE, 2 },
+    { "D150: look_check refuses an unknown colour kind", 0, M_COLOUR, 2 },
+    { "D150: look_check refuses a palette of 1", 0, M_PALETTE, 1 },
+    { "D150: look_check refuses a palette of 33", 0, M_PALETTE, 33 },
+    { "D150: look_check refuses an unknown shading", 0, M_SHADE, 4 },
+    { "D150: look_check refuses an unknown texture kind", 0, M_TEX, 3 },
+    { "D150: look_check refuses TEX NONE with a value", 0, M_TEX, LOOK_TEX_NONE, },
+    { "D150: look_check refuses a texture value of 0 with TEX NEAREST", 3, M_TEX_VALUE, 0 },
+    { "D150: look_check refuses a texture count of 9", 0, M_TEX_VALUE, 9 },
+    { "D150: look_check refuses a texture size of 8", 3, M_TEX_VALUE, 8 },
+    { "D150: look_check refuses a texture size of 100", 3, M_TEX_VALUE, 100 },
+    { "D150: look_check refuses a texture size of 512", 3, M_TEX_VALUE, 512 },
+    { "D150: look_check refuses an unknown transparency", 0, M_TRANSP, 2 },
+    { "D150: look_check refuses an unknown shadow", 0, M_SHADOW, 4 },
+    { "D150: look_check refuses an unknown baseline AA", 0, M_AA_BASE, 2 },
+    { "D150: look_check refuses an unknown enhanced AA", 3, M_AA_ENH, 2 },
+    { "D150: look_check refuses a key light of 2", 3, M_LIGHT_KEY, 2 },
+    { "D150: look_check refuses 5 point lights", 3, M_LIGHT_POINTS, 5 },
+    { "D150: look_check refuses an unknown FX bit", 0, M_FX, 16 },
+    { "D150: look_check refuses a triangle budget of 0", 0, M_TRIS, 0 },
+    { "D150: look_check refuses a triangle budget of 65536", 0, M_TRIS, 65536 },
+    // the cross-field rules (art bible §2), one per parser rule
+    { "D150: look_check refuses AA on the baseline", 0, M_AA_BASE, LOOK_AA_MSAA4 },
+    { "D150: look_check refuses PIXEL_LIGHT without true colour", 0, M_SHADE, LOOK_SHADE_PIXEL_LIGHT },
+    { "D150: look_check refuses ALPHA without true colour", 0, M_TRANSP, LOOK_TR_ALPHA },
+    { "D150: look_check refuses TEX LINEAR without true colour", 0, M_TEX, LOOK_TEX_LINEAR },
+    { "D150: look_check refuses POOLS without true colour", 0, M_FX, LOOK_FX_POOLS },
+    { "D150: look_check refuses FOG without true colour", 0, M_FX, LOOK_FX_FOG },
+    { "D150: look_check refuses BLOOM_ENH without true colour", 0, M_FX, LOOK_FX_BLOOM_ENH },
+    { "D150: look_check refuses GOURAUD_DITHER with true colour", 3, M_SHADE, LOOK_SHADE_GOURAUD_DITHER },
+    { "D150: look_check refuses DITHER with true colour", 3, M_TRANSP, LOOK_TR_DITHER },
+    { "D150: look_check refuses CYCLE with true colour", 3, M_FX, LOOK_FX_CYCLE },
+    { "D150: look_check refuses LIGHTS above 0 without PIXEL_LIGHT", 0, M_LIGHT_KEY, 1 },
+    { "D150: look_check refuses RES ENH WINDOW without UPSCALE LINEAR", 0, M_RES_KIND, LOOK_RES_WINDOW },
+};
+
+static void mutate(LookProfile* p, const MutCase& m) {
+    switch (m.field) {
+    case M_LEVEL:       p->level = m.value; break;
+    case M_NAME_CHAR:   p->name[0] = (char)m.value; p->name[1] = 0; break;
+    case M_NAME_LONG:
+        for (u32 i = 0; i <= LOOK_MAX_NAME; i++) p->name[i] = (char)('a' + (int)(i % 26));
+        p->name[LOOK_MAX_NAME + 1 - 1] = 'z';   // no NUL in the 16 bytes
+        break;
+    case M_NAME_EMPTY:  p->name[0] = 0; break;
+    case M_NAME_GAP:    p->name[0] = 'A'; p->name[1] = 0; p->name[LOOK_MAX_NAME] = (char)m.value; break;
+    case M_RES_KIND:    p->res_kind = m.value; break;
+    case M_BASE_W:      p->base_w = m.value; break;
+    case M_BASE_H:      p->base_h = m.value; break;
+    case M_ENH_W:       p->enh_w = m.value; break;
+    case M_ENH_H:       p->enh_h = m.value; break;
+    case M_PIX_PW:      p->pix_pw = m.value; break;
+    case M_PIX_PH:      p->pix_ph = m.value; break;
+    case M_UPSCALE:     p->upscale = m.value; break;
+    case M_COLOUR:      p->colour = m.value; break;
+    case M_PALETTE:     p->palette = m.value; break;
+    case M_SHADE:       p->shade = m.value; break;
+    case M_TEX:
+        p->tex = m.value;
+        p->tex_value = (m.value == LOOK_TEX_NONE) ? 1 : ((m.value == LOOK_TEX_LINEAR) ? 256 : 4);
+        break;
+    case M_TEX_VALUE:   p->tex_value = m.value; break;
+    case M_TRANSP:      p->transp = m.value; break;
+    case M_SHADOW:      p->shadow = m.value; break;
+    case M_AA_BASE:     p->aa_base = m.value; break;
+    case M_AA_ENH:      p->aa_enh = m.value; break;
+    case M_LIGHT_KEY:   p->light_key = m.value; break;
+    case M_LIGHT_POINTS:p->light_points = m.value; break;
+    case M_FX:          p->fx = m.value; break;
+    case M_TRIS:        p->tris = m.value; break;
+    default: break;
+    }
+}
+
+static void check_refusals() {
+    for (u32 i = 0; i < sizeof k_mut / sizeof k_mut[0]; i++) {
+        const MutCase& m = k_mut[i];
+        LookProfile bad = g_set.p[m.from];
+        mutate(&bad, m);
+        if (look_check(bad)) {
+            std::printf("  %s: the mutation was accepted\n", m.what);
+            check(false, m.what);
+        } else {
+            check(true, m.what);
+        }
+        // and the record of a refused profile never encodes
+        u8 bin[LOOK_BIN_SIZE];
+        LookProfile back;
+        check(look_encode(bad, bin, sizeof bin) == 0, m.what);
+        check(!look_decode(bin, LOOK_BIN_SIZE, &back), m.what);
+    }
+}
+
+static void decode_refusals() {
+    const LookProfile& l1 = g_set.p[0];
+    u8 bin[LOOK_BIN_SIZE];
+    check(look_encode(l1, bin, sizeof bin) == LOOK_BIN_SIZE,
+          "D150: the L1 profile encodes for the refusal table");
+    LookProfile back;
+
+    // a wrong size, either way
+    check(!look_decode(bin, LOOK_BIN_SIZE - 1, &back), "D150: look_decode refuses a record one byte short");
+    check(!look_decode(bin, LOOK_BIN_SIZE + 1, &back), "D150: look_decode refuses a record one byte long");
+    check(!look_decode(bin, 0, &back), "D150: look_decode refuses an empty record");
+    check(!look_decode(0, LOOK_BIN_SIZE, &back), "D150: look_decode refuses a null record");
+
+    // a wrong magic or version, re-sealed so only that rule can refuse it
+    u8 bad[LOOK_BIN_SIZE];
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[0] = 'X';
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back), "D150: look_decode refuses a bad magic");
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[4] = 2;
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back), "D150: look_decode refuses version 2");
+
+    // a flipped checksum bit: the seal itself catches it
+    for (u32 k = 0; k < 8; k++) {
+        for (u32 b = 0; b < LOOK_BIN_SIZE; b++) bad[b] = bin[b];
+        bad[LOOK_BIN_OFF_SUM + k] ^= (u8)(1u << (k % 8));
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D150: look_decode refuses a flipped bit in checksum byte %u", k);
+        check(!look_decode(bad, LOOK_BIN_SIZE, &back), msg);
+    }
+
+    // a flipped field bit, re-sealed so only look_check is left to refuse it
+    // (the prompt's example: aa_base becomes MSAA4). The field offsets are the
+    // record's own enum: aa_base is the 17th u32 field, level and TRIS the
+    // first and the last.
+    const u32 OFF_AA_BASE = LOOK_BIN_OFF_FIELDS + 16u * 4u;
+    const u32 OFF_LEVEL   = LOOK_BIN_OFF_FIELDS + 0u;
+    const u32 OFF_TRIS    = LOOK_BIN_OFF_FIELDS + 21u * 4u;
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[OFF_AA_BASE] = 1;                            // aa_base = LOOK_AA_MSAA4
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a re-sealed record with AA on the baseline");
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[OFF_LEVEL] = 5;                              // level 5
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a re-sealed record with level 5");
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    for (u32 b = 0; b < 4; b++) bad[OFF_TRIS + b] = 0;   // TRIS 0
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a re-sealed record with a triangle budget of 0");
+
+    // a name with a space, and one whose 16 bytes hold no NUL, both re-sealed
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[LOOK_BIN_OFF_NAME + 1] = ' ';
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a re-sealed record with a space in the name");
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    for (u32 i = 0; i <= LOOK_MAX_NAME; i++) bad[LOOK_BIN_OFF_NAME + i] = 'A';
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a name whose 16 bytes hold no NUL");
+    for (u32 k = 0; k < LOOK_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[LOOK_BIN_OFF_NAME + 2] = 0;
+    bad[LOOK_BIN_OFF_NAME + 3] = 'x';                 // a byte past the NUL
+    bin_seal(bad);
+    check(!look_decode(bad, LOOK_BIN_SIZE, &back),
+          "D150: look_decode refuses a re-sealed record with a byte past the name's NUL");
+
+    // a refusal zeroes the profile, whatever was there
+    LookProfile dirty;
+    for (u32 k = 0; k < (u32)sizeof(LookProfile); k++) ((u8*)&dirty)[k] = 0xa5;
+    check(!look_decode(bad, LOOK_BIN_SIZE, &dirty),
+          "D150: the dirty profile is refused once more");
+    for (u32 k = 0; k < (u32)sizeof(LookProfile); k++)
+        if (((u8*)&dirty)[k]) { check(false, "D150: a refused decode zeroes the profile"); break; }
+
+    // the cap: one byte short refuses, the exact size writes
+    u8 small[LOOK_BIN_SIZE - 1];
+    check(look_encode(l1, small, LOOK_BIN_SIZE - 1) == 0,
+          "D150: look_encode refuses a cap one byte short");
+    check(look_encode(l1, bin, LOOK_BIN_SIZE) == LOOK_BIN_SIZE,
+          "D150: look_encode writes with the exact cap");
+    check(look_decode(bin, LOOK_BIN_SIZE, &back) && same_profile(l1, back),
+          "D150: the exact-cap record decodes back to L1");
+}
+
+// ---------------------------------------------------------------------------
+// D154: the blit rectangle, worked out by hand and checked against the same
+// pure function render_frame.cpp calls. The displayed size is w*pw/m by h*ph/m
+// with m = min(pw, ph), so L2's 1:2 pixels display 640x512 from a 640x256
+// image — the same rectangle L3 gives.
+// ---------------------------------------------------------------------------
+struct BlitRow { const char* what; RenderLook lk; u32 ww, wh; u32 x, y, w, h; };
+
+static const BlitRow k_blit[] = {
+    // the default target, and L1's — exactly the rectangle the renderer drew
+    // before this round (integer nearest, 320x256 square pixels)
+    { "D154: the default look blits to 1280x1024 in a 1280x1024 window",
+      { 320, 256, 1, 1, 0 }, 1280, 1024, 0, 0, 1280, 1024 },
+    { "D154: the default look blits to 1280x1024 in a 1920x1080 window",
+      { 320, 256, 1, 1, 0 }, 1920, 1080, 320, 28, 1280, 1024 },
+    { "D154: the default look blits 1:1 in a 300x200 window",
+      { 320, 256, 1, 1, 0 }, 300, 200, 0, 0, 320, 256 },
+    // L2: a 640x256 image with 1:2 pixels displays 640x512
+    { "D154: L2 blits to 1280x1024 in a 1280x1024 window",
+      { 640, 256, 1, 2, 0 }, 1280, 1024, 0, 0, 1280, 1024 },
+    { "D154: L2 blits to 1280x1024 in a 1920x1080 window",
+      { 640, 256, 1, 2, 0 }, 1920, 1080, 320, 28, 1280, 1024 },
+    { "D154: L2 blits to 640x512 in a 700x700 window",
+      { 640, 256, 1, 2, 0 }, 700, 700, 30, 94, 640, 512 },
+    // L3: nearest, square pixels, the same numbers as L2
+    { "D154: L3 blits to 1280x1024 in a 1280x1024 window",
+      { 640, 512, 1, 1, 0 }, 1280, 1024, 0, 0, 1280, 1024 },
+    { "D154: L3 blits to 1280x1024 in a 1920x1080 window",
+      { 640, 512, 1, 1, 0 }, 1920, 1080, 320, 28, 1280, 1024 },
+    // L4: linear, the largest centred rectangle of the displayed aspect
+    { "D154: L4 blits to 1280x1024 in a 1280x1024 window",
+      { 640, 512, 1, 1, 1 }, 1280, 1024, 0, 0, 1280, 1024 },
+    { "D154: L4 blits to 1350x1080 in a 1920x1080 window",
+      { 640, 512, 1, 1, 1 }, 1920, 1080, 285, 0, 1350, 1080 },
+    { "D154: L4 blits to 1000x800 in a 1000x1000 window",
+      { 640, 512, 1, 1, 1 }, 1000, 1000, 0, 100, 1000, 800 },
+    { "D154: L4 blits to 640x512 in a 640x1920 window",
+      { 640, 512, 1, 1, 1 }, 640, 1920, 0, 704, 640, 512 },
+};
+
+static void blit_table() {
+    for (u32 i = 0; i < sizeof k_blit / sizeof k_blit[0]; i++) {
+        const BlitRow& b = k_blit[i];
+        LookRect got;
+        got.x = got.y = got.w = got.h = 1;            // pre-dirtied
+        bool ok = look_blit_rect(b.lk, b.ww, b.wh, &got);
+        if (!ok || got.x != b.x || got.y != b.y || got.w != b.w || got.h != b.h) {
+            std::printf("  %s: got x=%u y=%u w=%u h=%u, want x=%u y=%u w=%u h=%u\n",
+                        b.what, got.x, got.y, got.w, got.h, b.x, b.y, b.w, b.h);
+        }
+        check(ok, b.what);
+        check(got.x == b.x && got.y == b.y && got.w == b.w && got.h == b.h, b.what);
+    }
+    // a zero window or a zero-sized look is refused, and the rectangle zeroed
+    struct { RenderLook lk; u32 ww, wh; const char* what; } k_no[] = {
+        { { 320, 256, 1, 1, 0 }, 0, 1024, "D154: look_blit_rect refuses a zero window width" },
+        { { 320, 256, 1, 1, 0 }, 1280, 0, "D154: look_blit_rect refuses a zero window height" },
+        { { 0, 256, 1, 1, 0 }, 1280, 1024, "D154: look_blit_rect refuses a zero look width" },
+        { { 320, 0, 1, 1, 0 }, 1280, 1024, "D154: look_blit_rect refuses a zero look height" },
+        { { 320, 256, 0, 1, 0 }, 1280, 1024, "D154: look_blit_rect refuses a zero pixel aspect w" },
+        { { 320, 256, 1, 0, 0 }, 1280, 1024, "D154: look_blit_rect refuses a zero pixel aspect h" },
+    };
+    for (u32 i = 0; i < sizeof k_no / sizeof k_no[0]; i++) {
+        LookRect got;
+        got.x = got.y = got.w = got.h = 1;
+        check(!look_blit_rect(k_no[i].lk, k_no[i].ww, k_no[i].wh, &got), k_no[i].what);
+        check(got.x == 0 && got.y == 0 && got.w == 0 && got.h == 0, k_no[i].what);
+    }
+    // The invariants the renderer relies on, over a sweep of window sizes:
+    // centred whenever the rectangle fits, and clamped to the top left (with
+    // the integer factor held at 1) when it does not; a linear fit always fits,
+    // because it is sized from the window.
+    const RenderLook k_looks[] = { { 320, 256, 1, 1, 0 }, { 640, 256, 1, 2, 0 },
+                                   { 640, 512, 1, 1, 0 }, { 640, 512, 1, 1, 1 } };
+    for (u32 i = 0; i < 4; i++) {
+        for (u32 ww = 200; ww <= 1400; ww += 197) {
+            for (u32 wh = 160; wh <= 1000; wh += 173) {
+                LookRect got;
+                if (!look_blit_rect(k_looks[i], ww, wh, &got)) {
+                    check(false, "D154: a fit is refused");
+                    continue;
+                }
+                bool want_fit = k_looks[i].linear != 0;
+                if (got.w == 0 || got.h == 0 || (want_fit && (got.x + got.w > ww || got.y + got.h > wh))) {
+                    std::printf("  look %u in a %ux%u window: x=%u w=%u y=%u h=%u\n",
+                                i, ww, wh, got.x, got.w, got.y, got.h);
+                    check(false, "D154: the rectangle is sized from the window");
+                    continue;
+                }
+                u32 want_x = got.w < ww ? (ww - got.w) / 2u : 0u;
+                u32 want_y = got.h < wh ? (wh - got.h) / 2u : 0u;
+                check(got.x == want_x && got.y == want_y, "D154: the rectangle is centred or clamped");
+            }
+        }
+    }
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -455,6 +850,10 @@ int main() {
     map_tables();
     resolve_table();
     hash_sensitivity();
+    round_trip();
+    check_refusals();
+    decode_refusals();
+    blit_table();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");

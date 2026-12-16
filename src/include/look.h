@@ -164,3 +164,84 @@ bool look_resolve(const LookProfile&, LookTier, u32 win_w, u32 win_h, LookTarget
 // transp, shadow, aa base, aa enh, key, points, fx flags as a bit set, tris.
 // Separate from hash_state; nothing in World changes.
 u64 look_hash(const LookProfile&);
+
+// ---------------------------------------------------------------------------
+// M3g D150: the compiled profile — a profile reaches the engine the way a
+// compiled room does (a host tool compiles the text, the engine validates the
+// binary). The record is fixed little-endian, no padding, no stdio, no
+// allocation, written one byte at a time and sealed with the FNV-1a 64 of
+// everything before it.
+//
+//   off  0  u32  magic 'KLOK' (the bytes spell KLOK: 0x4b4f4c4b little-endian)
+//   off  4  u32  version, 1
+//   off  8  u32  level
+//   off 12  u32  base w            the baseline (lavapipe) internal width
+//   off 16  u32  base h
+//   off 20  u32  res kind          LookResKind, the ENH side's shape
+//   off 24  u32  enh w
+//   off 28  u32  enh h
+//   off 32  u32  pixel w           PIXEL pw:ph, each 1..4
+//   off 36  u32  pixel h
+//   off 40  u32  upscale           LookUpscale
+//   off 44  u32  colour kind       LookColour
+//   off 48  u32  palette n         2..32 when the colour kind is PALETTE
+//   off 52  u32  shade             LookShade
+//   off 56  u32  tex kind          LookTex
+//   off 60  u32  tex value         0 / 1..8 / 16..256
+//   off 64  u32  transp            LookTransp
+//   off 68  u32  shadow            LookShadow
+//   off 72  u32  aa base           LookAa, the baseline tier
+//   off 76  u32  aa enh            LookAa, the enhanced tier
+//   off 80  u32  light key         0..1
+//   off 84  u32  light points      0..4
+//   off 88  u32  fx                the LookFx bit set
+//   off 92  u32  tris              1..65535
+//   off 96  16    the name, NUL-padded
+//   off 112 u64  FNV-1a 64 of bytes 0..111, little-endian
+// ---------------------------------------------------------------------------
+enum {
+    LOOK_BIN_OFF_MAGIC   = 0,
+    LOOK_BIN_OFF_VERSION = 4,
+    LOOK_BIN_OFF_FIELDS  = 8,    // the 22 u32 fields, look_hash's order
+    LOOK_BIN_OFF_NAME    = 96,   // LOOK_MAX_NAME + 1 bytes
+    LOOK_BIN_OFF_SUM     = 112   // the trailing FNV-1a 64
+};
+constexpr u32 LOOK_BIN_SIZE    = LOOK_BIN_OFF_SUM + 8;   // 120
+constexpr u32 LOOK_BIN_VERSION = 1;
+constexpr u32 LOOK_BIN_MAGIC   = 0x4b4f4c4bu;           // spelled 'K','L','O','K' on disk
+
+// True only when every range the grammar enforces (D145) holds and every
+// cross-field rule of art bible §2 holds, applied to the values: a profile
+// that came from look_parse passes, and so does a hand-built one that respects
+// the same rules, so decode cannot be fooled by a record the parser would have
+// refused.
+bool look_check(const LookProfile&);
+
+// Write the compiled record of `p` into `out` (little-endian, byte by byte).
+// Returns the byte count (LOOK_BIN_SIZE), or 0 when `cap` is too small or the
+// profile fails look_check. Nothing is written on a refusal.
+u32 look_encode(const LookProfile& p, u8* out, u32 cap);
+
+// Read a compiled record. Refuses (false, *out zeroed) a wrong size, magic or
+// version, a checksum mismatch, a name that is not NUL-padded [A-Za-z0-9_], and
+// anything failing look_check; a profile the parser would refuse never loads.
+bool look_decode(const u8* in, u32 n, LookProfile* out);
+
+// ---------------------------------------------------------------------------
+// M3g D151: the renderer's look target — the baseline target of the loaded
+// profile, with its pixel aspect, handed to renderer init. Without a profile
+// the engine uses the M3f-and-earlier target, 320x256 square-pixel nearest,
+// so an unprofiled run is byte-identical to before.
+// ---------------------------------------------------------------------------
+struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; };
+
+// The destination rectangle of the internal image inside a window of win_w by
+// win_h, and nothing else: one small pure function so the renderer and the
+// test check the same numbers. Nearest (linear == 0) takes the largest integer
+// k >= 1 that fits the displayed size w*pw/m by h*ph/m (m = min(pw, ph),
+// look_resolve's rule); linear takes the largest centred rectangle of that
+// displayed aspect that fits the window, rounding down. Both are centred, and
+// both refuse (false, the rectangle zeroed) a zero window or a zero-sized look.
+struct LookRect { u32 x, y, w, h; };
+
+bool look_blit_rect(const RenderLook& lk, u32 win_w, u32 win_h, LookRect* out);

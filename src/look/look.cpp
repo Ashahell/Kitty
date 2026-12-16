@@ -112,3 +112,222 @@ u64 look_hash(const LookProfile& p) {
     look_fnv(&h, &p.tris, sizeof p.tris);
     return h;
 }
+
+// ---------------------------------------------------------------------------
+// D150: the compiled record. The field order below is look_hash's order, the
+// name as its 16 NUL-padded bytes, and the FNV-1a 64 of everything before the
+// trailing sum. Bytes are put and taken one at a time with shifts, so the
+// record is fixed little-endian whatever the host's alignment or endianness,
+// and no struct is ever memcpy'd into or out of it.
+// ---------------------------------------------------------------------------
+
+// A zeroed profile, without <cstring> and without assuming sizeof round-trips.
+static void look_zero(LookProfile* p) {
+    if (!p) return;
+    u8* b = (u8*)p;
+    for (u32 i = 0; i < (u32)sizeof(LookProfile); i++) b[i] = 0;
+}
+
+static void look_put_u32(u8* out, u32 v) {
+    out[0] = (u8)(v & 0xffu);
+    out[1] = (u8)((v >> 8) & 0xffu);
+    out[2] = (u8)((v >> 16) & 0xffu);
+    out[3] = (u8)((v >> 24) & 0xffu);
+}
+
+static void look_put_u64(u8* out, u64 v) {
+    for (u32 i = 0; i < 8; i++) out[i] = (u8)((v >> (8u * i)) & 0xffu);
+}
+
+static u32 look_get_u32(const u8* in) {
+    return (u32)in[0] | ((u32)in[1] << 8) | ((u32)in[2] << 16) | ((u32)in[3] << 24);
+}
+
+static u64 look_get_u64(const u8* in) {
+    u64 v = 0;
+    for (u32 i = 0; i < 8; i++) v |= (u64)in[i] << (8u * i);
+    return v;
+}
+
+// The name's storage: 1..15 [A-Za-z0-9_] characters, then NULs to the end. The
+// same rule the parser's LOOK line enforces, so a record with a space in the
+// name, or a 16th character, or a byte past the NUL, never decodes.
+static bool look_name_ok(const char* name) {
+    u32 n = 0;
+    while (n <= LOOK_MAX_NAME && name[n]) {
+        char c = name[n];
+        bool okc = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                   (c >= '0' && c <= '9') || c == '_';
+        if (!okc) return false;
+        n++;
+    }
+    if (n == 0 || n > LOOK_MAX_NAME) return false;         // 1..15 characters
+    for (u32 i = n; i <= LOOK_MAX_NAME; i++) if (name[i]) return false;   // NUL-padded
+    return true;
+}
+
+bool look_check(const LookProfile& p) {
+    if (p.level < 1u || p.level > LOOK_MAX_LEVEL) return false;
+    if (!look_name_ok(p.name)) return false;
+    if (p.res_kind != LOOK_RES_FIXED && p.res_kind != LOOK_RES_WINDOW) return false;
+    if (p.base_w < 1u || p.base_w > LOOK_MAX_RES_W) return false;
+    if (p.base_h < 1u || p.base_h > LOOK_MAX_RES_H) return false;
+    if (p.enh_w < 1u || p.enh_w > LOOK_MAX_RES_W) return false;
+    if (p.enh_h < 1u || p.enh_h > LOOK_MAX_RES_H) return false;
+    if (p.pix_pw < 1u || p.pix_pw > 4u) return false;
+    if (p.pix_ph < 1u || p.pix_ph > 4u) return false;
+    if (p.upscale != LOOK_UP_NEAREST && p.upscale != LOOK_UP_LINEAR) return false;
+    if (p.colour != LOOK_COL_PALETTE && p.colour != LOOK_COL_TRUE) return false;
+    if (p.colour == LOOK_COL_PALETTE &&
+        (p.palette < LOOK_MIN_PALETTE || p.palette > LOOK_MAX_PALETTE)) return false;
+    if (p.shade > LOOK_SHADE_PIXEL_LIGHT) return false;
+    if (p.tex > LOOK_TEX_LINEAR) return false;
+    if (p.tex == LOOK_TEX_NONE) {
+        if (p.tex_value != 0u) return false;
+    } else if (p.tex == LOOK_TEX_NEAREST) {
+        if (p.tex_value < 1u || p.tex_value > LOOK_MAX_TEX_COUNT) return false;
+    } else {
+        if (p.tex_value < LOOK_MIN_TEX_SIZE || p.tex_value > LOOK_MAX_TEX_SIZE ||
+            (p.tex_value & (p.tex_value - 1u)) != 0) return false;
+    }
+    if (p.transp != LOOK_TR_DITHER && p.transp != LOOK_TR_ALPHA) return false;
+    if (p.shadow > LOOK_SH_BLOB_AO) return false;
+    if (p.aa_base != LOOK_AA_NONE && p.aa_base != LOOK_AA_MSAA4) return false;
+    if (p.aa_enh != LOOK_AA_NONE && p.aa_enh != LOOK_AA_MSAA4) return false;
+    if (p.light_key > 1u) return false;
+    if (p.light_points > LOOK_MAX_POINT_LIGHTS) return false;
+    if (p.fx & ~(u32)LOOK_FX_ALL) return false;           // no unknown FX bit
+    if (p.tris < 1u || p.tris > LOOK_MAX_TRIS) return false;
+
+    // The art bible §2 cross-field rules, the same set look_parse enforces
+    // (D145): each one is a refusal, so the parser and the binary gate agree.
+    if (p.aa_base != LOOK_AA_NONE) return false;
+    if (p.colour != LOOK_COL_TRUE) {
+        if (p.shade == LOOK_SHADE_PIXEL_LIGHT) return false;
+        if (p.transp == LOOK_TR_ALPHA) return false;
+        if (p.tex == LOOK_TEX_LINEAR) return false;
+        if (p.fx & (LOOK_FX_POOLS | LOOK_FX_FOG | LOOK_FX_BLOOM_ENH)) return false;
+    } else {
+        if (p.shade == LOOK_SHADE_GOURAUD_DITHER) return false;
+        if (p.transp == LOOK_TR_DITHER) return false;
+        if (p.fx & LOOK_FX_CYCLE) return false;
+    }
+    if ((p.light_key != 0u || p.light_points != 0u) && p.shade != LOOK_SHADE_PIXEL_LIGHT) return false;
+    if (p.res_kind == LOOK_RES_WINDOW && p.upscale != LOOK_UP_LINEAR) return false;
+    return true;
+}
+
+u32 look_encode(const LookProfile& p, u8* out, u32 cap) {
+    if (!out || cap < LOOK_BIN_SIZE) return 0;
+    if (!look_check(p)) return 0;
+    for (u32 i = 0; i < LOOK_BIN_SIZE; i++) out[i] = 0;   // never leave stale bytes
+    look_put_u32(out + LOOK_BIN_OFF_MAGIC, LOOK_BIN_MAGIC);
+    look_put_u32(out + LOOK_BIN_OFF_VERSION, LOOK_BIN_VERSION);
+    u32 o = LOOK_BIN_OFF_FIELDS;
+    look_put_u32(out + o, p.level);         o += 4;
+    look_put_u32(out + o, p.base_w);        o += 4;
+    look_put_u32(out + o, p.base_h);        o += 4;
+    look_put_u32(out + o, p.res_kind);      o += 4;
+    look_put_u32(out + o, p.enh_w);         o += 4;
+    look_put_u32(out + o, p.enh_h);         o += 4;
+    look_put_u32(out + o, p.pix_pw);        o += 4;
+    look_put_u32(out + o, p.pix_ph);        o += 4;
+    look_put_u32(out + o, p.upscale);       o += 4;
+    look_put_u32(out + o, p.colour);        o += 4;
+    look_put_u32(out + o, p.palette);       o += 4;
+    look_put_u32(out + o, p.shade);         o += 4;
+    look_put_u32(out + o, p.tex);           o += 4;
+    look_put_u32(out + o, p.tex_value);     o += 4;
+    look_put_u32(out + o, p.transp);        o += 4;
+    look_put_u32(out + o, p.shadow);        o += 4;
+    look_put_u32(out + o, p.aa_base);       o += 4;
+    look_put_u32(out + o, p.aa_enh);        o += 4;
+    look_put_u32(out + o, p.light_key);     o += 4;
+    look_put_u32(out + o, p.light_points);  o += 4;
+    look_put_u32(out + o, p.fx);            o += 4;
+    look_put_u32(out + o, p.tris);          o += 4;
+    for (u32 i = 0; i <= LOOK_MAX_NAME; i++) out[LOOK_BIN_OFF_NAME + i] = (u8)p.name[i];
+    u64 sum = LOOK_FNV_OFFSET;
+    look_fnv(&sum, out, LOOK_BIN_OFF_SUM);
+    look_put_u64(out + LOOK_BIN_OFF_SUM, sum);
+    return LOOK_BIN_SIZE;
+}
+
+bool look_decode(const u8* in, u32 n, LookProfile* out) {
+    if (!out) return false;
+    look_zero(out);
+    if (!in || n != LOOK_BIN_SIZE) return false;
+    if (look_get_u32(in + LOOK_BIN_OFF_MAGIC) != LOOK_BIN_MAGIC) return false;
+    if (look_get_u32(in + LOOK_BIN_OFF_VERSION) != LOOK_BIN_VERSION) return false;
+    u64 sum = LOOK_FNV_OFFSET;
+    look_fnv(&sum, in, LOOK_BIN_OFF_SUM);
+    if (sum != look_get_u64(in + LOOK_BIN_OFF_SUM)) return false;
+
+    LookProfile p;
+    look_zero(&p);
+    u32 o = LOOK_BIN_OFF_FIELDS;
+    p.level        = look_get_u32(in + o); o += 4;
+    p.base_w       = look_get_u32(in + o); o += 4;
+    p.base_h       = look_get_u32(in + o); o += 4;
+    p.res_kind     = look_get_u32(in + o); o += 4;
+    p.enh_w        = look_get_u32(in + o); o += 4;
+    p.enh_h        = look_get_u32(in + o); o += 4;
+    p.pix_pw       = look_get_u32(in + o); o += 4;
+    p.pix_ph       = look_get_u32(in + o); o += 4;
+    p.upscale      = look_get_u32(in + o); o += 4;
+    p.colour       = look_get_u32(in + o); o += 4;
+    p.palette      = look_get_u32(in + o); o += 4;
+    p.shade        = look_get_u32(in + o); o += 4;
+    p.tex          = look_get_u32(in + o); o += 4;
+    p.tex_value    = look_get_u32(in + o); o += 4;
+    p.transp       = look_get_u32(in + o); o += 4;
+    p.shadow       = look_get_u32(in + o); o += 4;
+    p.aa_base      = look_get_u32(in + o); o += 4;
+    p.aa_enh       = look_get_u32(in + o); o += 4;
+    p.light_key    = look_get_u32(in + o); o += 4;
+    p.light_points = look_get_u32(in + o); o += 4;
+    p.fx           = look_get_u32(in + o); o += 4;
+    p.tris         = look_get_u32(in + o); o += 4;
+    for (u32 i = 0; i <= LOOK_MAX_NAME; i++) p.name[i] = (char)in[LOOK_BIN_OFF_NAME + i];
+    if (!look_check(p)) return false;                      // the name lives here too
+    *out = p;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// D154: the blit rectangle, one pure function shared by the renderer and the
+// test. The displayed size is look_resolve's (w*pw/m by h*ph/m with
+// m = min(pw, ph), so 1:2 pixels display twice as tall); the nearest path
+// takes the largest integer factor, the linear path the largest fitted
+// rectangle of the same aspect.
+// ---------------------------------------------------------------------------
+bool look_blit_rect(const RenderLook& lk, u32 win_w, u32 win_h, LookRect* out) {
+    if (!out) return false;
+    out->x = out->y = out->w = out->h = 0;
+    if (lk.w == 0 || lk.h == 0 || lk.pw == 0 || lk.ph == 0) return false;
+    if (win_w == 0 || win_h == 0) return false;
+    u32 m = lk.pw < lk.ph ? lk.pw : lk.ph;
+    u32 dw = lk.w * lk.pw / m;
+    u32 dh = lk.h * lk.ph / m;
+    u32 rw = 0, rh = 0;
+    if (lk.linear) {
+        u32 fit_w = win_h * dw / dh;
+        u32 fit_h = win_w * dh / dw;
+        rw = win_w < fit_w ? win_w : fit_w;
+        rh = win_h < fit_h ? win_h : fit_h;
+    } else {
+        u32 k = win_w / dw;
+        if (win_h / dh < k) k = win_h / dh;
+        if (k < 1u) k = 1u;                                // at least 1, as before
+        rw = dw * k;
+        rh = dh * k;
+    }
+    out->w = rw;
+    out->h = rh;
+    // Centred, and clamped at the window's top left exactly as the renderer
+    // did before this round: nearest keeps the factor at 1, so the rectangle
+    // can be wider than the window, and the offset is 0 rather than negative.
+    out->x = win_w > rw ? (win_w - rw) / 2u : 0u;
+    out->y = win_h > rh ? (win_h - rh) / 2u : 0u;
+    return true;
+}
