@@ -1,8 +1,8 @@
 # M3 implementation status
 
-> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15; M3e dispatch prompt, 2026-12-15; M3e run review, 2026-12-15; M3e gates on the Dell, 2026-12-15
-> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md); [M3e dispatch](../../raw/dispatch/2026-12-15-m3e-seq-player-prompt.md); [M3e review](../../raw/reviews/2026-12-15-m3e-seq-player-run-review-and-commit.md); [M3e on the Dell](../../raw/reviews/2026-12-15-m3e-gates-on-the-dell.md)
-> Updated: 2026-12-15
+> Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15; M3e dispatch prompt, 2026-12-15; M3e run review, 2026-12-15; M3e gates on the Dell, 2026-12-15; M3f dispatch prompt, 2026-12-16
+> Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md); [M3e dispatch](../../raw/dispatch/2026-12-15-m3e-seq-player-prompt.md); [M3e review](../../raw/reviews/2026-12-15-m3e-seq-player-run-review-and-commit.md); [M3e on the Dell](../../raw/reviews/2026-12-15-m3e-gates-on-the-dell.md); [M3f dispatch prompt](../../raw/dispatch/2026-12-16-m3f-look-profiles-prompt.md)
+> Updated: 2026-12-16
 
 ## Overview
 
@@ -101,6 +101,29 @@ the audit gate included. Review fixes: a cue on tick `LEN` is allowed (the parse
 and `seq_start` now validates its definition and returns `bool` (a `len` 0 definition made
 `seq_skip` loop forever). On `main`: `t-seq checks=133 fails=0`, the 64 existing HASH lines
 identical to `91fd4f5`, `ROOMS PASS`, `make linux` and `make aros` building, `AROS-M3E PASS`.
+
+## M3f — E3 look profiles as data, v0 (dispatched 2026-12-16)
+
+The L4 test room needs art bible E3 first ("a look profile per chapter, loaded as data"), and no
+engine code knew a look level except the seq `LOOK` cue. M3f builds E3's data side, host only,
+pinned at `07a669e`, Harness2 on Step 5 preview, output `build/m3f-run/`; the renderer is not
+touched:
+
+- D145: a `.klook` profile (`LOOK`, `RES BASE`, `RES ENH` or `RES ENH WINDOW`, `PIXEL`, `UPSCALE`,
+  `COLOUR`, `SHADE`, `TEX`, `TRANSP`, `SHADOW`, `AA`, `LIGHTS`, `FX`, `TRIS`), parsed by
+  `tools/look_parse` with Guru refusals, including art bible §2's cross-field rules (no AA on the
+  baseline, per-pixel light and alpha only with true colour).
+- D146: `src/look/` with its own `LookTier` (no `render_types.h`, no sim header):
+  `look_set_check`, `look_for_chapter` (Ch5 at L4), `look_for_hub` (L1 before any chapter),
+  `look_resolve` (internal size, integer scale with the pixel aspect, linear, MSAA) and `look_hash`.
+- D147: `data/look/l1.klook` to `l4.klook`, the art bible §2.1 proposed values (TRIS 3000, 3000,
+  6280, 17000).
+- D148: bad fixtures and `t-look` (the profile table, a hand-worked resolve table, hash
+  sensitivity), four `HASH look.*` lines.
+- D149: `t-look` in the test targets, engine object rules for `src/look/`, and `aros-m3f`.
+
+13 gates. Baselines: 17 suites, `t-seq checks=133`, Vulkan4AROS audit at `84eee808` 0 errors and
+0 warnings.
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
