@@ -49,7 +49,7 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
@@ -59,7 +59,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d aros-m3e clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d aros-m3e aros-m3f clean
 
 all: linux tests tools
 
@@ -126,6 +126,13 @@ build/linux/obj/seq/%.o: src/seq/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3f (D149): the look module is part of the engine build too, with the same
+# deterministic-core flags (it has no file I/O and no libm, and it includes no
+# sim or render header, so it cross-compiles unchanged).
+build/linux/obj/look/%.o: src/look/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -184,6 +191,11 @@ build/linux-debug/obj/session/%.o: src/session/%.cpp
 
 # M3e (D144): the sequence player, linux-debug variant.
 build/linux-debug/obj/seq/%.o: src/seq/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3f (D149): the look module, linux-debug variant.
+build/linux-debug/obj/look/%.o: src/look/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -271,6 +283,11 @@ build/aros/obj/seq/%.o: src/seq/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3f (D149): the look module, AROS variant.
+build/aros/obj/look/%.o: src/look/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -333,6 +350,11 @@ build/aros-debug/obj/session/%.o: src/session/%.cpp | aros-precheck
 
 # M3e (D144): the sequence player, aros-debug variant.
 build/aros-debug/obj/seq/%.o: src/seq/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3f (D149): the look module, aros-debug variant.
+build/aros-debug/obj/look/%.o: src/look/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -442,6 +464,15 @@ build/tools/obj/seq_parse.o: tools/seq_parse.cpp tools/seq_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
+# M3f (D149): the look module object and its parser object.
+build/tests/obj/look.o: src/look/look.cpp src/include/look.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tools/obj/look_parse.o: tools/look_parse.cpp tools/look_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
 build/tests/obj/save.o: src/save/save.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
@@ -546,6 +577,15 @@ build/tests/t-seq: build/tests/t-seq.o build/tests/obj/seq.o build/tools/obj/seq
                    build/tests/obj/fs.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
+
+# M3f (D149): the look test. It links the look module, its parser and fs.o
+# (for the Guru capture's pl_make_dir); nothing else, and nothing from the sim.
+build/tests/t-look.o: tests/t-look.cpp src/include/look.h tools/look_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
+
+build/tests/t-look: build/tests/t-look.o build/tests/obj/look.o build/tools/obj/look_parse.o \
+                    build/tests/obj/fs.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -561,7 +601,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -928,6 +968,37 @@ aros-m3e: $(AROS_M3E_BINS)
 	@for b in $(AROS_M3E_BINS); do echo "aros-m3e: $$b"; done
 	@echo "AROS-M3E PASS"
 
+# M3f (D149): cross-build the look test for AROS with the aros-m2 flags.
+# Compile and link only; no guest is started in M3f (a guest run is a later
+# round with its own grant, like M3d and M3e before it).
+AROS_M3F_BINS := build/aros-m3f/t-look
+
+build/aros-m3f/obj/look.o: src/look/look.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3f/obj/look_parse.o: tools/look_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
+build/aros-m3f/obj/t-look.o: tests/t-look.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_TEST) -fwrapv -c $< -o $@
+
+build/aros-m3f/obj/fs.o: src/platform/aros/fs.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+build/aros-m3f/t-look: build/aros-m3f/obj/t-look.o build/aros-m3f/obj/look.o \
+                       build/aros-m3f/obj/look_parse.o build/aros-m3f/obj/fs.o | aros-precheck
+	@mkdir -p $(dir $@)
+	$(call AROS_M2_LINK,$^,$@)
+	$(aros-gate)
+
+aros-m3f: $(AROS_M3F_BINS)
+	@for b in $(AROS_M3F_BINS); do echo "aros-m3f: $$b"; done
+	@echo "AROS-M3F PASS"
+
 tools: $(TOOLS)
 
 build/tools/kitty-lint: tools/kitty-lint.cpp
@@ -1067,12 +1138,24 @@ test-ubsan:
 	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
 	    build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-seq \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3f (D149): the look module, its parser and its test get the same UBSan job
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/look/look.cpp \
+	    -o build/tests-ubsan/obj/look.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) \
+	    -c tools/look_parse.cpp -o build/tests-ubsan/obj/look_parse.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-look.cpp -o build/tests-ubsan/t-look.o
+	g++ build/tests-ubsan/t-look.o build/tests-ubsan/obj/look.o build/tests-ubsan/obj/look_parse.o \
+	    build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-look \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
 	build/tests-ubsan/t-save
 	build/tests-ubsan/t-hub
 	build/tests-ubsan/t-seq
+	build/tests-ubsan/t-look
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

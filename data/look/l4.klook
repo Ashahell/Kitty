@@ -1,0 +1,28 @@
+; l4.klook — the L4 Modern look profile (art bible v2a §2.1, Ch4: ARM Core,
+; modern AROS, Zune/Wanderer). The values are the PROPOSED ones of art bible
+; v2a §2.1 (the look-level table) and §2.3 (the triangle budgets, to be
+; measured on lavapipe at §11 E3); the art director signs them off at M3 (art
+; bible §11 Q1). This file is where they change: the engine reads the profile
+; as data, so a new number here is a new look with no code change.
+;
+; Notes on the rows the bible leaves open: the enhanced (NVK) internal
+; resolution is the window's, capped at 1920x1080, and it is fitted linearly
+; rather than nearest-upscaled; the effects row is "light pools, soft fog,
+; optional bloom (enhanced only)", which is FX POOLS FOG BLOOM_ENH; bloom and
+; fog are the first cut if L4 misses the 40 ms baseline frame on lavapipe
+; (art bible §2.3), then the point lights down to 1, then 480x384, then the
+; L3 triangle budget.
+LOOK 4 Modern
+RES BASE 640x512
+RES ENH WINDOW 1920x1080
+PIXEL 1:1
+UPSCALE LINEAR
+COLOUR TRUE
+SHADE PIXEL_LIGHT
+TEX LINEAR 256
+TRANSP ALPHA
+SHADOW BLOB_AO
+AA NONE MSAA4
+LIGHTS 1 4
+FX POOLS FOG BLOOM_ENH
+TRIS 17000

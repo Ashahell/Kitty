@@ -1,0 +1,28 @@
+; look_reordered.klook — the L2 Bevel profile written in the reverse of the
+; grammar's order, with blank lines, tabs and comments (M3f D145: "every
+; keyword exactly once, in any order after LOOK"). Same values as
+; data/look/l2.klook, so look_parse gives the same profile and the same
+; look_hash — the order is not part of the profile.
+;
+;   tests/look/good/look_reordered.klook
+;
+; the parser takes one item per line and `;` starts the comment
+
+LOOK 2 Bevel
+
+TRIS	3000          ; the triangle budget per frame
+FX NONE
+
+; the real-time lights are 0 on L1-L3 (the top-left key light is baked into
+; the palette indices, art bible §2.1)
+LIGHTS 0 0
+AA NONE NONE
+SHADOW CONTACT
+TRANSP DITHER
+TEX NEAREST 4
+SHADE BEVEL
+COLOUR PALETTE 16
+UPSCALE NEAREST
+PIXEL 1:2
+RES ENH 640x256
+RES BASE 640x256

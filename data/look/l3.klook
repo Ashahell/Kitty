@@ -1,0 +1,25 @@
+; l3.klook — the L3 Foundry look profile (art bible v2a §2.1, Ch3: x86 Core,
+; MagicWB-style). The values are the PROPOSED ones of art bible v2a §2.1 (the
+; look-level table) and §2.3 (the triangle budgets, measured on lavapipe at
+; §11 E3); the art director signs them off at M3 (art bible §11 Q1). This file
+; is where they change: the engine reads the profile as data, so a new number
+; here is a new look with no code change.
+;
+; Notes on the rows the bible leaves open: the effects row is "heat shimmer as
+; palette cycling", which is the FX CYCLE flag; the enhanced (NVK) internal
+; resolution is the baseline's; the top-left key light is baked into the
+; palette indices on L1-L3, so LIGHTS is 0 0.
+LOOK 3 Foundry
+RES BASE 640x512
+RES ENH 640x512
+PIXEL 1:1
+UPSCALE NEAREST
+COLOUR PALETTE 24
+SHADE GOURAUD_DITHER
+TEX NEAREST 8
+TRANSP DITHER
+SHADOW BAKED
+AA NONE NONE
+LIGHTS 0 0
+FX CYCLE
+TRIS 6280

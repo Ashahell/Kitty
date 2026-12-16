@@ -1,0 +1,25 @@
+; l1.klook — the L1 Dawn look profile (art bible v2a §2.1, Ch1: 68k Core,
+; Kickstart 1.3). The values are the PROPOSED ones of art bible v2a §2.1 (the
+; look-level table) and §2.3 (the triangle budgets); the art director signs
+; them off at M3 (art bible §11 Q1). This file is where they change: the
+; engine reads the profile as data, so a new number here is a new look with no
+; code change.
+;
+; Notes on the rows the bible leaves open: the textures row is "none, or <= 4
+; per room, nearest", and this profile picks NEAREST 4; the transparency row's
+; 4x4 Bayer dither is the DITHER kind; the top-left key light is baked into
+; the palette indices on L1-L3, so LIGHTS is 0 0.
+LOOK 1 Dawn
+RES BASE 320x256
+RES ENH 320x256
+PIXEL 1:1
+UPSCALE NEAREST
+COLOUR PALETTE 4
+SHADE FLAT
+TEX NEAREST 4
+TRANSP DITHER
+SHADOW NONE
+AA NONE NONE
+LIGHTS 0 0
+FX NONE
+TRIS 3000
