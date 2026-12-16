@@ -852,3 +852,7 @@
 ## [2026-12-16] ingest | Wiki branch practice (main pushed at ddf4740)
 - Disposition: Update
 - Raw: raw/process/2026-12-16-main-push-ddf4740.md
+
+## [2026-12-16] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-16-m3g-look-render-size-run-review-and-commit.md
