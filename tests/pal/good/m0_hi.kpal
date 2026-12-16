@@ -1,0 +1,39 @@
+; m0_hi.kpal — the upper 16 entries of the 32-entry palette (art bible §3.2's
+; slot map lives above the M0 colours). Entries 0..15 are all magenta and
+; entries 16..31 the M0 scene's 16 colours in order, so with
+; --plant-pal-shift 16 the scene draws exactly what it draws today — the
+; S-upper render gate's palette. N 32 is the E1 uniform's full width.
+PAL m0_hi
+N 32
+C 0 255 0 255
+C 1 255 0 255
+C 2 255 0 255
+C 3 255 0 255
+C 4 255 0 255
+C 5 255 0 255
+C 6 255 0 255
+C 7 255 0 255
+C 8 255 0 255
+C 9 255 0 255
+C 10 255 0 255
+C 11 255 0 255
+C 12 255 0 255
+C 13 255 0 255
+C 14 255 0 255
+C 15 255 0 255
+C 16 36 40 56
+C 17 88 96 120
+C 18 148 156 172
+C 19 68 74 92
+C 20 232 232 224
+C 21 208 120 136
+C 22 104 168 128
+C 23 236 196 96
+C 24 56 96 148
+C 25 172 120 72
+C 26 120 200 208
+C 27 196 148 200
+C 28 24 28 40
+C 29 252 252 252
+C 30 144 40 56
+C 31 40 72 48

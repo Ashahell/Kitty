@@ -41,11 +41,14 @@ struct Opts {
     int lp_threads;     // D27: debug-only LP_NUM_THREADS override (-1 = engine default)
     bool plant_loader_fail;  // D37: debug-only AROS plant (D24 failure path)
     const char* look;        // D152: a compiled .lookbin profile, or 0
+    const char* palette;     // D157: a compiled .palbin palette, or 0
+    int pal_shift;           // D158: debug-only palette-index plant (0 = off)
 };
 
 static void usage(void) {
     plat_log_raw("usage: kitty (--headless | --windowed | --tier-probe) [--frames N | --seconds S] "
-                  "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] [--bench] "
+                  "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] "
+                  "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] "
                   "[--plant-loader-fail]");
 }
@@ -127,7 +130,8 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
         if (strcmp(a, "--frames") == 0 || strcmp(a, "--seconds") == 0 ||
             strcmp(a, "--overdraw") == 0 || strcmp(a, "--dump") == 0 ||
             strcmp(a, "--out") == 0 || strcmp(a, "--spv") == 0 || strcmp(a, "--music") == 0 ||
-            strcmp(a, "--look") == 0) {
+            strcmp(a, "--look") == 0 || strcmp(a, "--palette") == 0 ||
+            strcmp(a, "--plant-pal-shift") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             const char* v = argv[++i];
             if (strcmp(a, "--frames") == 0) o.frames = atoi(v);
@@ -137,7 +141,8 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
             else if (strcmp(a, "--out") == 0) o.out = v;
             else if (strcmp(a, "--spv") == 0) o.spv = v;
             else if (strcmp(a, "--look") == 0) o.look = v;
-            else o.music = v;
+            else if (strcmp(a, "--palette") == 0) o.palette = v;
+            else o.pal_shift = atoi(v);
             continue;
         }
         usage();
@@ -147,8 +152,10 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
         /* The probe renders its own 64x64 scene (selftest), which no look
-         * profile sizes: refuse --look here rather than ignore it silently. */
-        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look) { usage(); return 2; }
+         * profile sizes: refuse --look here rather than ignore it silently.
+         * D157: the probe fills its own uniform with the built-in palette
+         * too, so --palette goes the same way. */
+        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette) { usage(); return 2; }
     } else {
         if ((!o.headless && !o.windowed) || (o.headless && o.windowed)) { usage(); return 2; }
     }
@@ -172,9 +179,19 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
         plat_log_raw("--plant-loader-fail is debug-only");
         return 2;
     }
+    if (o.pal_shift) {          // D158: the palette-index shift is a debug plant
+        plat_log_raw("plant options are debug-only");
+        return 2;
+    }
 #endif
 #ifdef KITTY_DEBUG
     if (o.lp_threads >= 0 && o.lp_threads != 0 && o.lp_threads != 1 && o.lp_threads != 4) {
+        usage();
+        return 2;
+    }
+    /* D158: the shift keeps every shifted index inside the 32-entry uniform
+     * (the M0 scene's own indices are 0..9, so 22 + 9 = 31). */
+    if (o.pal_shift < 0 || o.pal_shift > 22) {
         usage();
         return 2;
     }
@@ -316,10 +333,10 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // D152: --look is read and validated before any Vulkan object exists, so a
     // file that cannot be read or decoded never reaches the renderer. Without
     // --look the target stays the default and nothing else changes.
+    LookLoad loaded;
+    std::memset(&loaded, 0, sizeof loaded);
     u32 look_level = 0;
     if (o.look) {
-        LookLoad loaded;
-        std::memset(&loaded, 0, sizeof loaded);
         if (!load_look_file(plat, o.look, &loaded)) {
             LOGF(plat, "look_refused path=%s", o.look);
             pl_shutdown(plat, 2);
@@ -331,6 +348,34 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     const RenderLook& lk = r_look();
     LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s",
          look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest");
+    // D157: --palette is read and validated before any Vulkan object exists,
+    // the way --look is. Art bible §11 E1 is the indexed levels' uniform
+    // (L1-L3 only): a true-coloured profile (COLOUR TRUE) has none to fill, so
+    // the pair is refused. A profile's palette count is the art budget of its
+    // chapter's rooms, not of the M0 scene: it is not enforced here, and a
+    // chapter's palette loads whatever it carries. Without --palette the
+    // uniform keeps the built-in 16 colours, so a default frame does not move.
+    if (o.palette && o.look && loaded.p.colour == LOOK_COL_TRUE) {
+        LOGF(plat, "palette_refused look=%u colour=true", loaded.p.level);
+        pl_shutdown(plat, 2);
+        return 2;
+    }
+    LookPalette pal_buf;
+    std::memset(&pal_buf, 0, sizeof pal_buf);
+    bool have_palette = false;
+    if (o.palette) {
+        Buf pbuf;
+        if (!pl_read_file(plat, o.palette, &pbuf) ||
+            !pal_decode((const u8*)pbuf.data, (u32)pbuf.n, &pal_buf)) {
+            LOGF(plat, "palette_refused path=%s", o.palette);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        have_palette = true;
+        r_set_palette(pal_buf);
+    }
+    LOGF(plat, "palette=%s n=%u", have_palette ? pal_buf.name : "builtin",
+         have_palette ? pal_buf.n : 16u);
     if (o.headless) r = r_init(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick);
     else r = r_init_wsi(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick, plat);
     if (!r) return 4;
@@ -338,6 +383,7 @@ struct LookLoad { LookProfile p; RenderLook lk; };
 
     if (o.plant_copy) r_set_plant_bad_copy(*r, true);
     if (o.plant_present) r_set_plant_bad_present(*r, true);
+    if (o.pal_shift) r_set_pal_shift(*r, (u32)o.pal_shift);   // D158 (debug)
 
     RScene scene;
     m0_scene_build(plat_alloc_fn(plat), &scene);

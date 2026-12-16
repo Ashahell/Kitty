@@ -13,12 +13,33 @@ static bool g_force_fifo = false;
 // the 320x256 square-pixel nearest target every renderer before this round
 // used, so an unprofiled run is byte-for-byte what it was.
 static RenderLook g_look = { 320, 256, 1, 1, 0 };
+// M3h D157: the loaded palette, in g_look's shape. The engine hands a decoded
+// record over before Vulkan starts; a count of 0 is "no palette", and the
+// context then keeps the built-in 16 colours, so an unprofiled frame is
+// byte-identical to what it always was. (pal_check refuses a count of 0, so a
+// decoded record always fills it.)
+static LookPalette g_pal = {};
 
 Plat* r_plat(void) { return g_plat; }
 void r_set_plat(Plat& p) { g_plat = &p; }
 void r_set_force_fifo(bool on) { g_force_fifo = on; }
 void r_set_look(const RenderLook& lk) { g_look = lk; }
 const RenderLook& r_look(void) { return g_look; }
+void r_set_palette(const LookPalette& p) { g_pal = p; }
+
+// A loaded palette into a RendCtx::pal: RGB over 255 with alpha 1.0 for
+// entries 0..n-1, and zero from n on, exactly the upper half's default.
+static void rv_pal_from_palette(const LookPalette& p, float pal[32][4]) {
+    for (u32 i = 0; i < 32u; i++) {
+        for (u32 c = 0; c < 4u; c++) pal[i][c] = 0.0f;
+    }
+    for (u32 i = 0; i < p.n && i < 32u; i++) {
+        pal[i][0] = (float)p.rgb[i][0] / 255.0f;
+        pal[i][1] = (float)p.rgb[i][1] / 255.0f;
+        pal[i][2] = (float)p.rgb[i][2] / 255.0f;
+        pal[i][3] = 1.0f;
+    }
+}
 
 // The range a look target must fall in before renderer init uses it. Both tiers
 // use the profile's baseline target this round: the enhanced target
@@ -113,7 +134,8 @@ static RendCtx* ctx_alloc(Alloc a) {
     memset(r, 0, sizeof(RendCtx));
     r->alloc = a;
     rv_build_vp(r->vp);
-    rv_palette(r->pal);
+    if (g_pal.n) rv_pal_from_palette(g_pal, r->pal);   // M3h D157: --palette
+    else rv_palette(r->pal);
     r->img_view = 0;
     return r;
 }
@@ -746,7 +768,7 @@ static void write_descriptors(RendCtx& r) {
     memset(&bi, 0, sizeof bi);
     bi.buffer = r.ubuf;
     bi.offset = 0;
-    bi.range = 336;
+    bi.range = sizeof(UboData);   // M3h D155: 592 bytes with the 32-entry palette
     VkDescriptorImageInfo ii;
     memset(&ii, 0, sizeof ii);
     ii.sampler = r.samp;
@@ -1079,7 +1101,7 @@ static bool probe_render_device(VkApi& api, VkInstance inst, VkPhysicalDevice ph
     pl.pPushConstantRanges = &pr;
     rv_chk(tmp, "vkCreatePipelineLayout", tmp.api.CreatePipelineLayout(tmp.dev, &pl, 0, &tmp.playout));
 
-    rv_buffer(tmp, 336, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &tmp.ubuf, &tmp.umem,
+    rv_buffer(tmp, sizeof(UboData), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &tmp.ubuf, &tmp.umem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_chk(tmp, "vkMapMemory", tmp.api.MapMemory(tmp.dev, tmp.umem, 0, VK_WHOLE_SIZE, 0, &tmp.umap));
     rv_buffer(tmp, 18 * 36, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &tmp.vbuf, &tmp.vmem,
@@ -1341,7 +1363,7 @@ static void setup_resources(RendCtx* r) {
     pl.pPushConstantRanges = &pr;
     rv_chk(*r, "vkCreatePipelineLayout", r->api.CreatePipelineLayout(r->dev, &pl, 0, &r->playout));
 
-    rv_buffer(*r, 336, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &r->ubuf, &r->umem,
+    rv_buffer(*r, sizeof(UboData), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &r->ubuf, &r->umem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->umem, 0, VK_WHOLE_SIZE, 0, &r->umap));
     r->vcap = 20000;
@@ -1517,4 +1539,5 @@ const u8* r_pixels(RendCtx& r) { return r.pixels; }
 void r_set_scene(RendCtx& r, const RScene* s) { r.scene = s; }
 void r_set_plant_bad_copy(RendCtx& r, bool on) { r.plant_bad_copy = on; }
 void r_set_plant_bad_present(RendCtx& r, bool on) { r.plant_bad_present = on; }
+void r_set_pal_shift(RendCtx& r, u32 n) { r.pal_shift = n; }
 void r_get_vp(RendCtx& r, float out[16]) { for (u32 i = 0; i < 16; i++) out[i] = r.vp[i]; }

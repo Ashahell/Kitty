@@ -7,7 +7,7 @@ static void update_ubo(RendCtx& r) {
     if (!r.umap) return;
     UboData* u = (UboData*)r.umap;
     for (u32 i = 0; i < 16; i++) u->vp[i] = r.vp[i];
-    for (u32 i = 0; i < 16; i++) {
+    for (u32 i = 0; i < 32; i++) {
         for (u32 c = 0; c < 4; c++) u->pal[i][c] = r.pal[i][c];
     }
     u->params[0] = 0.0f;
@@ -113,8 +113,19 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
         if (s->nv > r.vcap || s->ni > r.icap) {
             rv_die("src/render/render_frame.cpp", __LINE__, "scene exceeds the vertex or index buffer");
         }
+        // D158 (debug-only): the copy carries the plant's palette shift. Without it
+        // the copy is byte-identical to the memcpy it always was; with it, byte 24
+        // of each vertex (the palette index) moves by the shift, in the buffer
+        // only — the scene's own vertices are never touched.
         if (s->nv) memcpy(r.vmap, s->verts, (size_t)s->nv * 36u);
         if (s->ni) memcpy(r.imap, s->idx, (size_t)s->ni * 2u);
+        if (s->nv && r.pal_shift) {
+            u8* bytes = (u8*)r.vmap;
+            for (u32 i = 0; i < s->nv; i++) {
+                u32 b = i * 36u + 24u;
+                bytes[b] = (u8)(bytes[b] + r.pal_shift);
+            }
+        }
         r.uploaded = true;
     }
     (void)dl;

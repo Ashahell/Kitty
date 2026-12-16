@@ -181,7 +181,10 @@ void rv_build_vp(float* m) {
     m[12] = tx; m[13] = ty; m[14] = tz; m[15] = 1.0f;
 }
 
-void rv_palette(float pal[16][4]) {
+// M3h D155: the uniform holds 32 entries (art bible §3.2's slot map). The 16
+// M0 colours are the first 16 exactly as before; the upper 16 are zero, so an
+// unprofiled frame is byte-identical to what it was with pal[16].
+void rv_palette(float pal[32][4]) {
     static const u8 src[16][4] = {
         {  36,  40,  56, 255 },
         {  88,  96, 120, 255 },
@@ -202,5 +205,8 @@ void rv_palette(float pal[16][4]) {
     };
     for (u32 i = 0; i < 16; i++) {
         for (u32 c = 0; c < 4; c++) pal[i][c] = (float)src[i][c] / 255.0f;
+    }
+    for (u32 i = 16; i < 32; i++) {
+        for (u32 c = 0; c < 4; c++) pal[i][c] = 0.0f;
     }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include "render_types.h"
 #include "vk_ctx.h"
 #include "plat_svc.h"
@@ -27,9 +28,16 @@ struct RScene {
 
 struct UboData {
     float vp[16];
-    float pal[16][4];
+    float pal[32][4];
     float params[4];
 };
+
+// M3h D155: the uniform's layout is the GLSL block's std140 one (mat4 vp,
+// 32 vec4 palette entries, vec4 params) and every shader reads it through the
+// same offsets, so a wrong struct here is a compile error, not a silent shift.
+static_assert(sizeof(UboData) == 592, "UboData is not the std140 size of the Ubo block");
+static_assert(offsetof(UboData, pal) == 64, "UboData::pal is not at std140 offset 64");
+static_assert(offsetof(UboData, params) == 576, "UboData::params is not at std140 offset 576");
 
 struct RendCtx {
     Alloc alloc;
@@ -107,7 +115,9 @@ struct RendCtx {
     bool uploaded;
     VkPipeline cur_pipe;
     float vp[16];
-    float pal[16][4];
+    // M3h D155: the art bible §3.2 palette uniform holds 32 entries (0..23 the
+    // chapter, 24/25 Guru red/black, 26..30 clone stripes, 31 UI highlight).
+    float pal[32][4];
     // M3g D151: the readback of the internal image. It holds the largest
     // baseline target art bible §2.1 asks for (640x512); a bigger one is
     // refused at init, never silently clamped.
@@ -116,6 +126,7 @@ struct RendCtx {
     float pipe_ms;
     bool plant_bad_copy;
     bool plant_bad_present;
+    u32 pal_shift;     // D158 (debug): add this to every vertex's palette byte
     bool force_fifo;   // --force-fifo (debug): skip the IMMEDIATE upgrade
     VkSemaphore bad_sem;
 };
@@ -131,6 +142,10 @@ const volatile u32* r_validation_counter(RendCtx&);
 const u8* r_pixels(RendCtx&);
 void r_set_plant_bad_copy(RendCtx&, bool);
 void r_set_plant_bad_present(RendCtx&, bool);
+// M3h D158 (debug): the palette-index shift applied to the vertex copy.
+void r_set_pal_shift(RendCtx&, u32);
+// M3h D157: the loaded palette, handed to init before the first image exists.
+void r_set_palette(const LookPalette&);
 void r_set_force_fifo(bool);
 void r_get_vp(RendCtx&, float out[16]);
 void r_set_plat(Plat&);

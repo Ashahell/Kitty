@@ -1,0 +1,27 @@
+; m0.kpal — the M0 palette (the 16 colours of render_util.cpp's rv_palette),
+; as data: the same values, compiled by kitty-pal to build/pal/m0.palbin and
+; loaded by `kitty --palette`. Entries 0..15 are the M0 scene's own colours,
+; so loading this record changes nothing: it is the reference every other
+; palette file is written against.
+;
+; The art bible §3.2 slot map fills the rest of the 32-entry uniform later
+; (0..23 the chapter, 24/25 Guru red/black, 26..30 clone stripes, 31 UI
+; highlight); M0 has 16 and nothing above them.
+PAL m0
+N 16
+C 0 36 40 56
+C 1 88 96 120
+C 2 148 156 172
+C 3 68 74 92
+C 4 232 232 224
+C 5 208 120 136
+C 6 104 168 128
+C 7 236 196 96
+C 8 56 96 148
+C 9 172 120 72
+C 10 120 200 208
+C 11 196 148 200
+C 12 24 28 40
+C 13 252 252 252
+C 14 144 40 56
+C 15 40 72 48

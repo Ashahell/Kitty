@@ -48,11 +48,13 @@ INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO
 INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
-TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look
+TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin
+# M3h (D156): the compiled palettes (data/pal/*.kpal -> build/pal/*.palbin).
+PAL_BINS := build/pal/m0.palbin
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
@@ -67,9 +69,9 @@ all: linux tests tools
 
 # M3g (D152): the engine loads a compiled profile, so `make linux` and
 # `make linux-debug` build the four shipped ones too.
-linux: shaders $(LOOK_BINS) build/linux/kitty
+linux: shaders $(LOOK_BINS) $(PAL_BINS) build/linux/kitty
 
-linux-debug: shaders $(LOOK_BINS) build/linux-debug/kitty
+linux-debug: shaders $(LOOK_BINS) $(PAL_BINS) build/linux-debug/kitty
 
 aros: build/aros/kitty
 
@@ -477,6 +479,17 @@ build/tools/obj/look_parse.o: tools/look_parse.cpp tools/look_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
+# M3h (D156): the .kpal grammar object and the kitty-pal tool, in
+# kitty-look's shape (pl_write_file through the platform object, the parser,
+# and the look module the record and its checks live in).
+build/tools/obj/pal_parse.o: tools/pal_parse.cpp tools/pal_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/obj/kitty-pal.o: tools/kitty-pal.cpp tools/pal_parse.h src/include/look.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
 build/tests/obj/save.o: src/save/save.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
@@ -589,7 +602,7 @@ build/tests/t-look.o: tests/t-look.cpp src/include/look.h tools/look_parse.h
 	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
 
 build/tests/t-look: build/tests/t-look.o build/tests/obj/look.o build/tools/obj/look_parse.o \
-                    build/tests/obj/fs.o
+                    build/tools/obj/pal_parse.o build/tests/obj/fs.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -985,6 +998,12 @@ build/aros-m3f/obj/look_parse.o: tools/look_parse.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
 
+# M3h (D156): the .kpal grammar cross-compiles beside the .klook one, so the
+# AROS t-look links both parsers exactly as the host one does.
+build/aros-m3f/obj/pal_parse.o: tools/pal_parse.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_SIM) -fwrapv -c $< -o $@
+
 build/aros-m3f/obj/t-look.o: tests/t-look.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) -Itools $(INC_TEST) -fwrapv -c $< -o $@
@@ -994,7 +1013,8 @@ build/aros-m3f/obj/fs.o: src/platform/aros/fs.cpp | aros-precheck
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros-m3f/t-look: build/aros-m3f/obj/t-look.o build/aros-m3f/obj/look.o \
-                       build/aros-m3f/obj/look_parse.o build/aros-m3f/obj/fs.o | aros-precheck
+                       build/aros-m3f/obj/look_parse.o build/aros-m3f/obj/pal_parse.o \
+                       build/aros-m3f/obj/fs.o | aros-precheck
 	@mkdir -p $(dir $@)
 	$(call AROS_M2_LINK,$^,$@)
 	$(aros-gate)
@@ -1071,11 +1091,24 @@ build/tools/kitty-look: build/tools/obj/kitty-look.o build/tools/obj/look_parse.
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
+# M3h (D156): kitty-pal compiles data/pal/*.kpal to the .palbin records the
+# engine loads, like kitty-look above.
+build/tools/kitty-pal: build/tools/obj/kitty-pal.o build/tools/obj/pal_parse.o \
+                       build/tests/obj/look.o build/tests/obj/rt_fmt.o build/tools/obj/plat.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
+
 # The compiled look profiles the engine loads (D151/D152): `make linux` depends
 # on them, so a fresh tree renders with the profiles it ships.
 build/look/%.lookbin: data/look/%.klook build/tools/kitty-look
 	@mkdir -p $(dir $@)
 	build/tools/kitty-look $< $@
+
+# The compiled palettes the engine loads (D156/D157), in the look profiles'
+# shape: `make linux` depends on the shipped one.
+build/pal/%.palbin: data/pal/%.kpal build/tools/kitty-pal
+	@mkdir -p $(dir $@)
+	build/tools/kitty-pal $< $@
 
 shaders: build/tools/kitty-shaders
 	@mkdir -p build/spv
@@ -1171,10 +1204,13 @@ test-ubsan:
 	    -o build/tests-ubsan/obj/look.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) \
 	    -c tools/look_parse.cpp -o build/tests-ubsan/obj/look_parse.o
+	# M3h (D156): the .kpal grammar gets the same UBSan job the .klook one does.
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) \
+	    -c tools/pal_parse.cpp -o build/tests-ubsan/obj/pal_parse.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
 	    -c tests/t-look.cpp -o build/tests-ubsan/t-look.o
 	g++ build/tests-ubsan/t-look.o build/tests-ubsan/obj/look.o build/tests-ubsan/obj/look_parse.o \
-	    build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-look \
+	    build/tests-ubsan/obj/pal_parse.o build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-look \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim

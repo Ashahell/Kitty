@@ -12,4 +12,4 @@ void rv_barrier(RendCtx&, VkCommandBuffer, VkImage, VkImageLayout, VkImageLayout
                 VkPipelineStageFlags, VkPipelineStageFlags, VkAccessFlags, VkAccessFlags);
 void rv_one_shot(RendCtx&, void (*)(RendCtx&, VkCommandBuffer, void*), void*);
 const char* rv_result_name(VkResult);
-void rv_palette(float pal[16][4]);
+void rv_palette(float pal[32][4]);

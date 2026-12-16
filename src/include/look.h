@@ -228,6 +228,58 @@ u32 look_encode(const LookProfile& p, u8* out, u32 cap);
 bool look_decode(const u8* in, u32 n, LookProfile* out);
 
 // ---------------------------------------------------------------------------
+// M3h D156: the compiled palette — the E1 palette as data (art bible §3.2's
+// slot map: 0..23 the chapter, 24/25 Guru red/black, 26..30 clone stripes, 31
+// UI highlight). A chapter's 16 colours are text (data/pal/*.kpal), compiled
+// by tools/kitty-pal into a fixed little-endian record the engine loads; the
+// runtime never parses text. The same shape as the profile record: a magic, a
+// version, the fields, the name, then the FNV-1a 64 of everything before it.
+//
+//   off   0  u32  magic 'KPAL' (the bytes spell KPAL: 0x4c41504b little-endian)
+//   off   4  u32  version, 1
+//   off   8  u32  count            1..32; entries at index >= count are zero
+//   off  12  16   the name, NUL-padded
+//   off  28  96   32 x 3 colour bytes, RGB 0..255, row-major
+//   off 124  u64  FNV-1a 64 of bytes 0..123, little-endian
+// ---------------------------------------------------------------------------
+// The palette's entry capacity: art bible §11 E1's 32-entry uniform, the same
+// bound LOOK_MAX_PALETTE carries on the profile side.
+constexpr u32 PAL_MAX_ENTRIES = 32;
+enum {
+    PAL_BIN_OFF_MAGIC   = 0,
+    PAL_BIN_OFF_VERSION = 4,
+    PAL_BIN_OFF_COUNT   = 8,
+    PAL_BIN_OFF_NAME    = 12,     // LOOK_MAX_NAME + 1 bytes
+    PAL_BIN_OFF_RGB     = 28,     // PAL_MAX_ENTRIES * 3 bytes
+    PAL_BIN_OFF_SUM     = 124     // the trailing FNV-1a 64
+};
+constexpr u32 PAL_BIN_SIZE    = PAL_BIN_OFF_SUM + 8;   // 132
+constexpr u32 PAL_BIN_VERSION = 1;
+constexpr u32 PAL_BIN_MAGIC   = 0x4c41504bu;           // spelled 'K','P','A','L' on disk
+
+// The palette: a name, the entry count (1..32) and 32 RGB entries, the entries
+// past the count zeroed (pal_check refuses anything else).
+struct LookPalette {
+    char name[LOOK_MAX_NAME + 1];
+    u32 n;
+    u8 rgb[PAL_MAX_ENTRIES][3];
+};
+
+// True only when the name is 1..15 [A-Za-z0-9_] characters NUL-padded, n is
+// 1..32 and every entry at index >= n is all zero.
+bool pal_check(const LookPalette&);
+
+// Write the compiled record of `p` into `out` (little-endian, byte by byte).
+// Returns the byte count (PAL_BIN_SIZE), or 0 when `cap` is too small or the
+// palette fails pal_check. Nothing is written on a refusal.
+u32 pal_encode(const LookPalette& p, u8* out, u32 cap);
+
+// Read a compiled record. Refuses (false, *out zeroed) a wrong size, magic or
+// version, a checksum mismatch, and anything failing pal_check; a palette the
+// parser would refuse never loads.
+bool pal_decode(const u8* in, u32 n, LookPalette* out);
+
+// ---------------------------------------------------------------------------
 // M3g D151: the renderer's look target — the baseline target of the loaded
 // profile, with its pixel aspect, handed to renderer init. Without a profile
 // the engine uses the M3f-and-earlier target, 320x256 square-pixel nearest,

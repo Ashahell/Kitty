@@ -295,6 +295,70 @@ bool look_decode(const u8* in, u32 n, LookProfile* out) {
 }
 
 // ---------------------------------------------------------------------------
+// M3h D156: the compiled palette, in the compiled profile's shape: a fixed
+// little-endian record written and read one byte at a time, sealed with the
+// FNV-1a 64 of everything before the trailing sum. The name is checked the
+// same way the profile's is (look_name_ok), and every entry past the count
+// must be zero, so a record with a live entry the parser would not have
+// written never decodes.
+// ---------------------------------------------------------------------------
+
+// A zeroed palette, without <cstring> and without assuming sizeof round-trips.
+static void pal_zero(LookPalette* p) {
+    if (!p) return;
+    u8* b = (u8*)p;
+    for (u32 i = 0; i < (u32)sizeof(LookPalette); i++) b[i] = 0;
+}
+
+bool pal_check(const LookPalette& p) {
+    if (!look_name_ok(p.name)) return false;
+    if (p.n < 1u || p.n > PAL_MAX_ENTRIES) return false;
+    for (u32 i = p.n; i < PAL_MAX_ENTRIES; i++) {
+        if (p.rgb[i][0] || p.rgb[i][1] || p.rgb[i][2]) return false;
+    }
+    return true;
+}
+
+u32 pal_encode(const LookPalette& p, u8* out, u32 cap) {
+    if (!out || cap < PAL_BIN_SIZE) return 0;
+    if (!pal_check(p)) return 0;
+    for (u32 i = 0; i < PAL_BIN_SIZE; i++) out[i] = 0;   // never leave stale bytes
+    look_put_u32(out + PAL_BIN_OFF_MAGIC, PAL_BIN_MAGIC);
+    look_put_u32(out + PAL_BIN_OFF_VERSION, PAL_BIN_VERSION);
+    look_put_u32(out + PAL_BIN_OFF_COUNT, p.n);
+    for (u32 i = 0; i <= LOOK_MAX_NAME; i++) out[PAL_BIN_OFF_NAME + i] = (u8)p.name[i];
+    for (u32 i = 0; i < PAL_MAX_ENTRIES; i++) {
+        for (u32 c = 0; c < 3u; c++) out[PAL_BIN_OFF_RGB + i * 3u + c] = p.rgb[i][c];
+    }
+    u64 sum = LOOK_FNV_OFFSET;
+    look_fnv(&sum, out, PAL_BIN_OFF_SUM);
+    look_put_u64(out + PAL_BIN_OFF_SUM, sum);
+    return PAL_BIN_SIZE;
+}
+
+bool pal_decode(const u8* in, u32 n, LookPalette* out) {
+    if (!out) return false;
+    pal_zero(out);
+    if (!in || n != PAL_BIN_SIZE) return false;
+    if (look_get_u32(in + PAL_BIN_OFF_MAGIC) != PAL_BIN_MAGIC) return false;
+    if (look_get_u32(in + PAL_BIN_OFF_VERSION) != PAL_BIN_VERSION) return false;
+    u64 sum = LOOK_FNV_OFFSET;
+    look_fnv(&sum, in, PAL_BIN_OFF_SUM);
+    if (sum != look_get_u64(in + PAL_BIN_OFF_SUM)) return false;
+
+    LookPalette p;
+    pal_zero(&p);
+    p.n = look_get_u32(in + PAL_BIN_OFF_COUNT);
+    for (u32 i = 0; i <= LOOK_MAX_NAME; i++) p.name[i] = (char)in[PAL_BIN_OFF_NAME + i];
+    for (u32 i = 0; i < PAL_MAX_ENTRIES; i++) {
+        for (u32 c = 0; c < 3u; c++) p.rgb[i][c] = in[PAL_BIN_OFF_RGB + i * 3u + c];
+    }
+    if (!pal_check(p)) return false;                      // the name lives here too
+    *out = p;
+    return true;
+}
+
+// ---------------------------------------------------------------------------
 // D154: the blit rectangle, one pure function shared by the renderer and the
 // test. The displayed size is look_resolve's (w*pw/m by h*ph/m with
 // m = min(pw, ph), so 1:2 pixels display twice as tall); the nearest path

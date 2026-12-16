@@ -12,7 +12,7 @@ layout(location = 3) out float vUi;
 
 layout(set = 0, binding = 0) uniform Ubo {
     mat4 vp;
-    vec4 pal[16];
+    vec4 pal[32];
     vec4 params;
 } ubo;
 
@@ -31,7 +31,7 @@ void main() {
         clip = ubo.vp * (pc.model * vec4(p, 1.0));
     }
     gl_Position = clip;
-    vPal = aCol.x & 15u;
+    vPal = aCol.x & 31u;
     vShade = float(aCol.y) / 255.0;
     vUv = aUv;
     vUi = pc.params.z;

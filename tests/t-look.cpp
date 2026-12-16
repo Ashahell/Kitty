@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include "look.h"
 #include "look_parse.h"
+#include "pal_parse.h"
 #include "platform.h"
 
 static int g_fail = 0;
@@ -843,6 +844,264 @@ static void blit_table() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// M3h D156/D159: the .kpal grammar and the compiled palette record. The M0
+// palette is rv_palette's 16 colours as data (data/pal/m0.kpal), so loading
+// the record changes no default frame; m0_hi.kpal fills the upper 16 entries
+// the render gates read through the vertex index.
+// ---------------------------------------------------------------------------
+
+// The M0 palette's 16 colours, worked out from render_util.cpp's rv_palette.
+static const u8 k_m0_rgb[16][3] = {
+    {  36,  40,  56 },
+    {  88,  96, 120 },
+    { 148, 156, 172 },
+    {  68,  74,  92 },
+    { 232, 232, 224 },
+    { 208, 120, 136 },
+    { 104, 168, 128 },
+    { 236, 196,  96 },
+    {  56,  96, 148 },
+    { 172, 120,  72 },
+    { 120, 200, 208 },
+    { 196, 148, 200 },
+    {  24,  28,  40 },
+    { 252, 252, 252 },
+    { 144,  40,  56 },
+    {  40,  72,  48 }
+};
+
+struct PalBadCase { const char* path; int line; const char* msg; };
+
+static const PalBadCase k_pal_bad[] = {
+    // the grammar's own refusals, one fixture each
+    { "tests/pal/bad/bad_no_pal.kpal",        1, "missing PAL" },
+    { "tests/pal/bad/bad_no_n.kpal",          1, "missing N" },
+    { "tests/pal/bad/bad_n_zero.kpal",        2, "N outside 1..32" },
+    { "tests/pal/bad/bad_n_33.kpal",          2, "N outside 1..32" },
+    { "tests/pal/bad/bad_second_n.kpal",      3, "second N line" },
+    { "tests/pal/bad/bad_c_index.kpal",       3, "C index 4 outside 0..3" },
+    { "tests/pal/bad/bad_c_dup.kpal",         4, "second C line for index 0" },
+    { "tests/pal/bad/bad_c_missing.kpal",     5, "missing C 3" },
+    { "tests/pal/bad/bad_c_256.kpal",         3, "C takes an index and three 0..255 components" },
+    { "tests/pal/bad/bad_c_negative.kpal",    3, "C takes an index and three 0..255 components" },
+    { "tests/pal/bad/bad_c_word.kpal",        3, "C takes an index and three 0..255 components" },
+    { "tests/pal/bad/bad_fields9.kpal",       2, "more than 8 fields on one line" },
+    { "tests/pal/bad/bad_pal_name.kpal",      1, "PAL name is not 1..15 [A-Za-z0-9_] characters" },
+    // the shape rules the grammar is built from
+    { "tests/pal/bad/bad_second_pal.kpal",    2, "second PAL line" },
+    { "tests/pal/bad/bad_c_before_n.kpal",    2, "N must come before C" },
+    { "tests/pal/bad/bad_unknown.kpal",       2, "unknown keyword 'Q'" },
+};
+
+// The pal Guru capture, in capture_parse's shape: the round's build directory
+// first, a temp path second, so the test runs from any tree.
+static void make_pal_guru_dir() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    (void)pl_make_dir(g_plat, "build");
+    (void)pl_make_dir(g_plat, "build/m3h");
+}
+
+static bool capture_pal_parse(const char* path, LookPalette* out, char* line, size_t cap) {
+    static const char* k_pal_guru[] = { "build/m3h/t-look-pal-guru.txt", "/tmp/kitty-t-look-pal-guru.txt" };
+    make_pal_guru_dir();
+    std::fflush(stderr);
+    const char* guru = 0;
+    for (u32 i = 0; i < 2 && !guru; i++) {
+        if (std::freopen(k_pal_guru[i], "w", stderr)) guru = k_pal_guru[i];
+    }
+    if (!guru) return false;
+    bool ok = pal_parse_file(path, out);
+    std::fflush(stderr);
+    (void)std::freopen("/dev/null", "w", stderr);   // later FAILs go to stdout
+    line[0] = 0;
+    std::FILE* f = std::fopen(guru, "rb");
+    if (!f) return ok;
+    if (std::fgets(line, (int)cap, f)) {
+        size_t n = std::strlen(line);
+        while (n > 0 && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+    }
+    std::fclose(f);
+    return ok;
+}
+
+static void pal_bad_fixtures() {
+    u32 n = sizeof k_pal_bad / sizeof k_pal_bad[0];
+    for (u32 i = 0; i < n; i++) {
+        const PalBadCase& b = k_pal_bad[i];
+        LookPalette d;
+        char got[600];
+        bool ok = capture_pal_parse(b.path, &d, got, sizeof got);
+        check(!ok, b.path);
+        char want[600];
+        std::snprintf(want, sizeof want, "Software Failure. %s:%d: %s",
+                      b.path, b.line, b.msg);
+        if (std::strcmp(got, want) != 0) {
+            std::printf("  %s guru got: %s\n       want: %s\n", b.path, got, want);
+        }
+        check(std::strcmp(got, want) == 0, want);
+    }
+}
+
+static bool same_palette(const LookPalette& a, const LookPalette& b) {
+    if (a.n != b.n) return false;
+    if (std::memcmp(a.name, b.name, sizeof a.name) != 0) return false;
+    if (std::memcmp(a.rgb, b.rgb, sizeof a.rgb) != 0) return false;
+    return true;
+}
+
+static void pal_m0() {
+    LookPalette p;
+    check(pal_parse_file("data/pal/m0.kpal", &p), "D156: the M0 palette parses");
+    check(p.n == 16u, "D156: the M0 palette holds 16 entries");
+    check(std::strcmp(p.name, "m0") == 0, "D156: the M0 palette is named m0");
+    for (u32 i = 0; i < 16u; i++) {
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D156: M0 entry %u is rv_palette's colour", i);
+        check(p.rgb[i][0] == k_m0_rgb[i][0] && p.rgb[i][1] == k_m0_rgb[i][1] &&
+              p.rgb[i][2] == k_m0_rgb[i][2], msg);
+    }
+    for (u32 i = 16; i < PAL_MAX_ENTRIES; i++) {
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D156: M0 entry %u past the count is zero", i);
+        check(p.rgb[i][0] == 0 && p.rgb[i][1] == 0 && p.rgb[i][2] == 0, msg);
+    }
+    check(pal_check(p), "D156: the M0 palette passes pal_check");
+
+    // the compiled record: fixed size, the magic spells KPAL, the fields sit
+    // at their own offsets, and encode -> decode is field for field.
+    u8 bin[PAL_BIN_SIZE];
+    check(pal_encode(p, bin, sizeof bin) == PAL_BIN_SIZE, "D156: the M0 palette encodes to 132 bytes");
+    check(bin[PAL_BIN_OFF_MAGIC] == 'K' && bin[PAL_BIN_OFF_MAGIC + 1] == 'P' &&
+          bin[PAL_BIN_OFF_MAGIC + 2] == 'A' && bin[PAL_BIN_OFF_MAGIC + 3] == 'L',
+          "D156: the record's magic spells KPAL");
+    check(bin[PAL_BIN_OFF_VERSION] == 1 && bin[PAL_BIN_OFF_VERSION + 1] == 0 &&
+          bin[PAL_BIN_OFF_VERSION + 2] == 0 && bin[PAL_BIN_OFF_VERSION + 3] == 0,
+          "D156: the record's version is 1, little-endian");
+    check(bin[PAL_BIN_OFF_COUNT] == 16 && bin[PAL_BIN_OFF_COUNT + 1] == 0 &&
+          bin[PAL_BIN_OFF_COUNT + 2] == 0 && bin[PAL_BIN_OFF_COUNT + 3] == 0,
+          "D156: the record's count is 16, little-endian");
+    check(bin[PAL_BIN_OFF_NAME] == 'm' && bin[PAL_BIN_OFF_NAME + 1] == '0' &&
+          bin[PAL_BIN_OFF_NAME + 2] == 0, "D156: the record's name is m0, NUL-padded");
+    for (u32 i = 0; i < 16u; i++) {
+        for (u32 c = 0; c < 3u; c++) {
+            char msg[96];
+            std::snprintf(msg, sizeof msg, "D156: the record carries M0 entry %u component %u", i, c);
+            check(bin[PAL_BIN_OFF_RGB + i * 3u + c] == k_m0_rgb[i][c], msg);
+        }
+    }
+    for (u32 i = 16; i < PAL_MAX_ENTRIES; i++) {
+        for (u32 c = 0; c < 3u; c++) {
+            char msg[96];
+            std::snprintf(msg, sizeof msg, "D156: the record's entry %u past the count is zero", i);
+            check(bin[PAL_BIN_OFF_RGB + i * 3u + c] == 0, msg);
+        }
+    }
+    u64 sum = 0;
+    for (u32 i = 0; i < 8; i++) sum |= (u64)bin[PAL_BIN_OFF_SUM + i] << (8u * i);
+    check(sum == bin_fnv(bin, PAL_BIN_OFF_SUM), "D156: the record is sealed with the FNV-1a 64 of its own bytes");
+
+    LookPalette back;
+    check(pal_decode(bin, PAL_BIN_SIZE, &back), "D156: the M0 record decodes");
+    check(same_palette(p, back), "D156: the M0 palette survives encode -> decode field for field");
+    // a second parse of the text gives the same record
+    LookPalette again;
+    check(pal_parse_file("data/pal/m0.kpal", &again) && same_palette(p, again),
+          "D156: the M0 palette parses twice to the same palette");
+}
+
+static void pal_m0_hi() {
+    LookPalette p;
+    check(pal_parse_file("tests/pal/good/m0_hi.kpal", &p), "D156: m0_hi parses");
+    check(p.n == PAL_MAX_ENTRIES, "D156: m0_hi holds all 32 entries");
+    check(std::strcmp(p.name, "m0_hi") == 0, "D156: m0_hi is named m0_hi");
+    for (u32 i = 0; i < 16u; i++) {
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D156: m0_hi entry %u is magenta", i);
+        check(p.rgb[i][0] == 255 && p.rgb[i][1] == 0 && p.rgb[i][2] == 255, msg);
+    }
+    for (u32 i = 16; i < PAL_MAX_ENTRIES; i++) {
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D156: m0_hi entry %u is M0 colour %u", i, i - 16u);
+        check(p.rgb[i][0] == k_m0_rgb[i - 16u][0] && p.rgb[i][1] == k_m0_rgb[i - 16u][1] &&
+              p.rgb[i][2] == k_m0_rgb[i - 16u][2], msg);
+    }
+    check(pal_check(p), "D156: m0_hi passes pal_check");
+    u8 bin[PAL_BIN_SIZE];
+    check(pal_encode(p, bin, sizeof bin) == PAL_BIN_SIZE, "D156: m0_hi encodes");
+    LookPalette back;
+    check(pal_decode(bin, PAL_BIN_SIZE, &back) && same_palette(p, back),
+          "D156: m0_hi survives encode -> decode field for field");
+}
+
+static void pal_record_refusals() {
+    LookPalette p;
+    check(pal_parse_file("data/pal/m0.kpal", &p), "D156: the M0 palette parses for the refusal table");
+    u8 bin[PAL_BIN_SIZE];
+    check(pal_encode(p, bin, sizeof bin) == PAL_BIN_SIZE, "D156: the M0 palette encodes for the refusal table");
+    LookPalette back;
+
+    // a wrong size, either way, and a null record
+    check(!pal_decode(bin, PAL_BIN_SIZE - 1, &back), "D156: pal_decode refuses a record one byte short");
+    check(!pal_decode(bin, PAL_BIN_SIZE + 1, &back), "D156: pal_decode refuses a record one byte long");
+    check(!pal_decode(bin, 0, &back), "D156: pal_decode refuses an empty record");
+    check(!pal_decode(0, PAL_BIN_SIZE, &back), "D156: pal_decode refuses a null record");
+
+    // a wrong magic or version, re-sealed so only that rule can refuse it
+    u8 bad[PAL_BIN_SIZE];
+    for (u32 k = 0; k < PAL_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[PAL_BIN_OFF_MAGIC] = 'X';
+    bin_seal(bad);
+    check(!pal_decode(bad, PAL_BIN_SIZE, &back), "D156: pal_decode refuses a bad magic");
+    for (u32 k = 0; k < PAL_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[PAL_BIN_OFF_VERSION] = 2;
+    bin_seal(bad);
+    check(!pal_decode(bad, PAL_BIN_SIZE, &back), "D156: pal_decode refuses version 2");
+
+    // a flipped checksum bit: the seal itself catches it
+    for (u32 k = 0; k < 8; k++) {
+        for (u32 b = 0; b < PAL_BIN_SIZE; b++) bad[b] = bin[b];
+        bad[PAL_BIN_OFF_SUM + k] ^= (u8)(1u << (k % 8));
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "D156: pal_decode refuses a flipped bit in checksum byte %u", k);
+        check(!pal_decode(bad, PAL_BIN_SIZE, &back), msg);
+    }
+
+    // an entry past the count that is not zero, re-sealed so only pal_check is
+    // left to refuse it
+    for (u32 k = 0; k < PAL_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[PAL_BIN_OFF_RGB + 16u * 3u + 1] = 0x5a;         // entry 16, one byte
+    bin_seal(bad);
+    check(!pal_decode(bad, PAL_BIN_SIZE, &back),
+          "D156: pal_decode refuses a re-sealed record with a live entry past the count");
+
+    // a bad count, re-sealed: n 0 and n 33 both fail pal_check
+    for (u32 k = 0; k < PAL_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[PAL_BIN_OFF_COUNT] = 0;
+    bin_seal(bad);
+    check(!pal_decode(bad, PAL_BIN_SIZE, &back), "D156: pal_decode refuses a count of 0");
+    for (u32 k = 0; k < PAL_BIN_SIZE; k++) bad[k] = bin[k];
+    bad[PAL_BIN_OFF_COUNT] = 33;
+    bin_seal(bad);
+    check(!pal_decode(bad, PAL_BIN_SIZE, &back), "D156: pal_decode refuses a count of 33");
+
+    // a refusal zeroes the palette, whatever was there
+    LookPalette dirty;
+    for (u32 k = 0; k < (u32)sizeof(LookPalette); k++) ((u8*)&dirty)[k] = 0xa5;
+    check(!pal_decode(bad, PAL_BIN_SIZE, &dirty), "D156: the dirty palette is refused once more");
+    for (u32 k = 0; k < (u32)sizeof(LookPalette); k++)
+        if (((u8*)&dirty)[k]) { check(false, "D156: a refused decode zeroes the palette"); break; }
+
+    // the cap: one byte short refuses, the exact size writes
+    u8 small[PAL_BIN_SIZE - 1];
+    check(pal_encode(p, small, PAL_BIN_SIZE - 1) == 0, "D156: pal_encode refuses a cap one byte short");
+    check(pal_encode(p, bin, PAL_BIN_SIZE) == PAL_BIN_SIZE, "D156: pal_encode writes with the exact cap");
+    check(pal_decode(bin, PAL_BIN_SIZE, &back) && same_palette(p, back),
+          "D156: the exact-cap record decodes back to the M0 palette");
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -854,6 +1113,10 @@ int main() {
     check_refusals();
     decode_refusals();
     blit_table();
+    pal_bad_fixtures();
+    pal_m0();
+    pal_m0_hi();
+    pal_record_refusals();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");
