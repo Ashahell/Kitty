@@ -44,6 +44,8 @@ struct Opts {
     const char* palette;     // D157: a compiled .palbin palette, or 0
     int pal_shift;           // D158: debug-only palette-index plant (0 = off)
     bool plant_key_off;      // D163: debug-only key-off plant (FS_lit ambient only)
+    bool plant_alpha_off;  // D173 (debug-only): draw PIPE_DITHER the M3j way under alpha
+    float plant_alpha;     // D173 (debug-only): PIPE_DITHER alpha override in 0..1; <0 = unset
 };
 
 static void usage(void) {
@@ -103,6 +105,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
     o.out = ".";
     o.present_dump = -1;
     o.lp_threads = -1;
+    o.plant_alpha = -1.0f;   // D173: the alpha override is unset until --plant-alpha (a value in 0..1)
 
     for (int i = 1; i < argc; i++) {
         const char* a = argv[i];
@@ -116,10 +119,20 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
         if (strcmp(a, "--plant-no-demote") == 0) { o.plant_no_demote = true; continue; }
         if (strcmp(a, "--force-fifo") == 0) { o.force_fifo = true; continue; }
         if (strcmp(a, "--plant-key-off") == 0) { o.plant_key_off = true; continue; }  // D163
+        if (strcmp(a, "--plant-alpha-off") == 0) { o.plant_alpha_off = true; continue; }  // D173 (debug)
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
         if (strcmp(a, "--probe-candidate") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             o.probe_candidate = argv[++i];
+            continue;
+        }
+        if (strcmp(a, "--plant-alpha") == 0) {   // D173 (debug): --plant-alpha V, V a decimal in 0..1
+            if (i + 1 >= argc) { usage(); return 2; }
+            const char* v = argv[++i];
+            char* end = 0;
+            float f = strtof(v, &end);
+            if (end == v || *end != '\0' || f < 0.0f || f > 1.0f) { usage(); return 2; }
+            o.plant_alpha = f;
             continue;
         }
         if (strcmp(a, "--present-dump") == 0 || strcmp(a, "--lp-threads") == 0) {
@@ -200,7 +213,8 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
 #endif
 
 #ifndef KITTY_DEBUG
-    if (o.plant_copy || o.plant_present || o.plant_key_off) {
+    if (o.plant_copy || o.plant_present || o.plant_key_off ||
+        o.plant_alpha_off || o.plant_alpha >= 0.0f) {   // M3k D173: the alpha plants are debug-only too
         plat_log_raw("plant options are debug-only");
         return 2;
     }
@@ -335,6 +349,10 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // only as many as the profile asks for (art bible §2.3's "point lights down
     // to 1" cut). update_ubo caps the scene's lights by it (D167).
     out->lk.points = (u8)look_point_lights(p);
+    // M3k D170: alpha is 1 for a TRANSP ALPHA profile (L4), else 0, so the
+    // renderer builds PIPE_ALPHA and blends PIPE_DITHER draws only on L4; L1-L3
+    // and an unprofiled run keep alpha 0 and draw exactly as they did.
+    out->lk.alpha = look_alpha_blend(p) ? 1 : 0;
     return true;
 }
 
@@ -357,11 +375,16 @@ struct LookLoad { LookProfile p; RenderLook lk; };
         r_set_look(loaded.lk);
     }
     const RenderLook& lk = r_look();
-    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u points=%u",
-         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit, lk.points);
+    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u points=%u alpha=%u",
+         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit, lk.points, lk.alpha);
     // D163: the key-off plant only has meaning with a lit (L4) profile; without
     // --look, or with an L1-L3 profile, it is refused with usage (rc 2).
     if (o.plant_key_off && !lk.lit) { usage(); pl_shutdown(plat, 2); return 2; }
+    // M3k D173: the alpha plants only have meaning with a TRANSP ALPHA (L4)
+    // profile; without --look, or with an L1-L3 profile, they are refused with
+    // usage (rc 2), the same rule that refuses --plant-key-off without a lit
+    // profile — blending is an L4-only look feature (art bible §2.1).
+    if ((o.plant_alpha_off || o.plant_alpha >= 0.0f) && !lk.alpha) { usage(); pl_shutdown(plat, 2); return 2; }
     // D157: --palette is read and validated before any Vulkan object exists,
     // the way --look is. Art bible §11 E1 is the indexed levels' uniform
     // (L1-L3 only): a true-coloured profile (COLOUR TRUE) has none to fill, so
@@ -399,6 +422,8 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     if (o.plant_present) r_set_plant_bad_present(*r, true);
     if (o.pal_shift) r_set_pal_shift(*r, (u32)o.pal_shift);   // D158 (debug)
     if (o.plant_key_off) r_set_key_off(*r, true);             // D163 (debug)
+    if (o.plant_alpha_off) r_set_alpha_off(*r, true);      // D173 (debug)
+    if (o.plant_alpha >= 0.0f) r_set_alpha_override(*r, o.plant_alpha);   // D173 (debug)
 
     RScene scene;
     m0_scene_build(plat_alloc_fn(plat), &scene);

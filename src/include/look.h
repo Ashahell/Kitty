@@ -178,6 +178,13 @@ bool look_is_lit(const LookProfile&);
 // RenderLook::points, and update_ubo caps the scene's lights by it.
 u32 look_point_lights(const LookProfile& p);
 
+// M3k D170: true only for a profile that draws see-through objects with an
+// alpha blend rather than the ordered dither (TRANSP ALPHA, art bible §2.1 L4).
+// The engine sets RenderLook::alpha from it, and the renderer then builds the
+// PIPE_ALPHA pipeline and draws every PIPE_DITHER draw through it (D171/D173).
+// Like look_is_lit and look_point_lights it is the one place the rule lives.
+bool look_alpha_blend(const LookProfile& p);
+
 // ---------------------------------------------------------------------------
 // M3g D150: the compiled profile — a profile reaches the engine the way a
 // compiled room does (a host tool compiles the text, the engine validates the
@@ -310,7 +317,12 @@ bool pal_decode(const u8* in, u32 n, LookPalette* out);
 // look_point_lights; like `lit` it defaults to `= 0`, so an unprofiled run and
 // every L1-L3 profile light with no point lights and render exactly as they did
 // without it. update_ubo caps the scene's lights by it (D167).
-struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; };
+// M3k D170: alpha is 1 only when the profile draws see-through objects with an
+// alpha blend (TRANSP ALPHA, art bible §2.1 L4), else 0, set by load_look_file
+// from look_alpha_blend. Like `lit` and `points` it defaults to `= 0`, so an
+// unprofiled run and every L1-L3 profile build the pipelines they always did
+// and stay byte-identical; only a TRANSP ALPHA profile adds PIPE_ALPHA (D171).
+struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; u8 alpha = 0; };
 
 // The destination rectangle of the internal image inside a window of win_w by
 // win_h, and nothing else: one small pure function so the renderer and the

@@ -59,7 +59,7 @@ static void identity(float* m) {
 
 struct PushData { float model[16]; float tint[4]; float params[4]; };
 
-static void draw_one(RendCtx& r, const RDraw& d) {
+static void draw_one(RendCtx& r, const RDraw& d, bool zpass = false) {
     u8 pipe = (u8)(d.pipe & 7u);
     // M3i D162: under an L4 (lit) profile the flat and no-cull draws light per
     // pixel through their lit twin (PIPE_LIT_FLAT / PIPE_LIT_NOCULL); every other
@@ -71,6 +71,12 @@ static void draw_one(RendCtx& r, const RDraw& d) {
         if (pipe == PIPE_FLAT) bind = (u8)PIPE_LIT_FLAT;
         else if (pipe == PIPE_NOCULL) bind = (u8)PIPE_LIT_NOCULL;
     }
+    // M3k D173: under a TRANSP ALPHA profile (and not the debug alpha-off plant)
+    // a PIPE_DITHER draw binds PIPE_ALPHA and sets params.w (§ D172's blend flag),
+    // so FS_dither keeps the tint's alpha and the pipeline blends it instead of
+    // ordered-dithering it. Everything else binds exactly what it binds today.
+    bool alpha_draw = pipe == PIPE_DITHER && r.look.alpha && !r.plant_alpha_off;
+    if (alpha_draw) bind = zpass ? (u8)PIPE_ALPHA_Z : (u8)PIPE_ALPHA;
     VkPipeline p = r.pip[bind];
     if (!p) return;
     if (p != r.cur_pipe) {
@@ -83,11 +89,15 @@ static void draw_one(RendCtx& r, const RDraw& d) {
     pc.tint[0] = 1.0f;
     pc.tint[1] = 1.0f;
     pc.tint[2] = 1.0f;
-    pc.tint[3] = d.alpha > 0.0f ? d.alpha : 1.0f;
+    // M3k D173 (debug): --plant-alpha replaces a PIPE_DITHER draw's alpha with
+    // the override value on either path (alpha blend or the alpha-off discard);
+    // otherwise each draw keeps its own alpha, exactly as today.
+    pc.tint[3] = (pipe == PIPE_DITHER && r.plant_alpha >= 0.0f) ? r.plant_alpha
+                                                               : (d.alpha > 0.0f ? d.alpha : 1.0f);
     pc.params[0] = d.w;
     pc.params[1] = r.plant_key_off ? 1.0f : 0.0f;   // M3i D163: key-off plant only, else 0.0
     pc.params[2] = pipe == PIPE_UI ? 1.0f : 0.0f;
-    pc.params[3] = 0.0f;
+    pc.params[3] = alpha_draw ? 1.0f : 0.0f;        // M3k D172/D173: FS_dither's blend flag (pc.params.w)
     r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, (u32)sizeof pc, &pc);
     r.api.CmdDrawIndexed(r.cb, d.count, 1, d.first, 0, 0);
@@ -172,6 +182,30 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
         r.uploaded = true;
     }
     (void)dl;
+    if (r.look.alpha && !r.plant_alpha_off) {
+        // M3k D173: with a real alpha blend every PIPE_DITHER draw is drawn
+        // after all the other non-UI draws, in scene order, so the blend lands
+        // on the fully drawn frame behind it (a see-through object). Two passes
+        // over the same scene, each preserving scene order; the alpha-off plant
+        // and every non-alpha profile keep the single loop below (M3j's path).
+        // Review fix: the see-through draws go twice, first depth-only through
+        // PIPE_ALPHA_Z, then blended through PIPE_ALPHA, so only each pixel's
+        // nearest see-through surface blends (one layer of transparency).
+        for (u32 i = 0; i < s->ndraw; i++) {
+            u8 pp = (u8)(s->draws[i].pipe & 7u);
+            if (pp == PIPE_UI || pp == PIPE_DITHER) continue;
+            draw_one(r, s->draws[i]);
+        }
+        for (u32 i = 0; i < s->ndraw; i++) {
+            if ((u8)(s->draws[i].pipe & 7u) != PIPE_DITHER) continue;
+            draw_one(r, s->draws[i], true);
+        }
+        for (u32 i = 0; i < s->ndraw; i++) {
+            if ((u8)(s->draws[i].pipe & 7u) != PIPE_DITHER) continue;
+            draw_one(r, s->draws[i]);
+        }
+        return;
+    }
     for (u32 i = 0; i < s->ndraw; i++) {
         if ((s->draws[i].pipe & 7u) == PIPE_UI) continue;
         draw_one(r, s->draws[i]);

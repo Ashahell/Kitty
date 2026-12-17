@@ -16,8 +16,19 @@ struct RDraw { u32 first; u32 count; u32 key; u8 pipe; u8 pad[3]; float w; float
 // PIPE_NOCULL. They are internal indices only: a scene's RDraw::pipe never holds
 // them; draw_one maps PIPE_FLAT/PIPE_NOCULL onto the lit twin when the look is
 // lit, and everything else (TEX, DITHER, UI) keeps its own base pipeline.
+// M3k D171: PIPE_ALPHA is the alpha-blend twin of PIPE_DITHER — FS_dither with
+// blending on and depth writes off — built only for a TRANSP ALPHA profile. Like
+// the lit twins a scene's RDraw::pipe never holds it; draw_one maps PIPE_DITHER
+// onto it when the look blends (D173).
+// M3k review fix: PIPE_ALPHA_Z is PIPE_ALPHA's depth pre-pass — the same
+// FS_dither blend path with colour writes off and depth writes on. r_draw draws
+// every see-through draw through it first, then through PIPE_ALPHA, whose
+// LESS_OR_EQUAL test then passes only each pixel's nearest see-through surface.
+// So a see-through object made of several boxes blends once per pixel, not once
+// per overlapping face.
 enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4,
-       PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6 };
+       PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6, PIPE_ALPHA = 7,
+       PIPE_ALPHA_Z = 8 };
 
 // M3j D166: one point light, in world units: a position (x, y, z), the radius
 // the light fades to nothing at (FS_lit's windowed falloff, D168), a linear rgb
@@ -118,8 +129,11 @@ struct RendCtx {
     // FS_ui) that every level loads; fs[4] is FS_lit, loaded only for an L4
     // profile (look.lit). pip[0..4] are the five base pipelines that every level
     // builds; pip[5]/pip[6] are the L4 lit twins, built only when look.lit.
+    // M3k D171: pip[7] is PIPE_ALPHA, the FS_dither blend twin, built only when
+    // look.alpha; it stays 0 otherwise, so an L1-L3 frame never binds it.
+    // pip[8] is PIPE_ALPHA_Z, its depth pre-pass, built with it.
     VkShaderModule fs[5];
-    VkPipeline pip[7];
+    VkPipeline pip[9];
 
     VkBuffer vbuf, ibuf, ubuf, rbuf, sbuf;
     VkDeviceMemory vmem, imem, umem, rmem, smem;
@@ -162,6 +176,13 @@ struct RendCtx {
     bool plant_bad_present;
     u32 pal_shift;     // D158 (debug): add this to every vertex's palette byte
     bool plant_key_off; // D163 (debug): FS_lit drops the key term (ambient only)
+    // M3k D173 (debug): the alpha-off plant draws every PIPE_DITHER draw back
+    // through PIPE_DITHER in scene order (M3j's path) even though pip[7] exists;
+    // plant_alpha overrides a PIPE_DITHER draw's alpha on either path, and is
+    // < 0 when unset (ctx_alloc seeds it to -1.0). Both are set only by
+    // r_set_alpha_off / r_set_alpha_override.
+    bool plant_alpha_off;
+    float plant_alpha;
     bool force_fifo;   // --force-fifo (debug): skip the IMMEDIATE upgrade
     VkSemaphore bad_sem;
 };
@@ -183,6 +204,14 @@ void r_set_pal_shift(RendCtx&, u32);
 // (1 - pc.params.y), and draw_one sets pc.params.y = 1 only under this plant, so
 // a non-plant frame passes 0.0 and draws exactly as it otherwise would.
 void r_set_key_off(RendCtx&, bool);
+// M3k D173 (debug): the alpha-blend plants. r_set_alpha_off makes renderer
+// draw every PIPE_DITHER draw the M3j way (its own discard pipeline, scene
+// order) even under a TRANSP ALPHA profile; r_set_alpha_override replaces a
+// PIPE_DITHER draw's alpha with the given value on either path (0..1; the
+// caller refuses anything outside it). Neither is reachable unless the profile
+// blends and the build is debug.
+void r_set_alpha_off(RendCtx&, bool);
+void r_set_alpha_override(RendCtx&, float);
 // M3h D157: the loaded palette, handed to init before the first image exists.
 void r_set_palette(const LookPalette&);
 void r_set_force_fifo(bool);

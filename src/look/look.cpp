@@ -94,6 +94,14 @@ u32 look_point_lights(const LookProfile& p) {
     return p.light_points;
 }
 
+// D170: the profile's transparency is an alpha blend (TRANSP ALPHA, art bible
+// §2.1 L4) rather than the ordered dither of L1-L3. The engine copies it into
+// RenderLook::alpha, and the renderer builds PIPE_ALPHA and routes every
+// PIPE_DITHER draw through it only when it is set (D171/D173).
+bool look_alpha_blend(const LookProfile& p) {
+    return p.transp == LOOK_TR_ALPHA;
+}
+
 u64 look_hash(const LookProfile& p) {
     u64 h = LOOK_FNV_OFFSET;
     // The grammar's order (D145), field values only: the fixed name bytes

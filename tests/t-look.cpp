@@ -1148,6 +1148,33 @@ static void point_rule() {
     check(look_point_lights(pal) == 0u, "D165: a non-lit profile has no point lights");
 }
 
+// ---------------------------------------------------------------------------
+// M3k D170/D174: look_alpha_blend — the rule the engine uses to set
+// RenderLook::alpha and the renderer uses to build PIPE_ALPHA and route every
+// PIPE_DITHER draw through it (D171/D173). It is true only for a TRANSP ALPHA
+// profile (L4 in the shipped set, art bible §2.1 L4) and follows the profile's
+// TRANSP alone, just as hash_sensitivity shows the hash turns on it. No new
+// HASH line.
+// ---------------------------------------------------------------------------
+static void alpha_rule() {
+    for (u32 i = 0; i < 4u; i++) {
+        char msg[96];
+        bool want = (i == 3u);                    // only L4 (slot index 3) is TRANSP ALPHA
+        std::snprintf(msg, sizeof msg, "D170: L%u look_alpha_blend is %u", i + 1, want ? 1u : 0u);
+        check(look_alpha_blend(g_set.p[i]) == want, msg);
+    }
+    // The blend flag follows the profile's TRANSP line on the otherwise-identical
+    // profile: an L4 copy with TRANSP ALPHA blends, one flipped to TRANSP DITHER
+    // does not (look_check would refuse such a cross-field encode, but
+    // look_alpha_blend reads the field directly).
+    LookProfile a = g_set.p[3];
+    a.transp = LOOK_TR_ALPHA;
+    check(look_alpha_blend(a), "D170: an L4 copy with TRANSP ALPHA blends");
+    LookProfile d = g_set.p[3];
+    d.transp = LOOK_TR_DITHER;
+    check(!look_alpha_blend(d), "D170: an L4 copy with TRANSP DITHER does not blend");
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -1165,6 +1192,7 @@ int main() {
     pal_record_refusals();
     lit_rule();
     point_rule();
+    alpha_rule();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");

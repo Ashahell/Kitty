@@ -140,6 +140,10 @@ static RendCtx* ctx_alloc(Alloc a) {
     memset(r, 0, sizeof(RendCtx));
 #pragma GCC diagnostic pop
     r->alloc = a;
+    // M3k D173: plant_alpha is "unset" when negative; ctx_alloc zeroes the whole
+    // context, so seed the override sentinel here (a fresh run pushes each
+    // PIPE_DITHER draw's own alpha, never 0.0).
+    r->plant_alpha = -1.0f;
     rv_build_vp(r->vp);
     if (g_pal.n) rv_pal_from_palette(g_pal, r->pal);   // M3h D157: --palette
     else rv_palette(r->pal);
@@ -498,18 +502,46 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
     // (pip[5]/pip[6]) on top of the five every level builds; both use FS_lit
     // (fs[4]) with PIPE_FLAT's and PIPE_NOCULL's own cull/depth. Every other
     // level, and the tier probe (its look is zeroed), builds exactly the same 5.
+    // M3k D171: a TRANSP ALPHA profile (r.look.alpha) also adds PIPE_ALPHA
+    // (pip[7]) — FS_dither with blending on and depth writes off — and its
+    // depth pre-pass PIPE_ALPHA_Z (pip[8]), so n is 9.
+    // In the shipped profiles alpha comes with lit (L4), so this is the only
+    // combination reached; L1-L3 and the default keep n = 5.
     u32 n = r.look.lit ? 7u : 5u;
-    VkGraphicsPipelineCreateInfo ci[7];
+    if (r.look.alpha) n = 9u;
+    VkGraphicsPipelineCreateInfo ci[9];
     memset(ci, 0, sizeof ci);
-    PipeParts parts[7];
-    u32 fs_idx[7] = {0, 0, 1, 2, 3, 4, 4};
-    VkCullModeFlags cull[7] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+    PipeParts parts[9];
+    u32 fs_idx[9] = {0, 0, 1, 2, 3, 4, 4, 2, 2};   // [7] and [8] reuse FS_dither, as PIPE_DITHER does
+    VkCullModeFlags cull[9] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
-                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE};
-    bool depth[7] = {true, true, true, true, false, true, true};
+                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT,
+                               VK_CULL_MODE_BACK_BIT};
+    bool depth[9] = {true, true, true, true, false, true, true, true, true};   // [7] test+write; write turned off below
     for (u32 i = 0; i < n; i++)
         fill_pipe_ci(r, &ci[i], r.fs[fs_idx[i]], VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, cull[i], depth[i], w, h, &parts[i]);
-    VkPipeline created[7];
+    if (r.look.alpha) {
+        // D171: PIPE_ALPHA keeps PIPE_DITHER's depth test but turns the depth
+        // write OFF (a see-through object drawn last must not occlude what is
+        // behind it on a later frame's reuse, and must not change the depth the
+        // other draws tested against) and turns colour blending ON with the
+        // standard equation: colour SRC_ALPHA / ONE_MINUS_SRC_ALPHA / ADD, alpha
+        // ONE / ONE_MINUS_SRC_ALPHA / ADD. fill_pipe_ci already wired ci[7] to
+        // parts[7]'s ds and ba (ADD ops, full colourWriteMask), so touching only
+        // these fields leaves every other pipeline byte-for-byte as it was.
+        parts[7].ds.depthWriteEnable = VK_FALSE;
+        VkPipelineColorBlendAttachmentState& ba = parts[7].ba;
+        ba.blendEnable = VK_TRUE;
+        ba.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        // Review fix: PIPE_ALPHA_Z writes depth only (colour mask 0), so after it
+        // the depth buffer holds each pixel's nearest see-through surface and
+        // PIPE_ALPHA's LESS_OR_EQUAL test rejects every face behind it.
+        parts[8].ba.colorWriteMask = 0;
+    }
+    VkPipeline created[9];
     memset(created, 0, sizeof created);
     rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, n, ci, 0, created));
     for (u32 i = 0; i < n; i++) r.pip[i] = created[i];
@@ -1461,6 +1493,7 @@ static void setup_resources(RendCtx* r) {
     u64 p1 = now_us();
     r->pipe_ms = (float)(p1 - p0) / 1000.0f;
     if (r->look.lit) n_pipes = 7;                    // the two lit twins were built too
+    if (r->look.alpha) n_pipes = 9;                  // M3k D171: PIPE_ALPHA and PIPE_ALPHA_Z were built too
     RV_LOGF("shaders=%u pipelines=%u pipeline_ms=%.3f", n_shaders, n_pipes, (double)r->pipe_ms);
 
     VkCommandBufferAllocateInfo cba;
@@ -1531,7 +1564,9 @@ void r_shutdown(RendCtx& r) {
     rv_destroy_image(r, r.tex, r.tex_mem);
     if (r.dpool) r.api.DestroyDescriptorPool(r.dev, r.dpool, 0);
     if (r.dsl) r.api.DestroyDescriptorSetLayout(r.dev, r.dsl, 0);
-    for (u32 i = 0; i < 7; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
+    // M3k D171: pip[7]/pip[8] are PIPE_ALPHA and PIPE_ALPHA_Z, built only when
+    // look.alpha; the null guard keeps the non-alpha path a no-op over them.
+    for (u32 i = 0; i < 9; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
     if (r.playout) r.api.DestroyPipelineLayout(r.dev, r.playout, 0);
     // M3i D162: destroy whatever was created (fs[4]/pip[5]/pip[6] under L4, else
     // zero); the null guard makes the non-lit path a no-op over the extra slots.
@@ -1574,4 +1609,10 @@ void r_set_pal_shift(RendCtx& r, u32 n) { r.pal_shift = n; }
 // (1 - pc.params.y), and draw_one passes pc.params.y = 1 only when this is set
 // (0.0 otherwise), so a non-plant L4 frame draws exactly as it otherwise would.
 void r_set_key_off(RendCtx& r, bool on) { r.plant_key_off = on; }
+// M3k D173 (debug): the alpha-off plant and the alpha-override. r_set_alpha_off
+// makes render_frame draw PIPE_DITHER draws the M3j way even under a TRANSP
+// ALPHA profile (draw_one checks plant_alpha_off, r_draw too); r_set_alpha_override
+// makes draw_one push this alpha for a PIPE_DITHER draw on either path.
+void r_set_alpha_off(RendCtx& r, bool on) { r.plant_alpha_off = on; }
+void r_set_alpha_override(RendCtx& r, float a) { r.plant_alpha = a; }
 void r_get_vp(RendCtx& r, float out[16]) { for (u32 i = 0; i < 16; i++) out[i] = r.vp[i]; }
