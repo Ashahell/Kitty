@@ -916,3 +916,7 @@
 ## [2026-12-17] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-17-main-push-48c740e.md
+
+## [2026-12-17] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-17-m3j-l4-point-lights-prompt.md
