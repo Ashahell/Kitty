@@ -83,6 +83,10 @@ bool look_resolve(const LookProfile& p, LookTier tier, u32 win_w, u32 win_h, Loo
     return true;
 }
 
+bool look_is_lit(const LookProfile& p) {
+    return p.colour == LOOK_COL_TRUE && p.shade == LOOK_SHADE_PIXEL_LIGHT;
+}
+
 u64 look_hash(const LookProfile& p) {
     u64 h = LOOK_FNV_OFFSET;
     // The grammar's order (D145), field values only: the fixed name bytes

@@ -28,7 +28,17 @@ struct PushData { float model[16]; float tint[4]; float params[4]; };
 
 static void draw_one(RendCtx& r, const RDraw& d) {
     u8 pipe = (u8)(d.pipe & 7u);
-    VkPipeline p = r.pip[pipe];
+    // M3i D162: under an L4 (lit) profile the flat and no-cull draws light per
+    // pixel through their lit twin (PIPE_LIT_FLAT / PIPE_LIT_NOCULL); every other
+    // draw binds exactly what it binds today. A scene's RDraw::pipe never holds
+    // PIPE_LIT_*, so this only ever remaps PIPE_FLAT/PIPE_NOCULL onto FS_lit's
+    // pipelines; TEX, DITHER and UI keep their base ones.
+    u8 bind = pipe;
+    if (r.look.lit) {
+        if (pipe == PIPE_FLAT) bind = (u8)PIPE_LIT_FLAT;
+        else if (pipe == PIPE_NOCULL) bind = (u8)PIPE_LIT_NOCULL;
+    }
+    VkPipeline p = r.pip[bind];
     if (!p) return;
     if (p != r.cur_pipe) {
         r.api.CmdBindPipeline(r.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
@@ -42,7 +52,7 @@ static void draw_one(RendCtx& r, const RDraw& d) {
     pc.tint[2] = 1.0f;
     pc.tint[3] = d.alpha > 0.0f ? d.alpha : 1.0f;
     pc.params[0] = d.w;
-    pc.params[1] = 0.0f;
+    pc.params[1] = r.plant_key_off ? 1.0f : 0.0f;   // M3i D163: key-off plant only, else 0.0
     pc.params[2] = pipe == PIPE_UI ? 1.0f : 0.0f;
     pc.params[3] = 0.0f;
     r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,

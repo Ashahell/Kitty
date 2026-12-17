@@ -12,7 +12,12 @@ using i64 = int64_t;
 
 struct RVert { float p[3]; float q[3]; u8 c[4]; float uv[2]; };
 struct RDraw { u32 first; u32 count; u32 key; u8 pipe; u8 pad[3]; float w; float alpha; };
-enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4 };
+// M3i D162: PIPE_LIT_FLAT/PIPE_LIT_NOCULL are the L4 lit twins of PIPE_FLAT and
+// PIPE_NOCULL. They are internal indices only: a scene's RDraw::pipe never holds
+// them; draw_one maps PIPE_FLAT/PIPE_NOCULL onto the lit twin when the look is
+// lit, and everything else (TEX, DITHER, UI) keeps its own base pipeline.
+enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4,
+       PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6 };
 
 struct RScene {
     RVert* verts;
@@ -84,8 +89,12 @@ struct RendCtx {
     VkImageView tex_view;
 
     VkShaderModule vs;
-    VkShaderModule fs[4];
-    VkPipeline pip[5];
+    // M3i D162: fs[0..3] are the five base textures (FS_flat, FS_tex, FS_dither,
+    // FS_ui) that every level loads; fs[4] is FS_lit, loaded only for an L4
+    // profile (look.lit). pip[0..4] are the five base pipelines that every level
+    // builds; pip[5]/pip[6] are the L4 lit twins, built only when look.lit.
+    VkShaderModule fs[5];
+    VkPipeline pip[7];
 
     VkBuffer vbuf, ibuf, ubuf, rbuf, sbuf;
     VkDeviceMemory vmem, imem, umem, rmem, smem;
@@ -127,6 +136,7 @@ struct RendCtx {
     bool plant_bad_copy;
     bool plant_bad_present;
     u32 pal_shift;     // D158 (debug): add this to every vertex's palette byte
+    bool plant_key_off; // D163 (debug): FS_lit drops the key term (ambient only)
     bool force_fifo;   // --force-fifo (debug): skip the IMMEDIATE upgrade
     VkSemaphore bad_sem;
 };
@@ -144,6 +154,10 @@ void r_set_plant_bad_copy(RendCtx&, bool);
 void r_set_plant_bad_present(RendCtx&, bool);
 // M3h D158 (debug): the palette-index shift applied to the vertex copy.
 void r_set_pal_shift(RendCtx&, u32);
+// M3i D163 (debug): the key-off plant — FS_lit multiplies its key term by
+// (1 - pc.params.y), and draw_one sets pc.params.y = 1 only under this plant, so
+// a non-plant frame passes 0.0 and draws exactly as it otherwise would.
+void r_set_key_off(RendCtx&, bool);
 // M3h D157: the loaded palette, handed to init before the first image exists.
 void r_set_palette(const LookPalette&);
 void r_set_force_fifo(bool);

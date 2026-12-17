@@ -9,6 +9,7 @@ layout(location = 0) flat out uint vPal;
 layout(location = 1) out vec2 vUv;
 layout(location = 2) out float vShade;
 layout(location = 3) out float vUi;
+layout(location = 4) out vec3 vWorld;   // M3i D161: the world position, for FS_lit's normal
 
 layout(set = 0, binding = 0) uniform Ubo {
     mat4 vp;
@@ -35,4 +36,5 @@ void main() {
     vShade = float(aCol.y) / 255.0;
     vUv = aUv;
     vUi = pc.params.z;
+    vWorld = (pc.model * vec4(p, 1.0)).xyz;   // M3i D161: world position (UI ignores it)
 }

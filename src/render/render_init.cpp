@@ -131,7 +131,14 @@ static RendCtx* ctx_alloc(Alloc a) {
     void* mem = a(sizeof(RendCtx));
     if (!mem) return 0;
     RendCtx* r = (RendCtx*)mem;
+    // M3i D160: RenderLook now carries a defaulted member, so -Wclass-memaccess
+    // calls the memset "suspicious"; the zeroing is still correct (RendCtx stays
+    // trivially copyable) and is the off-stack zeroing M3g chose for its ~1.3 MB
+    // readback. Suppress exactly here.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wclass-memaccess"
     memset(r, 0, sizeof(RendCtx));
+#pragma GCC diagnostic pop
     r->alloc = a;
     rv_build_vp(r->vp);
     if (g_pal.n) rv_pal_from_palette(g_pal, r->pal);   // M3h D157: --palette
@@ -487,19 +494,25 @@ static void fill_pipe_ci(RendCtx& r, VkGraphicsPipelineCreateInfo* ci, VkShaderM
 }
 
 void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
-    VkGraphicsPipelineCreateInfo ci[5];
+    // M3i D162: only an L4 profile (r.look.lit) adds the two lit twin pipelines
+    // (pip[5]/pip[6]) on top of the five every level builds; both use FS_lit
+    // (fs[4]) with PIPE_FLAT's and PIPE_NOCULL's own cull/depth. Every other
+    // level, and the tier probe (its look is zeroed), builds exactly the same 5.
+    u32 n = r.look.lit ? 7u : 5u;
+    VkGraphicsPipelineCreateInfo ci[7];
     memset(ci, 0, sizeof ci);
-    PipeParts parts[5];
-    u32 fs_idx[5] = {0, 0, 1, 2, 3};
-    VkCullModeFlags cull[5] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
-                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE};
-    bool depth[5] = {true, true, true, true, false};
-    for (u32 i = 0; i < 5; i++)
+    PipeParts parts[7];
+    u32 fs_idx[7] = {0, 0, 1, 2, 3, 4, 4};
+    VkCullModeFlags cull[7] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE};
+    bool depth[7] = {true, true, true, true, false, true, true};
+    for (u32 i = 0; i < n; i++)
         fill_pipe_ci(r, &ci[i], r.fs[fs_idx[i]], VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, cull[i], depth[i], w, h, &parts[i]);
-    VkPipeline created[5];
+    VkPipeline created[7];
     memset(created, 0, sizeof created);
-    rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, 5, ci, 0, created));
-    for (u32 i = 0; i < 5; i++) r.pip[i] = created[i];
+    rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, n, ci, 0, created));
+    for (u32 i = 0; i < n; i++) r.pip[i] = created[i];
 }
 
 typedef struct { VkImage img; VkBuffer buf; } ProbeRec;
@@ -991,7 +1004,11 @@ static RendCtx g_probe_ctx = {};
 static bool probe_render_device(VkApi& api, VkInstance inst, VkPhysicalDevice phys,
                                 Alloc a, u32 plant_px, GoldenImg* out) {
     RendCtx& tmp = g_probe_ctx;
+    // M3i D160: see ctx_alloc — correct zeroing of a trivially-copyable context.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wclass-memaccess"
     memset(&tmp, 0, sizeof tmp);
+#pragma GCC diagnostic pop
     tmp.alloc = a;
     tmp.api = api;
     tmp.phys = phys;
@@ -1433,12 +1450,17 @@ static void setup_resources(RendCtx* r) {
     r->fs[1] = load_shader(*r, "FS_tex");
     r->fs[2] = load_shader(*r, "FS_dither");
     r->fs[3] = load_shader(*r, "FS_ui");
+    // M3i D162: only an L4 profile (look.lit) also loads FS_lit; every other
+    // level loads the same five shaders it always did, before the first frame.
+    u32 n_shaders = 5, n_pipes = 5;
+    if (r->look.lit) { r->fs[4] = load_shader(*r, "FS_lit"); n_shaders = 6; }
 
     u64 p0 = now_us();
     rv_create_pipelines(*r, r->look.w, r->look.h);   // the viewport takes the internal size
     u64 p1 = now_us();
     r->pipe_ms = (float)(p1 - p0) / 1000.0f;
-    RV_LOGF("shaders=5 pipelines=5 pipeline_ms=%.3f", (double)r->pipe_ms);
+    if (r->look.lit) n_pipes = 7;                    // the two lit twins were built too
+    RV_LOGF("shaders=%u pipelines=%u pipeline_ms=%.3f", n_shaders, n_pipes, (double)r->pipe_ms);
 
     VkCommandBufferAllocateInfo cba;
     memset(&cba, 0, sizeof cba);
@@ -1508,9 +1530,11 @@ void r_shutdown(RendCtx& r) {
     rv_destroy_image(r, r.tex, r.tex_mem);
     if (r.dpool) r.api.DestroyDescriptorPool(r.dev, r.dpool, 0);
     if (r.dsl) r.api.DestroyDescriptorSetLayout(r.dev, r.dsl, 0);
-    for (u32 i = 0; i < 5; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
+    for (u32 i = 0; i < 7; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
     if (r.playout) r.api.DestroyPipelineLayout(r.dev, r.playout, 0);
-    for (u32 i = 0; i < 4; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
+    // M3i D162: destroy whatever was created (fs[4]/pip[5]/pip[6] under L4, else
+    // zero); the null guard makes the non-lit path a no-op over the extra slots.
+    for (u32 i = 0; i < 5; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
     if (r.vs) r.api.DestroyShaderModule(r.dev, r.vs, 0);
     rv_destroy_buffer(r, r.vbuf, r.vmem);
     rv_destroy_buffer(r, r.ibuf, r.imem);
@@ -1527,7 +1551,11 @@ void r_shutdown(RendCtx& r) {
     if (r.dev) r.api.DestroyDevice(r.dev, 0);
     if (r.surf) pl_wsi_destroy_surface(*r_plat(), r.inst, r.surf);
     if (r.inst) r.api.DestroyInstance(r.inst, 0);
+    // M3i D160: see ctx_alloc — correct zeroing of a trivially-copyable context.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wclass-memaccess"
     memset(&r, 0, sizeof r);
+#pragma GCC diagnostic pop
 }
 
 const char* r_device_name(RendCtx& r) { return r.props.deviceName; }
@@ -1540,4 +1568,9 @@ void r_set_scene(RendCtx& r, const RScene* s) { r.scene = s; }
 void r_set_plant_bad_copy(RendCtx& r, bool on) { r.plant_bad_copy = on; }
 void r_set_plant_bad_present(RendCtx& r, bool on) { r.plant_bad_present = on; }
 void r_set_pal_shift(RendCtx& r, u32 n) { r.pal_shift = n; }
+
+// M3i D163: the key-off plant. FS_lit multiplies its key term by
+// (1 - pc.params.y), and draw_one passes pc.params.y = 1 only when this is set
+// (0.0 otherwise), so a non-plant L4 frame draws exactly as it otherwise would.
+void r_set_key_off(RendCtx& r, bool on) { r.plant_key_off = on; }
 void r_get_vp(RendCtx& r, float out[16]) { for (u32 i = 0; i < 16; i++) out[i] = r.vp[i]; }

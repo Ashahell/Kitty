@@ -43,6 +43,7 @@ struct Opts {
     const char* look;        // D152: a compiled .lookbin profile, or 0
     const char* palette;     // D157: a compiled .palbin palette, or 0
     int pal_shift;           // D158: debug-only palette-index plant (0 = off)
+    bool plant_key_off;      // D163: debug-only key-off plant (FS_lit ambient only)
 };
 
 static void usage(void) {
@@ -114,6 +115,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
         if (strcmp(a, "--plant-bad-probe") == 0) { o.plant_probe = true; continue; }
         if (strcmp(a, "--plant-no-demote") == 0) { o.plant_no_demote = true; continue; }
         if (strcmp(a, "--force-fifo") == 0) { o.force_fifo = true; continue; }
+        if (strcmp(a, "--plant-key-off") == 0) { o.plant_key_off = true; continue; }  // D163
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
         if (strcmp(a, "--probe-candidate") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
@@ -198,7 +200,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick) {
 #endif
 
 #ifndef KITTY_DEBUG
-    if (o.plant_copy || o.plant_present) {
+    if (o.plant_copy || o.plant_present || o.plant_key_off) {
         plat_log_raw("plant options are debug-only");
         return 2;
     }
@@ -323,6 +325,11 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     out->lk.pw = p.pix_pw;
     out->lk.ph = p.pix_ph;
     out->lk.linear = (p.upscale == LOOK_UP_LINEAR) ? 1 : 0;
+    // M3i D160: lit is 1 only for an L4 profile (COLOUR TRUE with SHADE
+    // PIXEL_LIGHT, art bible §2.1 "true colour (RGBA8, sRGB)" + "per-pixel: 1 key
+    // light"), else 0. The renderer builds the FS_lit twins (D162) only when lit
+    // is 1; L1-L3 keep the base five and stay byte-identical.
+    out->lk.lit = look_is_lit(p) ? 1 : 0;
     return true;
 }
 
@@ -333,8 +340,7 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // D152: --look is read and validated before any Vulkan object exists, so a
     // file that cannot be read or decoded never reaches the renderer. Without
     // --look the target stays the default and nothing else changes.
-    LookLoad loaded;
-    std::memset(&loaded, 0, sizeof loaded);
+    LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
     u32 look_level = 0;
     if (o.look) {
         if (!load_look_file(plat, o.look, &loaded)) {
@@ -346,8 +352,11 @@ struct LookLoad { LookProfile p; RenderLook lk; };
         r_set_look(loaded.lk);
     }
     const RenderLook& lk = r_look();
-    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s",
-         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest");
+    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u",
+         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit);
+    // D163: the key-off plant only has meaning with a lit (L4) profile; without
+    // --look, or with an L1-L3 profile, it is refused with usage (rc 2).
+    if (o.plant_key_off && !lk.lit) { usage(); pl_shutdown(plat, 2); return 2; }
     // D157: --palette is read and validated before any Vulkan object exists,
     // the way --look is. Art bible §11 E1 is the indexed levels' uniform
     // (L1-L3 only): a true-coloured profile (COLOUR TRUE) has none to fill, so
@@ -384,6 +393,7 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     if (o.plant_copy) r_set_plant_bad_copy(*r, true);
     if (o.plant_present) r_set_plant_bad_present(*r, true);
     if (o.pal_shift) r_set_pal_shift(*r, (u32)o.pal_shift);   // D158 (debug)
+    if (o.plant_key_off) r_set_key_off(*r, true);             // D163 (debug)
 
     RScene scene;
     m0_scene_build(plat_alloc_fn(plat), &scene);

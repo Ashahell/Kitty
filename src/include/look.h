@@ -165,6 +165,11 @@ bool look_resolve(const LookProfile&, LookTier, u32 win_w, u32 win_h, LookTarget
 // Separate from hash_state; nothing in World changes.
 u64 look_hash(const LookProfile&);
 
+// M3i D160: true only for a profile that lights per pixel in true colour
+// (COLOUR TRUE with SHADE PIXEL_LIGHT, art bible §2.1 L4). The engine sets
+// RenderLook::lit from it, and t-look checks it against the shipped profiles.
+bool look_is_lit(const LookProfile&);
+
 // ---------------------------------------------------------------------------
 // M3g D150: the compiled profile — a profile reaches the engine the way a
 // compiled room does (a host tool compiles the text, the engine validates the
@@ -285,7 +290,14 @@ bool pal_decode(const u8* in, u32 n, LookPalette* out);
 // the engine uses the M3f-and-earlier target, 320x256 square-pixel nearest,
 // so an unprofiled run is byte-identical to before.
 // ---------------------------------------------------------------------------
-struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; };
+// M3i D160: lit is 1 only when the loaded profile is COLOUR TRUE with SHADE
+// PIXEL_LIGHT (art bible §2.1 L4), else 0. The default target keeps it 0, so
+// an unprofiled run (and every L1-L3 profile) builds the same five pipelines it
+// always did; only an L4 profile adds the FS_lit twins (D162). The `= 0` default
+// lets every existing 5-value RenderLook literal stay as it was under
+// -Wmissing-field-initializers (g_look, t-look's blit rows); load_look_file sets
+// it explicitly from the profile.
+struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; };
 
 // The destination rectangle of the internal image inside a window of win_w by
 // win_h, and nothing else: one small pure function so the renderer and the

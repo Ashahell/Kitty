@@ -1102,6 +1102,22 @@ static void pal_record_refusals() {
           "D156: the exact-cap record decodes back to the M0 palette");
 }
 
+// ---------------------------------------------------------------------------
+// M3i D160/D164: look_is_lit, the rule the engine uses to set RenderLook::lit,
+// is true only for an L4 profile (COLOUR TRUE with SHADE PIXEL_LIGHT, art bible
+// §2.1), checked over each shipped profile parsed through look_parse_file (the
+// parsed profile is field-for-field what load_look_file's decode gives, as
+// round_trip above proves). No new HASH line.
+// ---------------------------------------------------------------------------
+static void lit_rule() {
+    for (u32 i = 0; i < 4u; i++) {
+        char msg[96];
+        bool want = (i == 3u);                    // only L4 (slot index 3) is lit
+        std::snprintf(msg, sizeof msg, "D160: L%u lit flag is %u", i + 1, want ? 1u : 0u);
+        check(look_is_lit(g_set.p[i]) == want, msg);
+    }
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -1117,6 +1133,7 @@ int main() {
     pal_m0();
     pal_m0_hi();
     pal_record_refusals();
+    lit_rule();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");
