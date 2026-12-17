@@ -19,6 +19,13 @@ struct RDraw { u32 first; u32 count; u32 key; u8 pipe; u8 pad[3]; float w; float
 enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4,
        PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6 };
 
+// M3j D166: one point light, in world units: a position (x, y, z), the radius
+// the light fades to nothing at (FS_lit's windowed falloff, D168), a linear rgb
+// and an intensity. Art bible v2a §2.1 gives L4 "1 key light + ≤ 4 point
+// lights", so four of these fit inside the scene and the profile picks how many
+// of them light a frame.
+struct RLight { float pos[3]; float radius; float rgb[3]; float intensity; };
+
 struct RScene {
     RVert* verts;
     u16* idx;
@@ -28,6 +35,11 @@ struct RScene {
     u32 ni;
     RDraw draws[64];
     u32 ndraw;
+    // D166: the scene's fixed point lights (at most LOOK_MAX_POINT_LIGHTS), and
+    // how many the scene actually carries. A scene with none leaves nlight 0
+    // and update_ubo lights with nothing.
+    RLight lights[4];
+    u32 nlight;
     DrawList dl;
 };
 
@@ -35,14 +47,27 @@ struct UboData {
     float vp[16];
     float pal[32][4];
     float params[4];
+    // D167: the point lights, in the std140 shape FS_lit declares
+    // (`vec4 lpos[4]; vec4 lcol[4]; vec4 lcount;`): the light's xyz and its
+    // radius, its linear rgb and its intensity, and the count actually in use
+    // in x. Only FS_lit reads these; every other shader declares the shorter
+    // prefix of this block, which std140 allows.
+    float lpos[4][4];
+    float lcol[4][4];
+    float lcount[4];
 };
 
 // M3h D155: the uniform's layout is the GLSL block's std140 one (mat4 vp,
 // 32 vec4 palette entries, vec4 params) and every shader reads it through the
 // same offsets, so a wrong struct here is a compile error, not a silent shift.
-static_assert(sizeof(UboData) == 592, "UboData is not the std140 size of the Ubo block");
+// M3j D167: the point-light block joins it at the tail (lpos at 592, lcol at
+// 656, lcount at 720, total 736). The three M3h asserts stay as they are.
+static_assert(sizeof(UboData) == 736, "UboData is not the std140 size of the Ubo block");
 static_assert(offsetof(UboData, pal) == 64, "UboData::pal is not at std140 offset 64");
 static_assert(offsetof(UboData, params) == 576, "UboData::params is not at std140 offset 576");
+static_assert(offsetof(UboData, lpos) == 592, "UboData::lpos is not at std140 offset 592");
+static_assert(offsetof(UboData, lcol) == 656, "UboData::lcol is not at std140 offset 656");
+static_assert(offsetof(UboData, lcount) == 720, "UboData::lcount is not at std140 offset 720");
 
 struct RendCtx {
     Alloc alloc;

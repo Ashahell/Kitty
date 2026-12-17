@@ -12,6 +12,12 @@ layout(set = 0, binding = 0) uniform Ubo {
     mat4 vp;
     vec4 pal[32];
     vec4 params;
+    // D167/D168: the point lights. A std140 block lets a shader declare a
+    // shorter prefix of a larger buffer, and the other five shaders keep their
+    // shorter block; only FS_lit names the point-light fields.
+    vec4 lpos[4];   // xyz = world position, w = the radius it fades to nothing at
+    vec4 lcol[4];   // rgb = linear colour, w = intensity
+    vec4 lcount;    // x = how many of the four to use, y..w 0
 } ubo;
 
 layout(push_constant) uniform Push {
@@ -51,5 +57,21 @@ void main() {
     // a non-plant frame multiplies the key term by 1.0 — exactly D161's formula.
     float key = max(dot(N, L), 0.0) * (1.0 - pc.params.y);
     vec3 lin = albedo * (AMBIENT + (1.0 - AMBIENT) * key);
+    // D168: the point lights, one diffuse term each. The count is a uniform, so
+    // the loop's trip count comes from the profile (D165/D167) and with
+    // ubo.lcount.x == 0 the body never runs and `lin` is exactly M3i's.
+    int n = int(ubo.lcount.x);
+    for (int i = 0; i < n; i++) {
+        vec3 d = ubo.lpos[i].xyz - vWorld;
+        float dist = length(d);
+        // The windowed inverse-square falloff: 1/d^2 scaled by a window that
+        // reaches 0 at the light's radius, so a fades smoothly to nothing
+        // instead of being cut off. f*f moreover makes the window's shape
+        // quadratic, keeping the falloff smooth at both ends.
+        float f = clamp(1.0 - pow(dist / ubo.lpos[i].w, 4.0), 0.0, 1.0);
+        float att = f * f / (dist * dist + 1.0);
+        lin += albedo * ubo.lcol[i].rgb *
+               (ubo.lcol[i].w * att * max(dot(N, d / max(dist, 1e-4)), 0.0));
+    }
     fragColor = vec4(linear_to_srgb(lin), 1.0);
 }

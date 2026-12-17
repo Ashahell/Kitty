@@ -330,6 +330,11 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // light"), else 0. The renderer builds the FS_lit twins (D162) only when lit
     // is 1; L1-L3 keep the base five and stay byte-identical.
     out->lk.lit = look_is_lit(p) ? 1 : 0;
+    // M3j D165: the profile's point count, 0 for every non-lit profile (L1-L3
+    // and an unprofiled run), so the point lights only ever appear on L4 and
+    // only as many as the profile asks for (art bible §2.3's "point lights down
+    // to 1" cut). update_ubo caps the scene's lights by it (D167).
+    out->lk.points = (u8)look_point_lights(p);
     return true;
 }
 
@@ -352,8 +357,8 @@ struct LookLoad { LookProfile p; RenderLook lk; };
         r_set_look(loaded.lk);
     }
     const RenderLook& lk = r_look();
-    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u",
-         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit);
+    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u points=%u",
+         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit, lk.points);
     // D163: the key-off plant only has meaning with a lit (L4) profile; without
     // --look, or with an L1-L3 profile, it is refused with usage (rc 2).
     if (o.plant_key_off && !lk.lit) { usage(); pl_shutdown(plat, 2); return 2; }

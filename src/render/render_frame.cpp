@@ -14,6 +14,39 @@ static void update_ubo(RendCtx& r) {
     u->params[1] = 0.0f;
     u->params[2] = 0.0f;
     u->params[3] = 0.0f;
+    // M3j D167: the point lights. The number in use is the smaller of the
+    // scene's lights and the profile's count, and 0 for a profile that does not
+    // light per pixel (L1-L3, and an unprofiled run) or for no scene at all —
+    // art bible v2a §2.3's cut, applied on the host. The first n entries come
+    // from the scene and every other entry is zeroed, so a shader that reads
+    // past the count reads a dead light, never a stale one. FS_lit loops only
+    // `lcount.x` times, so with n == 0 it adds nothing and the frame is
+    // byte-identical to M3i's (D168).
+    u32 n = 0;
+    if (r.look.lit && r.scene) {
+        u32 have = r.scene->nlight < 4u ? r.scene->nlight : 4u;
+        u32 want = r.look.points < LOOK_MAX_POINT_LIGHTS ? r.look.points : LOOK_MAX_POINT_LIGHTS;
+        n = have < want ? have : want;
+    }
+    for (u32 i = 0; i < 4u; i++) {
+        for (u32 c = 0; c < 4u; c++) {
+            u->lpos[i][c] = 0.0f;
+            u->lcol[i][c] = 0.0f;
+        }
+    }
+    for (u32 i = 0; i < n; i++) {
+        const RLight& L = r.scene->lights[i];
+        u->lpos[i][0] = L.pos[0];
+        u->lpos[i][1] = L.pos[1];
+        u->lpos[i][2] = L.pos[2];
+        u->lpos[i][3] = L.radius;
+        u->lcol[i][0] = L.rgb[0];
+        u->lcol[i][1] = L.rgb[1];
+        u->lcol[i][2] = L.rgb[2];
+        u->lcol[i][3] = L.intensity;
+    }
+    for (u32 c = 0; c < 4u; c++) u->lcount[c] = 0.0f;
+    u->lcount[0] = (float)n;
 }
 
 static void identity(float* m) {

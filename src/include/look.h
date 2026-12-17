@@ -170,6 +170,14 @@ u64 look_hash(const LookProfile&);
 // RenderLook::lit from it, and t-look checks it against the shipped profiles.
 bool look_is_lit(const LookProfile&);
 
+// M3j D165: the number of point lights this profile lights with, 0..4
+// (LOOK_MAX_POINT_LIGHTS is art bible §2.1's "≤ 4 point lights"), and 0 for
+// every profile that does not light per pixel. Art bible v2a §2.3 cuts "point
+// lights down to 1" when L4 misses its frame budget, so the count comes from
+// the profile rather than the scene. The engine copies it into
+// RenderLook::points, and update_ubo caps the scene's lights by it.
+u32 look_point_lights(const LookProfile& p);
+
 // ---------------------------------------------------------------------------
 // M3g D150: the compiled profile — a profile reaches the engine the way a
 // compiled room does (a host tool compiles the text, the engine validates the
@@ -297,7 +305,12 @@ bool pal_decode(const u8* in, u32 n, LookPalette* out);
 // lets every existing 5-value RenderLook literal stay as it was under
 // -Wmissing-field-initializers (g_look, t-look's blit rows); load_look_file sets
 // it explicitly from the profile.
-struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; };
+// M3j D165: points is the profile's LIGHTS enhanced value (0..4) for a lit
+// profile and 0 for everything else, set by load_look_file from
+// look_point_lights; like `lit` it defaults to `= 0`, so an unprofiled run and
+// every L1-L3 profile light with no point lights and render exactly as they did
+// without it. update_ubo caps the scene's lights by it (D167).
+struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; };
 
 // The destination rectangle of the internal image inside a window of win_w by
 // win_h, and nothing else: one small pure function so the renderer and the

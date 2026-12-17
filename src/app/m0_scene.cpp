@@ -13,6 +13,21 @@ static const u8 kFace[6][4] = {
 };
 static const u8 kShade[6] = { 235, 110, 165, 195, 215, 150 };
 
+// M3j D166: the four point lights of the M0 room, in world units, one entry per
+// art bible §2.1's "≤ 4 point lights" — pos (x, y, z), radius, linear rgb and
+// intensity. One light sits over each quarter of the 16x10 room at z 1.5:
+// warm, cool, green and magenta. The room's geometry, draw
+// list and animation are unchanged, so a frame without point lights is
+// byte-identical to M3i's (the count comes from the profile, D165/D167).
+// FS_lit's falloff zeroes a light at its radius (D168), so the radius is the
+// light's reach, not just a hint.
+static const RLight k_lights[4] = {
+    { { 4.0f, 3.0f, 1.5f }, 4.0f, { 1.0f, 0.6f, 0.3f }, 1.0f },
+    { { 12.0f, 3.0f, 1.5f }, 4.0f, { 0.3f, 0.6f, 1.0f }, 1.0f },
+    { { 4.0f, 8.0f, 1.5f }, 4.0f, { 0.4f, 1.0f, 0.5f }, 1.0f },
+    { { 12.0f, 8.0f, 1.5f }, 4.0f, { 1.0f, 0.4f, 0.8f }, 1.0f }
+};
+
 static void vtx(RScene& s, float px, float py, float pz, float qx, float qy, float qz,
                 u8 pal, u8 shade, float u, float v) {
     if (s.nv >= s.capv) return;
@@ -205,6 +220,12 @@ void m0_scene_build(Alloc a, RScene* s) {
     u32 fui = s->ni;
     quad_ui(*s, -0.98f, -0.30f, -0.98f, -0.86f, 7);
     draw_rec(*s, PIPE_UI, 0xFFFFFFFFu, fui, s->ni - fui, 0.0f, 1.0f);
+
+    // D166: the four fixed point lights, copied out of the table above. This is
+    // the scene's whole supply: how many of them light a frame is the profile's
+    // call (D165/D167), so an L4 profile with `LIGHTS 1 0` uses none of them.
+    for (u32 i = 0; i < 4u; i++) s->lights[i] = k_lights[i];
+    s->nlight = 4u;
 
     s->dl.items = s->ndraw;
 }

@@ -781,7 +781,8 @@ static void write_descriptors(RendCtx& r) {
     memset(&bi, 0, sizeof bi);
     bi.buffer = r.ubuf;
     bi.offset = 0;
-    bi.range = sizeof(UboData);   // M3h D155: 592 bytes with the 32-entry palette
+    bi.range = sizeof(UboData);   // M3h D155: 592 bytes with the 32-entry palette;
+    // M3j D167: 736 with the point-light block appended (lpos/lcol/lcount)
     VkDescriptorImageInfo ii;
     memset(&ii, 0, sizeof ii);
     ii.sampler = r.samp;

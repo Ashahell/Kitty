@@ -1118,6 +1118,36 @@ static void lit_rule() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// M3j D165/D169: look_point_lights — the count of point lights a profile lights
+// with. It is the profile's LIGHTS enhanced value for a profile that lights per
+// pixel and 0 for everything else (art bible v2a §2.3's "point lights down to
+// 1" cut, applied on the host), which is what the engine copies into
+// RenderLook::points and what update_ubo caps the scene's lights by.
+// ---------------------------------------------------------------------------
+static void point_rule() {
+    for (u32 i = 0; i < 4u; i++) {
+        char msg[96];
+        u32 want = (i == 3u) ? 4u : 0u;           // only L4 has LIGHTS 1 4
+        std::snprintf(msg, sizeof msg, "D165: L%u look_point_lights is %u", i + 1, want);
+        check(look_point_lights(g_set.p[i]) == want, msg);
+    }
+    // The count follows the profile, not the level: a lit profile with no point
+    // lights lights with none, and one with two lights with two.
+    LookProfile zero = g_set.p[3];
+    zero.light_points = 0u;
+    check(look_point_lights(zero) == 0u, "D165: a lit profile with LIGHTS 1 0 has no point lights");
+    LookProfile two = g_set.p[3];
+    two.light_points = 2u;
+    check(look_point_lights(two) == 2u, "D165: a lit profile with LIGHTS 1 2 has two point lights");
+    // ... and a profile that does not light per pixel has none whatever its
+    // LIGHTS line says: look_is_lit is the gate (this is what the parser refuses
+    // anyway — look_check refuses nonzero lights without SHADE PIXEL_LIGHT).
+    LookProfile pal = g_set.p[2];                 // L3: palette, Gouraud dithered
+    pal.light_points = 4u;
+    check(look_point_lights(pal) == 0u, "D165: a non-lit profile has no point lights");
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -1134,6 +1164,7 @@ int main() {
     pal_m0_hi();
     pal_record_refusals();
     lit_rule();
+    point_rule();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");

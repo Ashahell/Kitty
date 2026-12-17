@@ -87,6 +87,13 @@ bool look_is_lit(const LookProfile& p) {
     return p.colour == LOOK_COL_TRUE && p.shade == LOOK_SHADE_PIXEL_LIGHT;
 }
 
+// D165: the profile's point count, and 0 for a profile that does not light per
+// pixel at all (art bible §2.3's cut, and L1-L3 which never had lights).
+u32 look_point_lights(const LookProfile& p) {
+    if (!look_is_lit(p)) return 0;
+    return p.light_points;
+}
+
 u64 look_hash(const LookProfile& p) {
     u64 h = LOOK_FNV_OFFSET;
     // The grammar's order (D145), field values only: the fixed name bytes
