@@ -964,3 +964,7 @@
 ## [2026-12-17] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-17-main-push-39796be.md
+
+## [2026-12-17] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-17-m3l-l4-soft-fog-prompt.md
