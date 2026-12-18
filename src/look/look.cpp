@@ -110,6 +110,36 @@ bool look_fog(const LookProfile& p) {
     return look_is_lit(p) && (p.fx & LOOK_FX_FOG) != 0;
 }
 
+// D184: the player's graphics settings lower the profile, never raise it
+// (owner decision 2026-12-18). The three steps are art bible v2a §2.3's cut
+// ladder applied to a loaded profile, in the order §2.3 lists them, and each
+// one only ever clears or shrinks a value:
+//
+//   fog 0    "bloom and fog" is §2.3's first cut and the two travel together,
+//            so both FX bits go; POOLS is not in that cut and stays.
+//   points   "point lights down to 1": the profile's count and the setting's,
+//            whichever is smaller, so a profile with fewer lights than the
+//            setting asks for keeps them.
+//   reduced  "internal resolution down to 480x384": the baseline side only,
+//            and only for a WINDOW profile, because RES ENH WINDOW is a cap
+//            rather than a size (§2.1: the tier changes resolution only).
+//
+// Every step is a min or a mask, so a default Settings (fog 1, points 4,
+// full) leaves any profile byte-identical, and an unprofiled run — which has
+// no LookProfile to lower — never calls this.
+void look_apply_settings(LookProfile* p, const Settings& s) {
+    if (!p) return;
+    if (s.fog == 0) {
+        u32 fx = (u32)(p->fx & ~(u32)(LOOK_FX_FOG | LOOK_FX_BLOOM_ENH));
+        p->fx = fx;
+    }
+    if ((u32)s.points < p->light_points) p->light_points = s.points;
+    if (s.res == SET_RES_REDUCED && p->res_kind == LOOK_RES_WINDOW) {
+        p->base_w = p->base_w * 3u / 4u;          // 640 -> 480 (§2.3 step 3)
+        p->base_h = p->base_h * 3u / 4u;          // 512 -> 384
+    }
+}
+
 u64 look_hash(const LookProfile& p) {
     u64 h = LOOK_FNV_OFFSET;
     // The grammar's order (D145), field values only: the fixed name bytes

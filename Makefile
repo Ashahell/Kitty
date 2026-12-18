@@ -49,7 +49,7 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -140,6 +140,13 @@ build/linux/obj/look/%.o: src/look/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3n (D183): the settings module. ENGINE_SRC finds both of its TUs, so the
+# engine links settings.o (the pure parse) and settings_env.o (the one reader
+# of the variables, through pl_env_get). Same deterministic-core flags as look.
+build/linux/obj/settings/%.o: src/settings/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -203,6 +210,11 @@ build/linux-debug/obj/seq/%.o: src/seq/%.cpp
 
 # M3f (D149): the look module, linux-debug variant.
 build/linux-debug/obj/look/%.o: src/look/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3n (D183): the settings module, linux-debug variant.
+build/linux-debug/obj/settings/%.o: src/settings/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -292,6 +304,12 @@ build/aros/obj/seq/%.o: src/seq/%.cpp | aros-precheck
 
 # M3f (D149): the look module, AROS variant.
 build/aros/obj/look/%.o: src/look/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3n (D183): the settings module, AROS variant. settings_env.cpp is the one
+# TU that reads a variable: it calls pl_env_get, which on AROS is GetVar.
+build/aros/obj/settings/%.o: src/settings/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -480,6 +498,23 @@ build/tools/obj/look_parse.o: tools/look_parse.cpp tools/look_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
+# M3n (D183/D186): the settings module object for the host tests. Only
+# settings.cpp (the pure parse): settings_env.cpp needs the platform, and
+# t-settings links with no platform object, which is the point of the split.
+build/tests/obj/settings.o: src/settings/settings.cpp src/include/settings.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-settings.o: tests/t-settings.cpp src/include/settings.h src/include/look.h tools/look_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
+
+# M3n (D186): the settings test links settings.o, look.o and look_parse.o —
+# no platform object (D183), and no HASH line: settings never reach the sim.
+build/tests/t-settings: build/tests/t-settings.o build/tests/obj/settings.o build/tests/obj/look.o build/tools/obj/look_parse.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3h (D156): the .kpal grammar object and the kitty-pal tool, in
 # kitty-look's shape (pl_write_file through the platform object, the parser,
 # and the look module the record and its checks live in).
@@ -619,7 +654,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1213,6 +1248,17 @@ test-ubsan:
 	g++ build/tests-ubsan/t-look.o build/tests-ubsan/obj/look.o build/tests-ubsan/obj/look_parse.o \
 	    build/tests-ubsan/obj/pal_parse.o build/tests-ubsan/obj/fs.o -o build/tests-ubsan/t-look \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3n (D183/D186): the settings module and its test get the same UBSan job
+	# the look one does — the parse is pure string work and the test drives it
+	# through every accepted and refused value.
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/settings/settings.cpp \
+	    -o build/tests-ubsan/obj/settings.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
+	    -c tests/t-settings.cpp -o build/tests-ubsan/t-settings.o
+	g++ build/tests-ubsan/t-settings.o build/tests-ubsan/obj/settings.o build/tests-ubsan/obj/look.o \
+	    build/tests-ubsan/obj/look_parse.o -o build/tests-ubsan/t-settings \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
@@ -1220,6 +1266,7 @@ test-ubsan:
 	build/tests-ubsan/t-hub
 	build/tests-ubsan/t-seq
 	build/tests-ubsan/t-look
+	build/tests-ubsan/t-settings
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

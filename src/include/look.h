@@ -20,6 +20,7 @@
 // tools/look_parse), no allocation, no libm: kitty-lint's engine rules.
 #include <cstddef>
 #include "platform.h"
+#include "settings.h"
 
 // The look levels (art bible §2.1): Ch1..Ch4, and the hub's level.
 constexpr u32 LOOK_MAX_LEVEL = 4;
@@ -191,6 +192,22 @@ bool look_alpha_blend(const LookProfile& p);
 // lit, and an L4 profile whose FX line drops FOG renders exactly as it did
 // without the flag. The engine copies it into RenderLook::fog.
 bool look_fog(const LookProfile& p);
+
+// M3n D184: lowers p by the player's graphics settings (owner decision
+// 2026-12-18: L4 ships at its full profile and the player lowers it through
+// settings; a setting only ever lowers a look, never raises it, so L1-L3 keep
+// their style). The three settings are art bible v2a §2.3's cut ladder in the
+// player's hands:
+//   fog 0    clears FX FOG and FX BLOOM_ENH together (§2.3 cuts "bloom and
+//            fog" as one step; POOLS stays, art bible §4.1's energy budget);
+//   points   light_points becomes the smaller of the profile's and the
+//            setting's ("point lights down to 1");
+//   reduced  a WINDOW profile's RES BASE becomes three quarters on each side
+//            (640x512 -> 480x384, §2.3's third step). A FIXED profile keeps its
+//            size: its pixel grid is its style.
+// Nothing else changes, the name included: the profile a player lowers still
+// reports the chapter it belongs to.
+void look_apply_settings(LookProfile* p, const Settings& s);
 
 // ---------------------------------------------------------------------------
 // M3g D150: the compiled profile — a profile reaches the engine the way a

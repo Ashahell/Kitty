@@ -11,6 +11,7 @@
 #include "bench_internal.h"
 #include "m0_scene.h"
 #include "look.h"
+#include "settings.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
 
@@ -326,11 +327,18 @@ struct RunArgs {
 // enter it (RES BASE is the profile's own), so the internal size is passed.
 struct LookLoad { LookProfile p; RenderLook lk; };
 
-[[gnu::noinline]] static bool load_look_file(Plat& plat, const char* path, LookLoad* out) {
+[[gnu::noinline]] static bool load_look_file(Plat& plat, const char* path, const Settings& set, LookLoad* out) {
     Buf buf;
     if (!pl_read_file(plat, path, &buf) || buf.n < (size_t)LOOK_BIN_SIZE) return false;
     LookProfile p;
     if (!look_decode((const u8*)buf.data, (u32)buf.n, &p)) return false;
+    // M3n D185 (owner decision 2026-12-18): the player's graphics settings lower
+    // the profile after it is decoded and before it is resolved, so the target
+    // the renderer builds (and every `internal=`, `points=`, `fog=` number the
+    // look= line and the BENCH line print) already carries the lowered look.
+    // The settings only ever lower a field, so with no setting set this is a
+    // no-op and every frame stays byte-identical.
+    look_apply_settings(&p, set);
     LookTarget t;
     if (!look_resolve(p, LOOK_BASE, p.base_w, p.base_h, &t)) return false;
     out->p = p;
@@ -368,10 +376,19 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // D152: --look is read and validated before any Vulkan object exists, so a
     // file that cannot be read or decoded never reaches the renderer. Without
     // --look the target stays the default and nothing else changes.
+    // M3n D185 (owner decision 2026-12-18): the player's graphics settings, read
+    // once through the platform ENV API and logged once. They are applied to the
+    // profile in load_look_file; without --look there is no profile to lower, so
+    // an unprofiled run renders exactly as it did before, whatever the settings
+    // say. With no setting set the defaults leave every shipped profile alone.
+    Settings set;
+    settings_load(set, plat);
+    LOGF(plat, "settings fog=%u points=%u res=%s", (unsigned)set.fog, (unsigned)set.points,
+         set.res == SET_RES_REDUCED ? "reduced" : "full");
     LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
     u32 look_level = 0;
     if (o.look) {
-        if (!load_look_file(plat, o.look, &loaded)) {
+        if (!load_look_file(plat, o.look, set, &loaded)) {
             LOGF(plat, "look_refused path=%s", o.look);
             pl_shutdown(plat, 2);
             return 2;
