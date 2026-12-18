@@ -1031,3 +1031,7 @@
 - Updated: Game design v3
 - Updated: Open questions
 - Updated: M3 implementation status
+
+## [2026-12-18] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-18-m3n-graphics-settings-prompt.md
