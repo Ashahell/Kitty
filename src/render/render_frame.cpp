@@ -47,6 +47,23 @@ static void update_ubo(RendCtx& r) {
     }
     for (u32 c = 0; c < 4u; c++) u->lcount[c] = 0.0f;
     u->lcount[0] = (float)n;
+    // M3l D176: the fog, in FS_lit's `vec4 fogc; vec4 fogd;` tail. All eight
+    // floats are zeroed first, so a profile without FOG (and every profile that
+    // is not lit, and an unprofiled run) leaves fogc.w at 0 and FS_lit's fog
+    // branch never runs — exactly M3k's frame. With fog on and the scene's
+    // amount above 0, the colour and its amount go in fogc and the distances in
+    // fogd; a scene whose amount is 0 keeps the zeros.
+    for (u32 c = 0; c < 4u; c++) { u->fogc[c] = 0.0f; u->fogd[c] = 0.0f; }
+    if (r.look.fog && r.look.lit && r.scene && r.scene->fog.amount > 0.0f) {
+        u->fogc[0] = r.scene->fog.rgb[0];
+        u->fogc[1] = r.scene->fog.rgb[1];
+        u->fogc[2] = r.scene->fog.rgb[2];
+        u->fogc[3] = r.scene->fog.amount;
+        u->fogd[0] = r.scene->fog.d_near;
+        u->fogd[1] = r.scene->fog.d_far;
+        u->fogd[2] = 0.0f;
+        u->fogd[3] = 0.0f;
+    }
 }
 
 static void identity(float* m) {

@@ -353,6 +353,11 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // renderer builds PIPE_ALPHA and blends PIPE_DITHER draws only on L4; L1-L3
     // and an unprofiled run keep alpha 0 and draw exactly as they did.
     out->lk.alpha = look_alpha_blend(p) ? 1 : 0;
+    // M3l D175: fog is 1 for a lit profile whose FX line carries FOG (art bible
+    // §2.1's L4 "soft fog"), else 0. update_ubo only pushes the scene's fog when
+    // it is 1, so L1-L3, an unprofiled run and an L4 profile without FOG keep
+    // the fog floats zero and FS_lit's fog branch never runs.
+    out->lk.fog = look_fog(p) ? 1 : 0;
     return true;
 }
 
@@ -375,8 +380,8 @@ struct LookLoad { LookProfile p; RenderLook lk; };
         r_set_look(loaded.lk);
     }
     const RenderLook& lk = r_look();
-    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u points=%u alpha=%u",
-         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit, lk.points, lk.alpha);
+    LOGF(plat, "look=%u internal=%ux%u pixel=%u:%u upscale=%s lit=%u points=%u alpha=%u fog=%u",
+         look_level, lk.w, lk.h, lk.pw, lk.ph, lk.linear ? "linear" : "nearest", lk.lit, lk.points, lk.alpha, lk.fog);
     // D163: the key-off plant only has meaning with a lit (L4) profile; without
     // --look, or with an L1-L3 profile, it is refused with usage (rc 2).
     if (o.plant_key_off && !lk.lit) { usage(); pl_shutdown(plat, 2); return 2; }

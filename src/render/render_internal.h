@@ -37,6 +37,13 @@ enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 
 // of them light a frame.
 struct RLight { float pos[3]; float radius; float rgb[3]; float intensity; };
 
+// M3l D176: the scene's one fog setting, carried the way RLight is (a table in
+// m0_scene.cpp copied into the scene, read by update_ubo only when the profile
+// asks for fog). `rgb` is the fog colour as an sRGB constant, `amount` how much
+// of it a fully fogged pixel ends up as (0 = none), and `d_near`/`d_far` the
+// distances toward the viewer at which the fog starts and reaches `amount`.
+struct RFog { float rgb[3]; float amount; float d_near; float d_far; };
+
 struct RScene {
     RVert* verts;
     u16* idx;
@@ -51,6 +58,10 @@ struct RScene {
     // and update_ubo lights with nothing.
     RLight lights[4];
     u32 nlight;
+    // D176: the scene's fog. A scene with amount 0 (or a profile without the FX
+    // FOG bit) leaves the uniform's fog floats zero and FS_lit's fog branch
+    // never runs.
+    RFog fog;
     DrawList dl;
 };
 
@@ -66,6 +77,11 @@ struct UboData {
     float lpos[4][4];
     float lcol[4][4];
     float lcount[4];
+    // D176: the fog, in the std140 shape FS_lit declares (`vec4 fogc; vec4
+    // fogd;`): the fog colour's rgb with the amount in w, and the near/far
+    // distances in x/y. Only FS_lit reads them, like the light tail above.
+    float fogc[4];
+    float fogd[4];
 };
 
 // M3h D155: the uniform's layout is the GLSL block's std140 one (mat4 vp,
@@ -73,12 +89,15 @@ struct UboData {
 // same offsets, so a wrong struct here is a compile error, not a silent shift.
 // M3j D167: the point-light block joins it at the tail (lpos at 592, lcol at
 // 656, lcount at 720, total 736). The three M3h asserts stay as they are.
-static_assert(sizeof(UboData) == 736, "UboData is not the std140 size of the Ubo block");
+// M3l D176: the fog joins it after that (fogc at 736, fogd at 752, total 768).
+static_assert(sizeof(UboData) == 768, "UboData is not the std140 size of the Ubo block");
 static_assert(offsetof(UboData, pal) == 64, "UboData::pal is not at std140 offset 64");
 static_assert(offsetof(UboData, params) == 576, "UboData::params is not at std140 offset 576");
 static_assert(offsetof(UboData, lpos) == 592, "UboData::lpos is not at std140 offset 592");
 static_assert(offsetof(UboData, lcol) == 656, "UboData::lcol is not at std140 offset 656");
 static_assert(offsetof(UboData, lcount) == 720, "UboData::lcount is not at std140 offset 720");
+static_assert(offsetof(UboData, fogc) == 736, "UboData::fogc is not at std140 offset 736");
+static_assert(offsetof(UboData, fogd) == 752, "UboData::fogd is not at std140 offset 752");
 
 struct RendCtx {
     Alloc alloc;

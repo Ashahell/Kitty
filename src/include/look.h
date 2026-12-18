@@ -185,6 +185,13 @@ u32 look_point_lights(const LookProfile& p);
 // Like look_is_lit and look_point_lights it is the one place the rule lives.
 bool look_alpha_blend(const LookProfile& p);
 
+// M3l D175: true only for a lit profile that carries the FX FOG bit (art bible
+// §2.1's L4 "soft fog", listed first in §2.3's cut order). The fog lives in
+// FS_lit, so a profile that does not light per pixel never has it; L1-L3 are not
+// lit, and an L4 profile whose FX line drops FOG renders exactly as it did
+// without the flag. The engine copies it into RenderLook::fog.
+bool look_fog(const LookProfile& p);
+
 // ---------------------------------------------------------------------------
 // M3g D150: the compiled profile — a profile reaches the engine the way a
 // compiled room does (a host tool compiles the text, the engine validates the
@@ -322,7 +329,12 @@ bool pal_decode(const u8* in, u32 n, LookPalette* out);
 // from look_alpha_blend. Like `lit` and `points` it defaults to `= 0`, so an
 // unprofiled run and every L1-L3 profile build the pipelines they always did
 // and stay byte-identical; only a TRANSP ALPHA profile adds PIPE_ALPHA (D171).
-struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; u8 alpha = 0; };
+// M3l D175: fog is 1 only for a profile that lights per pixel and carries the FX
+// FOG bit (art bible §2.1's L4 "soft fog", §2.3's first cut), else 0, set by
+// load_look_file from look_fog. Like `lit`, `points` and `alpha` it defaults to
+// `= 0`, so an unprofiled run, every L1-L3 profile and an L4 profile without
+// FOG take no fog path at all and stay byte-identical.
+struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; u8 alpha = 0; u8 fog = 0; };
 
 // The destination rectangle of the internal image inside a window of win_w by
 // win_h, and nothing else: one small pure function so the renderer and the

@@ -18,6 +18,11 @@ layout(set = 0, binding = 0) uniform Ubo {
     vec4 lpos[4];   // xyz = world position, w = the radius it fades to nothing at
     vec4 lcol[4];   // rgb = linear colour, w = intensity
     vec4 lcount;    // x = how many of the four to use, y..w 0
+    // D176: the fog. fogc.rgb is the fog colour as an sRGB constant, fogc.w its
+    // amount (0 = no fog at all, the branch below never runs); fogd.x/y are the
+    // distances toward the viewer where the fog starts and reaches that amount.
+    vec4 fogc;
+    vec4 fogd;
 } ubo;
 
 layout(push_constant) uniform Push {
@@ -72,6 +77,16 @@ void main() {
         float att = f * f / (dist * dist + 1.0);
         lin += albedo * ubo.lcol[i].rgb *
                (ubo.lcol[i].w * att * max(dot(N, d / max(dist, 1e-4)), 0.0));
+    }
+    // D177: the soft fog of art bible §2.1, mixed in linear light before the
+    // sRGB conversion, so the colour moves the same way the palette does.
+    // `d` grows toward the viewer, so the far corner (small `d`) gets the most
+    // fog, nothing nearer than `d_near` is fogged, and the fog colour is an sRGB
+    // constant taken into linear light like the palette.
+    if (ubo.fogc.w > 0.0) {
+        float d = dot(vWorld, V);                         // distance toward the viewer
+        float t = clamp((ubo.fogd.x - d) / (ubo.fogd.x - ubo.fogd.y), 0.0, 1.0);
+        lin = mix(lin, srgb_to_linear(ubo.fogc.rgb), ubo.fogc.w * t);
     }
     fragColor = vec4(linear_to_srgb(lin), 1.0);
 }

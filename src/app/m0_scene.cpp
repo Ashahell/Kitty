@@ -28,6 +28,22 @@ static const RLight k_lights[4] = {
     { { 12.0f, 8.0f, 1.5f }, 4.0f, { 1.0f, 0.4f, 0.8f }, 1.0f }
 };
 
+// M3l D176: the M0 room's one fog setting, carried next to the lights and read
+// by update_ubo only when the profile carries the FX FOG bit (D175), so a
+// profile without it renders exactly as it did before. The values are the art
+// bible §2.1 "soft fog" placeholder the L4 test room will tune:
+//   rgb     the fog colour as an sRGB constant, a soft blue-grey (204, 194, 184
+//           in bytes: FS_lit takes it into linear light like the palette);
+//   amount  how much of the colour a fully fogged pixel ends up as — 0.45, so
+//           the far corner reads as fog but still keeps half its own colour;
+//   d_near  the distance toward the viewer below which nothing is fogged;
+//   d_far    the distance toward the viewer at which the fog reaches `amount`.
+// `d` in FS_lit is dot(vWorld, V) with V = normalize(1, 1, 2), so it grows
+// toward the viewer over the room's 0..16 by 0..10 footprint.
+static const RFog k_fog = {
+    { 0.72f, 0.76f, 0.80f }, 0.45f, 9.0f, 1.0f
+};
+
 static void vtx(RScene& s, float px, float py, float pz, float qx, float qy, float qz,
                 u8 pal, u8 shade, float u, float v) {
     if (s.nv >= s.capv) return;
@@ -226,6 +242,11 @@ void m0_scene_build(Alloc a, RScene* s) {
     // call (D165/D167), so an L4 profile with `LIGHTS 1 0` uses none of them.
     for (u32 i = 0; i < 4u; i++) s->lights[i] = k_lights[i];
     s->nlight = 4u;
+
+    // D176: the one fog setting, copied the way the lights are. Whether it
+    // reaches the uniform is the profile's call (D175), so this copy changes
+    // nothing for a profile without FOG.
+    s->fog = k_fog;
 
     s->dl.items = s->ndraw;
 }

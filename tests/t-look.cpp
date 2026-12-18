@@ -1175,6 +1175,33 @@ static void alpha_rule() {
     check(!look_alpha_blend(d), "D170: an L4 copy with TRANSP DITHER does not blend");
 }
 
+// ---------------------------------------------------------------------------
+// M3l D175/D178: look_fog — the rule the engine uses to set RenderLook::fog and
+// update_ubo uses to push the scene's fog into FS_lit's tail. It is true only
+// for a profile that lights per pixel AND carries the FX FOG bit (art bible
+// §2.1's L4 "soft fog", §2.3's first cut): the fog lives in FS_lit, so nothing
+// else can have it. Only L4 ships it today, and clearing the bit on an L4 copy
+// takes the fog away exactly as a profile that never had it — which is what
+// keeps L1-L3, the default frames and an L4 profile without FOG byte-identical.
+// No new HASH line.
+// ---------------------------------------------------------------------------
+static void fog_rule() {
+    for (u32 i = 0; i < 4u; i++) {
+        char msg[96];
+        bool want = (i == 3u);                    // only L4 is lit and carries FX FOG
+        std::snprintf(msg, sizeof msg, "D175: L%u look_fog is %u", i + 1, want ? 1u : 0u);
+        check(look_fog(g_set.p[i]) == want, msg);
+    }
+    // The bit, not the level: an L4 copy with LOOK_FX_FOG cleared has no fog...
+    LookProfile off = g_set.p[3];
+    off.fx = (u32)LOOK_FX_NONE;
+    check(!look_fog(off), "D175: an L4 copy with the FX FOG bit cleared has no fog");
+    // ... and one carrying FOG alone (no POOLS, no BLOOM_ENH) still has it.
+    LookProfile only = g_set.p[3];
+    only.fx = (u32)LOOK_FX_FOG;
+    check(look_fog(only), "D175: an L4 copy with fx = LOOK_FX_FOG alone fogs");
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -1193,6 +1220,7 @@ int main() {
     lit_rule();
     point_rule();
     alpha_rule();
+    fog_rule();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");

@@ -102,6 +102,14 @@ bool look_alpha_blend(const LookProfile& p) {
     return p.transp == LOOK_TR_ALPHA;
 }
 
+// D175: soft fog, art bible §2.1's L4 effect and §2.3's first cut. It is a lit
+// feature (the mix happens in FS_lit, after the point-light loop), so a profile
+// that does not light per pixel never has it; of the shipped profiles only L4
+// does, and only while its FX line carries FOG.
+bool look_fog(const LookProfile& p) {
+    return look_is_lit(p) && (p.fx & LOOK_FX_FOG) != 0;
+}
+
 u64 look_hash(const LookProfile& p) {
     u64 h = LOOK_FNV_OFFSET;
     // The grammar's order (D145), field values only: the fixed name bytes
