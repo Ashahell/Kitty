@@ -996,3 +996,7 @@
 ## [2026-12-18] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-18-main-push-60d05e0.md
+
+## [2026-12-18] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-18-engine-windowed-on-the-dell-at-m3l.md
