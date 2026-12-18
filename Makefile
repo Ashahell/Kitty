@@ -52,7 +52,8 @@ TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc b
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
-LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin
+LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
+             build/look/l4c1.lookbin build/look/l4c2.lookbin build/look/l4c3.lookbin
 # M3h (D156): the compiled palettes (data/pal/*.kpal -> build/pal/*.palbin).
 PAL_BINS := build/pal/m0.palbin
 

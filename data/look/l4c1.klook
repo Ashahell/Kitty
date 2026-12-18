@@ -1,0 +1,28 @@
+; l4c1.klook — the L4 Modern look, cut step 1 (art bible v2a §2.3): bloom and
+; fog. This file exists to be MEASURED, not to ship: it is L4 with only the
+; §2.3 cut lines changed, so the ladder (tests/perf/l4_ladder.sh) can time each
+; cut step of a slow L4 frame on lavapipe before the owner picks which step the
+; game ships with. Every other line, TRIS 17000 included, is data/look/l4.klook
+; unchanged, so nothing about the L4 look is cut but bloom and fog — §2.3's
+; "never cut readability". The steps are cumulative, so cut 1 is the base of
+; cuts 2 and 3.
+;
+; Step 1 cuts "bloom and fog" (§2.3), which is FOG and BLOOM_ENH from the FX
+; line; POOLS stays, because the cut order names bloom and fog, not the light
+; pools ("every clone costs light, so the light pools are the energy budget",
+; art bible §4.1). The point-light count and the internal resolution are L4's
+; until their own steps arrive (2: LIGHTS down to 1; 3: 480x384).
+LOOK 4 ModernCut1
+RES BASE 640x512
+RES ENH WINDOW 1920x1080
+PIXEL 1:1
+UPSCALE LINEAR
+COLOUR TRUE
+SHADE PIXEL_LIGHT
+TEX LINEAR 256
+TRANSP ALPHA
+SHADOW BLOB_AO
+AA NONE MSAA4
+LIGHTS 1 4
+FX POOLS
+TRIS 17000

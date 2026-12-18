@@ -1202,6 +1202,57 @@ static void fog_rule() {
     check(look_fog(only), "D175: an L4 copy with fx = LOOK_FX_FOG alone fogs");
 }
 
+// D181: the three L4 cut profiles (art bible §2.3 steps 1-3, cumulative). Each
+// must equal the shipped L4 in every field except the ones its cut names, so no
+// cut touches readability ("never cut readability", §2.3).
+struct CutRow { const char* path; const char* name; u32 points, w, h; };
+static const CutRow k_cut[] = {
+    { "data/look/l4c1.klook", "ModernCut1", 4, 640, 512 },
+    { "data/look/l4c2.klook", "ModernCut2", 1, 640, 512 },
+    { "data/look/l4c3.klook", "ModernCut3", 1, 480, 384 },
+};
+
+// The first field where a cut differs from L4, outside the fields cuts may
+// change (name, fx, light_points, base_w, base_h); nullptr when none does.
+static const char* cut_extra_field(const LookProfile& c, const LookProfile& l4) {
+#define CUT_SAME(f) if (c.f != l4.f) return #f
+    CUT_SAME(level); CUT_SAME(res_kind); CUT_SAME(enh_w); CUT_SAME(enh_h);
+    CUT_SAME(pix_pw); CUT_SAME(pix_ph); CUT_SAME(upscale); CUT_SAME(colour);
+    CUT_SAME(palette); CUT_SAME(shade); CUT_SAME(tex); CUT_SAME(tex_value);
+    CUT_SAME(transp); CUT_SAME(shadow); CUT_SAME(aa_base); CUT_SAME(aa_enh);
+    CUT_SAME(light_key); CUT_SAME(tris);
+#undef CUT_SAME
+    return nullptr;
+}
+
+static void cut_profiles() {
+    const LookProfile& l4 = g_set.p[3];
+    char msg[160];
+    for (const CutRow& r : k_cut) {
+        LookProfile c{};
+        bool ok = look_parse_file(r.path, &c);
+        std::snprintf(msg, sizeof msg, "D181: %s parses", r.path);
+        check(ok, msg);
+        if (!ok) continue;
+        std::snprintf(msg, sizeof msg, "D181: %s is level 4", r.path);
+        check(c.level == 4, msg);
+        const char* extra = cut_extra_field(c, l4);
+        if (extra) std::printf("  %s differs from l4 in %s\n", r.path, extra);
+        std::snprintf(msg, sizeof msg, "D181: %s equals l4 outside its cut fields", r.path);
+        check(extra == nullptr, msg);
+        std::snprintf(msg, sizeof msg, "D181: %s FX is POOLS only", r.path);
+        check(c.fx == LOOK_FX_POOLS, msg);
+        std::snprintf(msg, sizeof msg, "D181: %s has no fog", r.path);
+        check(!look_fog(c), msg);
+        std::snprintf(msg, sizeof msg, "D181: %s has %u point light(s)", r.path, r.points);
+        check(look_point_lights(c) == r.points, msg);
+        std::snprintf(msg, sizeof msg, "D181: %s RES BASE %ux%u", r.path, r.w, r.h);
+        check(c.base_w == r.w && c.base_h == r.h, msg);
+        std::snprintf(msg, sizeof msg, "D181: %s is named %s", r.path, r.name);
+        check(std::strcmp(c.name, r.name) == 0, msg);
+    }
+}
+
 int main() {
     bad_fixtures();
     shipped_profiles();
@@ -1221,6 +1272,7 @@ int main() {
     point_rule();
     alpha_rule();
     fog_rule();
+    cut_profiles();
 
     std::printf("t-look checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-look\n" : "PASS t-look\n");

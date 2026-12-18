@@ -1,0 +1,28 @@
+; l4c2.klook — the L4 Modern look, cut steps 1 and 2 (art bible v2a §2.3):
+; bloom and fog, then point lights down to 1. This file exists to be MEASURED,
+; not to ship: it is L4 with only the §2.3 cut lines changed, so the ladder
+; (tests/perf/l4_ladder.sh) can time each cut step of a slow L4 frame on
+; lavapipe before the owner picks which step the game ships with. Every other
+; line, TRIS 17000 included, is data/look/l4.klook unchanged, so nothing about
+; the L4 look is cut but the cuts §2.3 names — "never cut readability". The
+; steps are cumulative: cut 2 is cut 1 plus point lights down to 1.
+;
+; Step 1 cut FOG and BLOOM_ENH from the FX line (POOLS stays, art bible §4.1's
+; energy budget). Step 2 cuts "point lights down to 1" (§2.3), which is the
+; LIGHTS line's second value; the key light stays, because §2.1's top-left key
+; light is the shading rule of every level (§3.1) and the cut order never names
+; it. The internal resolution is still L4's 640x512 until step 3.
+LOOK 4 ModernCut2
+RES BASE 640x512
+RES ENH WINDOW 1920x1080
+PIXEL 1:1
+UPSCALE LINEAR
+COLOUR TRUE
+SHADE PIXEL_LIGHT
+TEX LINEAR 256
+TRANSP ALPHA
+SHADOW BLOB_AO
+AA NONE MSAA4
+LIGHTS 1 1
+FX POOLS
+TRIS 17000

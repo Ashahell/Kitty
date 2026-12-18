@@ -1,0 +1,16 @@
+; D182: the L4 cut ladder on AROS (art bible §2.3 steps 1-3).
+; Deploy into one directory (e.g. RAM:ladder/): kitty, spv/ (the six .spv
+; from build/spv/) and look/ (l4.lookbin, l4c1.lookbin, l4c2.lookbin,
+; l4c3.lookbin from build/look/). CD into that directory, then run
+;   Execute l4_ladder.aros
+; Each profile writes ladder_<n>.log there: the engine log, its BENCH line,
+; and rc=<n> on the last line.
+Stack 1048576
+kitty --headless --bench --frames 300 --spv spv --look look/l4.lookbin >ladder_l4.log
+Echo "rc=$RC" >>ladder_l4.log
+kitty --headless --bench --frames 300 --spv spv --look look/l4c1.lookbin >ladder_l4c1.log
+Echo "rc=$RC" >>ladder_l4c1.log
+kitty --headless --bench --frames 300 --spv spv --look look/l4c2.lookbin >ladder_l4c2.log
+Echo "rc=$RC" >>ladder_l4c2.log
+kitty --headless --bench --frames 300 --spv spv --look look/l4c3.lookbin >ladder_l4c3.log
+Echo "rc=$RC" >>ladder_l4c3.log

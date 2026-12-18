@@ -1,0 +1,31 @@
+; l4c3.klook — the L4 Modern look, cut steps 1, 2 and 3 (art bible v2a §2.3):
+; bloom and fog, point lights down to 1, then the internal resolution down to
+; 480x384. This file exists to be MEASURED, not to ship: it is L4 with only the
+; §2.3 cut lines changed, so the ladder (tests/perf/l4_ladder.sh) can time each
+; cut step of a slow L4 frame on lavapipe before the owner picks which step the
+; game ships with. Every other line, TRIS 17000 included, is
+; data/look/l4.klook unchanged, so nothing about the L4 look is cut but the
+; cuts §2.3 names — "never cut readability". The steps are cumulative: cut 3 is
+; cut 2 plus the internal resolution.
+;
+; Step 1 cut FOG and BLOOM_ENH from the FX line (POOLS stays, art bible §4.1's
+; energy budget); step 2 cut the point lights down to 1 (the key light stays,
+; §3.1's shading rule). Step 3 cuts the "internal resolution down to 480x384"
+; (§2.3), which is the RES BASE line; the enhanced side stays the window's,
+; capped at 1920x1080, because §2.1's cut list names the baseline internal
+; resolution on lavapipe, and a tier changes resolution only (§2). The upscale
+; stays LINEAR: §2.1 fits L4 linearly rather than nearest-upscaling it.
+LOOK 4 ModernCut3
+RES BASE 480x384
+RES ENH WINDOW 1920x1080
+PIXEL 1:1
+UPSCALE LINEAR
+COLOUR TRUE
+SHADE PIXEL_LIGHT
+TEX LINEAR 256
+TRANSP ALPHA
+SHADOW BLOB_AO
+AA NONE MSAA4
+LIGHTS 1 1
+FX POOLS
+TRIS 17000

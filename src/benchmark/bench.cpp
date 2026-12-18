@@ -55,10 +55,13 @@ void bench_lite(Bench& b, RendCtx& r, u32 frames) {
 
     char cpu[128];
     pl_cpu_model(*b.p, cpu, sizeof cpu);
-    char line[768];
+    char line[1024];
     rt_fmt(line, sizeof line, "BENCH lp_threads=%u overdraw=%u frames=%u init_ms=%.3f pipeline_ms=%.3f "
-          "ms_min=%.3f ms_med=%.3f ms_p95=%.3f ms_max=%.3f cpu=\"%s\" virt=host driver=\"%s\"",
+          "ms_min=%.3f ms_med=%.3f ms_p95=%.3f ms_max=%.3f cpu=\"%s\" virt=host driver=\"%s\" "
+          "internal=%ux%u lit=%u points=%u alpha=%u fog=%u",
           env_u32(b.p, "LP_NUM_THREADS", 0), od, frames, (double)r.init_ms,
-          (double)r.pipe_ms, mn, md, p95, mx, cpu, r_driver_info(r));
+          (double)r.pipe_ms, mn, md, p95, mx, cpu, r_driver_info(r),
+          r.look.w, r.look.h, (unsigned)r.look.lit, (unsigned)r.look.points,
+          (unsigned)r.look.alpha, (unsigned)r.look.fog);
     pl_log(*b.p, line);
 }
