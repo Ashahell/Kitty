@@ -1024,3 +1024,10 @@
 ## [2026-12-18] ingest | M3 implementation status
 - Disposition: Update
 - Raw: raw/reviews/2026-12-18-l4-cut-ladder-on-the-dell.md
+
+## [2026-12-18] ingest | Saves and settings
+- Disposition: Update; Disputed
+- Raw: raw/project/2026-12-18-settings-menu-decision.md
+- Updated: Game design v3
+- Updated: Open questions
+- Updated: M3 implementation status

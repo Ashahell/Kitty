@@ -1,8 +1,8 @@
 # Game design v3
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31
-> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md)
-> Updated: 2026-10-31
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Owner settings-menu decision, 2026-12-18
+> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md)
+> Updated: 2026-12-18
 
 ## Overview
 
@@ -42,6 +42,12 @@ GDD v3 (`Docs/Development/kitty_core_awakening_design_v3.md`) is the current gam
 - **New open decisions:**
   - D8: L4 aspect ratio;
   - D9: codec for L4 movie clips.
+
+> **Status: Outdated (2026-12-18)** — v3 calls the hold-fire pie menu "the only modal UI" and puts
+> settings only in the hub's Prefs drawer, edited from the Shell. The owner decided on 2026-12-18
+> that the game also gets an in-game settings menu ("the game UI should also allow the user to
+> change settings, from a menu"), a second modal UI that pauses the simulation, editing the same
+> `ENV:`/`ENVARC:` variables ([record](../../raw/project/2026-12-18-settings-menu-decision.md)).
 
 ## Unchanged
 

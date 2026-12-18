@@ -1,8 +1,8 @@
 # Open owner questions
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Kitty art bible v1, 2026-10-31; Engine design rev 5, 2026-10-30; Kitty project AGENTS.md, 2026-10-30; M2 AROS dispatch prompt, 2026-12-09; GDD v2, 2026-10-28; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md)
-> Updated: 2026-12-13
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Kitty art bible v1, 2026-10-31; Engine design rev 5, 2026-10-30; Kitty project AGENTS.md, 2026-10-30; M2 AROS dispatch prompt, 2026-12-09; GDD v2, 2026-10-28; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; Owner settings-menu decision, 2026-12-18
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md)
+> Updated: 2026-12-18
 
 ## Overview
 
@@ -34,6 +34,7 @@ Engine design §15 lists Q01–Q14, each with a default that applies if the owne
 - **Art bible E1/E2/E3 (2026-10-31):** a 32-entry palette uniform (L1–L3), cutscene/movie-clip playback, and per-chapter look levels L1–L4 are not in engine design rev 5. See [art bible](../game-design/art-bible.md).
 - **GDD v3 D8/D9 (art bible Q4/Q5):** L4 aspect ratio (default: 5:4 puzzle area, 16:9 decorative margins) and the codec for L4 movie clips. See [Game design v3](../game-design/gdd-v3.md).
 - **Fork/Join at M2? (2026-12-09): decided 2026-12-13, no longer open — a stale AGENTS.md line, not a real disagreement.**
+- **Which L4 cut ships? (2026-12-18): decided 2026-12-18, none.** "We shouldn't optimize for the Dell": L4 ships at full profile, with player graphics settings and an in-game settings menu ([record](../../raw/project/2026-12-18-settings-menu-decision.md)).
 
   > **Status: Outdated** (2026-12-13)
   > The claim above (and the AGENTS.md line it cites, recorded in
