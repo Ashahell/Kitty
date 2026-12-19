@@ -1,8 +1,8 @@
 # Verification and CI plan
 
-> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md)
-> Updated: 2026-12-09
+> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md)
+> Updated: 2026-12-19
 
 ## Overview
 
@@ -59,6 +59,24 @@ The M4b run's reusable pattern for any H7-style guest run, against the owner's
   the result — the deployed re-run is the evidence.
 
 See the [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md).
+
+### When the Dell's agent never connects (2026-12-19)
+
+The server is the systemd **user** service `spike-dell.service` (spike_server.py on port
+9292, bulk 9192, spool `build/dellvm/spool` in `~/Work/Opencode`). Check it first:
+
+1. `systemctl --user status spike-dell.service` — on 2026-12-19 it was
+   `inactive (dead)`, `code=killed, signal=TERM`, stopped at 11:52:15 before the Dell was
+   rebooted. `Restart=on-failure` does not restart a SIGTERM'd unit.
+2. Rule out the rest: `ping 192.168.1.60` (the Dell), the host still at `192.168.1.81`,
+   ufw allowing 9292 and 9192 from the Dell. The nft counter on
+   `ip saddr 192.168.1.60 tcp dport 9292` shows whether the agent dialed (82 packets that
+   day, then no growth: it gave up).
+3. Fix: `systemctl --user start spike-dell.service`, confirm a 9292 listener, **then
+   reboot the Dell** (or rerun its agent) — an agent that already gave up does not retry.
+
+What sent the SIGTERM is unknown. See the
+[record](../../raw/process/2026-12-19-dell-agent-no-spike-server.md).
 
 ## See Also
 
