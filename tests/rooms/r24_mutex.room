@@ -1,0 +1,16 @@
+; r24_mutex - M5: MUTEX puzzle room. Player must step on the pedestal
+; at (2,1) to toggle the MUTEX gate at (3,1), then walk through to the win.
+ROOM r24_mutex 7 5 ch4
+SEED 0x1
+PAR 80 1 0
+GRID
+#######
+#.....#
+#.#.#.#
+#.....#
+#######
+ENDGRID
+SPAWN 1,1
+GATE gate_m1 mutex pos=3,1
+ENTITY ped1 mutex patrol 2,1->2,1 speed=1 phase=0
+WIN exit pos=5,1

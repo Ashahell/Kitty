@@ -200,6 +200,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             u32 kind;
             if (std::strcmp(tok[2], "nybble") == 0) kind = E_PATROL;
             else if (std::strcmp(tok[2], "block") == 0) kind = E_BLOCK;   // M1 addition to the kind set
+            else if (std::strcmp(tok[2], "mutex") == 0) kind = E_MUTEX;   // M5: MUTEX pedestal entity
             else { ok = fail("unknown entity kind '%s'", tok[2]); break; }
             if (std::strcmp(tok[3], "patrol") != 0) { ok = fail("ENTITY expects 'patrol'"); break; }
             char* arrow = std::strstr(tok[4], "->");
