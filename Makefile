@@ -54,10 +54,10 @@ INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -I
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
 
 # M3q: tools objects needed by the engine (seq parser, room parser)
-TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o build/tools/obj/solve.o build/tools/obj/goalfield.o
+TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/hub_parse.o
 
 # M3q: tools objects needed by the engine on AROS
-AROS_TOOLS_ENGINE_OBJ := build/aros/obj/tools/seq_parse.o build/aros/obj/tools/room_parse.o build/aros/obj/tools/solve.o build/aros/obj/tools/goalfield.o
+AROS_TOOLS_ENGINE_OBJ := build/aros/obj/tools/seq_parse.o build/aros/obj/tools/room_parse.o build/aros/obj/tools/solve.o build/aros/obj/tools/goalfield.o build/aros/obj/tools/hub_parse.o
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings build/tests/t-menu
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
@@ -354,6 +354,10 @@ build/aros/obj/tools/goalfield.o: tools/goalfield.cpp tools/goalfield.h | aros-p
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
 
+build/aros/obj/tools/hub_parse.o: tools/hub_parse.cpp tools/hub_parse.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
+
 # M3e (D144): the sequence player, AROS variant.
 build/aros/obj/seq/%.o: src/seq/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -588,6 +592,11 @@ build/tests/obj/look.o: src/look/look.cpp src/include/look.h
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
 build/tools/obj/look_parse.o: tools/look_parse.cpp tools/look_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+# M3d: the hub parser object.
+build/tools/obj/hub_parse.o: tools/hub_parse.cpp tools/hub_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
@@ -1167,10 +1176,6 @@ build/tools/obj/room_parse.o: tools/room_parse.cpp tools/room_parse.h
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
 
 # M3d (D139): the .hub parser object, in room_parse's shape.
-build/tools/obj/hub_parse.o: tools/hub_parse.cpp tools/hub_parse.h
-	@mkdir -p $(dir $@)
-	g++ -std=c++20 -O2 -Wall -Wextra -Werror $(INC_SIM) -c $< -o $@
-
 build/tools/obj/kitty-cc.o: tools/kitty-cc.cpp tools/goalfield.h tools/room_parse.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@

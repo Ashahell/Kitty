@@ -14,6 +14,8 @@
 #include "settings.h"
 #include "menu.h"
 #include "session.h"
+#include "hub.h"
+#include "hub_parse.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
 
@@ -91,23 +93,33 @@ static void write_frame(Plat& p, RendCtx& r, const char* dir, u32 f, const u8* p
     }
 }
 
-static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu, const Settings* set) {
-    m0_scene_animate(&s, tick);
-    r_begin(r, 0, tick);
-    r_draw(r, s.dl, 1);
-    // M3o D190/D191: the settings menu is an appended UI frame drawn after the
-    // scene, only while open; a closed menu appends nothing and every frame
-    // stays byte-identical to M3n's.
-    if (menu && menu->open && set) {
+static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu, const Settings* set, HubState* hub, HubDef* hd, HubFields* hf, bool in_hub) {
+    (void)hf;
+    if (in_hub) {
+        // M4d: render hub instead of scene
+        r_begin(r, 0, tick);
         UiFrame uf;
-        menu_frame(*menu, *set, &uf);
+        hub_frame(hub, hd, &uf);
         r_append_ui(r, uf);
+        r_present(r);
+    } else {
+        m0_scene_animate(&s, tick);
+        r_begin(r, 0, tick);
+        r_draw(r, s.dl, 1);
+        // M3o D190/D191: the settings menu is an appended UI frame drawn after the
+        // scene, only while open; a closed menu appends nothing and every frame
+        // stays byte-identical to M3n's.
+        if (menu && menu->open && set) {
+            UiFrame uf;
+            menu_frame(*menu, *set, &uf);
+            r_append_ui(r, uf);
+        }
+        UIRects ui;
+        memset(&ui, 0, sizeof ui);
+        ui.quads = 1;
+        r_overlay(r, ui, 1);
+        r_present(r);
     }
-    UIRects ui;
-    memset(&ui, 0, sizeof ui);
-    ui.quads = 1;
-    r_overlay(r, ui, 1);
-    r_present(r);
 }
 
 [[gnu::noinline]] static int parse_args(int argc, char** argv, Opts& o) {
@@ -260,6 +272,10 @@ struct RunArgs {
     World seq_world;        // M3q: the sequence's private World
     Pie* pie;               // M4d: the pie menu (FORK/JOIN/REWIND verbs)
     Session* session;       // M4d: the session for pie FORK/JOIN
+    HubState* hub;          // M4d: the hub state
+    HubFields* hf;          // M4d: the hub fields
+    HubDef* hd;             // M4d: the hub definition
+    bool in_hub;            // M4d: true when the hub is active
 };
 
 // M3o D191: drain the platform's events into the settings menu. Only kind-1
@@ -314,6 +330,16 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
 [[gnu::noinline]] static void run_frames(RunArgs& a, u32 n, u64& ticks, u64& frames) {
     u32 sim_tick = 0;
     for (u32 i = 0; i < n; i++) {
+        // M4d: toggle hub with 'h' key
+        pl_poll_events(*a.plat, a.sink);
+        while (a.sink->head != a.sink->tail) {
+            PlatEvent e = a.sink->ev[a.sink->tail % 64u];
+            a.sink->tail++;
+            if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
+                a.in_hub = !a.in_hub;
+                LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+            }
+        }
         // M3q: if a sequence is playing, tick it instead of the normal sim
         if (a.seq && a.seq_def && a.seq_tick < a.seq_def->len) {
             SeqFrame sf = {};
@@ -323,10 +349,12 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
             if (a.seq->done) {
                 LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
             }
+        } else if (a.in_hub) {
+            hub_tick(*a.hub, *a.hf);
         } else if (!a.menu || !a.menu->open) {
             sim_tick++;   // M3o D191: open menu pauses the sim
         }
-        render_frame(*a.r, *a.scene, sim_tick, a.menu, a.set);
+        render_frame(*a.r, *a.scene, sim_tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
         frames++;
         if (listed(a.dump_list, a.dump_n, i)) write_frame(*a.plat, *a.r, a.out, i, r_pixels(*a.r));
         if (a.present_dump >= 0 && (u32)a.present_dump == i) pl_present_dump(*a.plat, i, a.out);
@@ -337,6 +365,16 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
 [[gnu::noinline]] static void run_seconds(RunArgs& a, u64 target, u64& ticks, u64& dropped, u64& frames) {
     if (a.plant_present) plat_exit_watchdog_ms(*a.plat, 2000, r_validation_counter(*a.r));
     while (ticks + dropped < target && !a.plat->quit) {
+        // M4d: toggle hub with 'h' key
+        pl_poll_events(*a.plat, a.sink);
+        while (a.sink->head != a.sink->tail) {
+            PlatEvent e = a.sink->ev[a.sink->tail % 64u];
+            a.sink->tail++;
+            if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
+                a.in_hub = !a.in_hub;
+                LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+            }
+        }
         if (a.menu && a.set && a.sink) menu_poll(*a.plat, *a.sink, *a.menu, *a.set);
         if (a.pie && a.sink) pie_poll(*a.plat, *a.sink, *a.pie, *a.session);
         u64 due = 0;
@@ -345,12 +383,11 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
             // M3o D191: the menu pauses the simulation. Redraw the paused
             // state at ~60 Hz and drop the due ticks so closing the menu does
             // not burst through the paused wall time.
-            render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set);
+            render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             frames++;
             plat_sleep_us(16000);
             continue;
         }
-        // M3q: if a sequence is playing, tick it instead of the normal sim
         if (a.seq && a.seq_def && a.seq_tick < a.seq_def->len) {
             SeqFrame sf = {};
             // The sequence drives its own World; we tick it for side effects (cues)
@@ -359,6 +396,8 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
             if (a.seq->done) {
                 LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
             }
+        } else if (a.in_hub) {
+            hub_tick(*a.hub, *a.hf);
         } else if (!due) {
             plat_sleep_us(500);
             continue;
@@ -371,7 +410,7 @@ static void pie_poll(Plat& plat, EventSink& sink, Pie& pie, Session& sess) {
         for (u32 k = 0; k < po.stepped; k++) {
             u32 tick = (u32)ticks;
             ticks++;
-            render_frame(*a.r, *a.scene, tick, a.menu, a.set);
+            render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             frames++;
             if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
@@ -505,6 +544,31 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     pie_init(&pie);
     Session sess;
     session_init(sess);
+    // M4d: the hub (M3's first flowfield reader). Load hub_v0.hub and build
+    // cached flowfields for each place.
+    HubState hub_state;
+    HubFields hub_fields;
+    HubDef hd;
+    if (!hub_parse_file("tests/hub/hub_v0.hub", &hd)) {
+        LOGF(plat, "hub_refused path=tests/hub/hub_v0.hub");
+        pl_shutdown(plat, 2);
+        return 2;
+    }
+    RoomBin hrb;
+    RoomSource hsrc;
+    if (!room_parse_file("tests/hub/hub_v0.room", &hsrc)) {
+        LOGF(plat, "hub_room_refused path=tests/hub/hub_v0.room");
+        pl_shutdown(plat, 2);
+        return 2;
+    }
+    room_compile(hsrc, &hrb, 0);
+    World hworld;
+    lv_world_from_room(hworld, hrb);
+    if (!hub_init(hub_state, hub_fields, hd, hworld, hrb.w, hrb.h)) {
+        LOGF(plat, "hub_init_refused");
+        pl_shutdown(plat, 2);
+        return 2;
+    }
     LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
     u32 look_level = 0;
     if (o.look) {
@@ -686,6 +750,10 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     ra.seq_world = World{};
     ra.pie = &pie;
     ra.session = &sess;
+    ra.hub = &hub_state;
+    ra.hf = &hub_fields;
+    ra.hd = &hd;
+    ra.in_hub = false;
     ra.seq_tick = 0;
 
     if (o.frames >= 0) {

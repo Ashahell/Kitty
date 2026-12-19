@@ -33,7 +33,8 @@ enum : u8 {
     PLK_UP    = 2,
     PLK_DOWN  = 3,
     PLK_LEFT  = 4,
-    PLK_RIGHT = 5
+    PLK_RIGHT = 5,
+    PLK_H     = 6,    // M4d: toggle hub menu
 };
 struct PlatArgs { const char* renderer_override; const char* save_root; int lp_threads; const char* lp_src; };
 enum ErrCode : u16 { OK=0, E_IO, E_VK, E_SCHEMA, E_SIM_OVF, E_SIM_DIV0,

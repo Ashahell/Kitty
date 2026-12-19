@@ -79,6 +79,11 @@ struct HubState {
     HubResident res[HUB_MAX_RESIDENTS];
 };
 
+// Build a UI frame for the hub (places as squares, residents as dots).
+// Reuses UiFrame/UiQuad from menu.h. Called by the renderer when in_hub.
+struct UiFrame;
+void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out);
+
 // Build one cached field per place (place order, goal = the place's cell).
 // False when the definition is out of range or a field add is refused; the
 // cache is then left empty.
