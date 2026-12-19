@@ -168,16 +168,48 @@ Found on the way: the committed `tests/aros/run_m2.aros` had no r43 line (last g
 `b5fc658`); regenerating it with `gen_run_m2.sh` adds the `--session` line. The spike server's
 `--put-tree` fails on the Dell (`tar: object not found`); single `--put`s work.
 
+## M4d — Window verbs, Marchers disk, level-upgrade cutscenes, L2/L3 rooms (2026-12-19, pending commit)
+
+Owner decision from dispatch `raw/dispatch/2026-12-19-m4d-window-verbs-marchers-prompt.md`.
+
+**D193 — Window module**: `src/window/window.{h,cpp}`. Pie menu modal overlay with FORK/JOIN/REWIND
+verbs on a 320×256 logical grid (triangle layout at 90°/210°/330° positions). `pie_key` handles
+Up/Down/Left/Right cycling + fire press commit + ESC close; `pie_frame` builds backdrop + center dot
++ item quads using the same UiFrame/UiQuad system as M3o menu. Logs `pie=open/close` and
+`pie_verb=<n>`.
+
+**D194 — Marchers disk (FF #1122)**: `src/disk/marchers.{h,cpp}`. Walking-crowd job assignment disk
+reusing the clone/task sim. `MarchersState` with up to 4 job sites and 16 agents; each agent walks
+to its assigned site via step-towards-target movement. Renders sites as 16×16 quads (palette 4) and
+agents as 8×8 dots (palette 7 working / 13 idle). Integrated into `disk_tick`/`disk_render` via
+`DISK_MARCHERS` kind.
+
+**D195 — Level-upgrade cutscenes**: `tests/seq/ch2_upgrade.kseq` (L1→L2) and
+`tests/seq/ch3_upgrade.kseq` (L2→L3). Each 400 ticks (8s) with SUB/CAM/LOOK/CLEAR cues, parsed by
+the M3q cutscene player (`seq_parse_file`). ch2_upgrade upgrades look to L2 (Workbench 2.x), ch3_upgrade
+to L3 (MagicWB-style 8-color).
+
+**D196–D197 — L2/L3 solver-verified rooms**: Six rooms under `tests/rooms/`, all pass `kitty-solve`
+(status=PASS, min_forks≥1):
+- `r21_fork_intro` — L2/Ch2 first FORK room (PAR 130, 1 verb, 1 fork)
+- `r22_fork_puzzle` — L2/Ch2 two-fork puzzle (PAR 180, 4 verbs, 2 forks)
+- `r23_fork_timing` — L2/Ch2 timed FORK under 500-tick cap (PAR 250, 2 verbs, 1 fork)
+- `r31_join_intro` — L3/Ch3 first JOIN room (PAR 130, 2 verbs, 1 fork)
+- `r32_join_wait` — L3/Ch3 JOIN wait room (PAR 200, 2 verbs, 1 fork)
+- `r33_join_merge` — L3/Ch3 JOIN merge with two gates (PAR 300, 4 verbs, 2 forks)
+
+**D198 — Pie menu wired into main loop**: `src/app/main.cpp` gains `Pie` state + `pie_poll` event
+handler; `RunArgs` gains `pie` and `session` pointers; pie_poll feeds platform key events into
+`pie_key` and dispatches committed verbs (PIE_FORK → `session_fork_open`, PIE_JOIN → `session_join`,
+PIE_REWIND → `session_rewind`) to the existing M4a session module.
+
+**Gates**: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
+72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS (12 `aros-gates`
+lines at `und=0 r12=0`); Vulkan4AROS audit 0 errors.
+
 ## Not started
 
-- The Chapter 2 and 3 rooms at L2/L3, the Window verbs' chapter content, the level-upgrade
-  cutscenes, and the *Marchers* disk itself (F2: one field per job site, ≤ 4 per room).
-- M4b: the AROS guest re-run of the M4a gates (needs the owner's boot grant).
-
-> **Status: Outdated** (2026-12-14)
-> M4b ran on the Dell on 2026-12-14 (above), so it is no longer "not started".
-
-- Hub v0 (M3's first flowfield reader), the cutscene player and the L4 test room are still M3 work.
+- Hub v0 (M3's first flowfield reader) is still M3 work.
 
 ## See Also
 

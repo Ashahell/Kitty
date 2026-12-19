@@ -1,8 +1,9 @@
 // settings_env.cpp — M3n D183: the one reader of the three graphics settings,
 // through the platform ENV API (engine design rev 5 §4.15: settings are
 // literally `ENV:`/`ENVARC:` variables, and "Missing key → default value + log
-// once"). Declared in modules.h with the other §3.2 interfaces; settings_set,
-// which the M3o menu writes through, is not written here.
+// once"). M3o D188 adds the writer, settings_set, beside it — the one other
+// function that touches Plat; both are declared in modules.h with the other
+// §3.2 interfaces.
 //
 // Each key is read with pl_env_get. The Linux platform maps Kitty/PointLights
 // onto KITTY_POINTLIGHTS (src/platform/linux/plat.cpp), the AROS one calls
@@ -10,6 +11,12 @@
 // work on both. An absent or empty variable keeps the default silently; a
 // value settings_parse refuses keeps the default and logs one settings_bad
 // line, so a typo is visible once and never fatal.
+//
+// settings_set is the same path backwards: parse the value, keep the cached
+// struct in step, then write the canonical spelling through pl_env_set
+// (setenv on Linux; SetVar with GVF_GLOBAL_ONLY|GVF_SAVE_VAR on AROS, which
+// writes ENV: and ENVARC:). Only valid settings reach the variable, so the
+// variable always holds a spelling settings_load will accept.
 #include <cstring>
 #include "platform.h"
 #include "rt_fmt.h"
@@ -31,4 +38,25 @@ void settings_load(Settings& s, Plat& p) {
         rt_fmt(line, sizeof line, "settings_bad key=%s value=%s", k_keys[i], v);
         pl_log(p, line);                          // §4.15 E: log once, keep the default
     }
+}
+
+void settings_set(Settings& s, Plat& p, const char* key, const char* value) {
+    Settings tmp = s;
+    u8 field = 0;
+    char line[192];
+    const char* k = key ? key : "";
+    const char* v = value ? value : "";
+    if (!key || !value || !settings_field(key, &field) || !settings_parse(&tmp, key, value)) {
+        rt_fmt(line, sizeof line, "settings_bad key=%s value=%s", k, v);
+        pl_log(p, line);                          // same refusal line as the loader
+        return;
+    }
+    s = tmp;
+    const char* canon = settings_value(s, field);
+    if (pl_env_set(p, k, canon)) {
+        rt_fmt(line, sizeof line, "settings_set key=%s value=%s", k, canon);
+    } else {
+        rt_fmt(line, sizeof line, "env_write_failed key=%s", k);
+    }
+    pl_log(p, line);
 }

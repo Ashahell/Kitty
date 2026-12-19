@@ -5,8 +5,9 @@
 // design rev 5 §3.2 declared this module as `struct Settings;` with
 // settings_load/settings_set through the platform ENV API, and §4.15 makes the
 // settings literally `ENV:`/`ENVARC:` variables ("Missing key → default value
-// + log once"). M3n builds the load side only; settings_set, which the in-game
-// menu (M3o) writes through, is not declared here yet.
+// + log once"). M3n builds the load side; M3o adds the write side,
+// settings_set (declared in modules.h beside settings_load, since it takes a
+// Plat), and the canonical spelling and cycle helpers the menu below uses.
 //
 // The struct is the module's whole state: three bytes, no pointers, no
 // allocation, no file I/O, no globals with constructors — the engine rules
@@ -22,6 +23,10 @@
 // 480x384). A fixed-resolution profile (L1-L3) keeps its size either way: its
 // pixel grid is its style.
 enum SetRes : u8 { SET_RES_FULL = 0, SET_RES_REDUCED = 1 };
+
+// M3o D188: the three settings in the menu's row order — the same order
+// settings_load reads them and the env keys are named below.
+enum SetField : u8 { SET_FOG = 0, SET_POINTS = 1, SET_RES = 2, SET_COUNT = 3 };
 
 struct Settings { u8 fog; u8 points; u8 res; };    // fog 0/1, points 0..4, res SetRes
 
@@ -42,3 +47,21 @@ Settings settings_default();
 // value, "2" for fog, "5", "-1", "04", "FULLL", an unknown key, a null
 // pointer — is refused.
 bool settings_parse(Settings* s, const char* key, const char* value);
+
+// M3o D188: the variable name of a field, in the menu's row order:
+// "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution"; "" out of range.
+const char* settings_key(u8 field);
+
+// The field a key names (false for anything but the three keys).
+bool settings_field(const char* key, u8* field);
+
+// The canonical spelling of a field's current value, the bytes settings_set
+// writes into the variable: "ON"/"OFF", one digit "0".."4", "FULL"/"REDUCED";
+// "" out of range. The menu shows these and the load grammar accepts them.
+const char* settings_value(const Settings& s, u8 field);
+
+// Cycle a field one step in the menu: dir > 0 right (next value), dir < 0
+// left (previous value). Fog and resolution flip between their two values;
+// the point count wraps 0..4. Returns the canonical spelling (also stored
+// in *s) — "" for a null pointer or an unknown field, leaving *s unchanged.
+const char* settings_cycle(Settings* s, u8 field, int dir);

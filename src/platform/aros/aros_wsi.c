@@ -19,6 +19,8 @@
 #include <proto/dos.h>   /* wsi_mark: Output()+Write */
 #include <proto/intuition.h>
 #include <intuition/intuition.h>
+#include <devices/inputevent.h>
+#include <devices/rawkeycodes.h>
 #include <proto/vulkan.h>   /* M3c (D117): the SDK's inline stub, C route */
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_aros.h>
@@ -110,7 +112,7 @@ VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
         WA_Title, (IPTR)((title && *title) ? title : aros_wsi_default_title),
         WA_Flags, WFLG_CLOSEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET |
                   WFLG_ACTIVATE | WFLG_GIMMEZEROZERO | WFLG_NOCAREREFRESH,
-        WA_IDCMP, IDCMP_CLOSEWINDOW,
+        WA_IDCMP, IDCMP_CLOSEWINDOW | IDCMP_RAWKEY,
         TAG_DONE);
     if (!win) return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -127,19 +129,37 @@ VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
     return VK_SUCCESS;
 }
 
-int cf_aros_poll(VkSurfaceKHR surf) {
+int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned* nkeys) {
     struct Window* win = window_of(surf);
     struct IntuiMessage* msg;
     int i;
+    int closing = 0;
+    unsigned n = 0;
+    if (nkeys) *nkeys = 0;
     if (!win) return 1;               /* no surface: "close", never spin */
     while ((msg = (struct IntuiMessage*)GetMsg(win->UserPort))) {
-        if (msg->Class == IDCMP_CLOSEWINDOW)
-            for (i = 0; i < AROS_WSI_MAX_SURFACES; i++)
-                if (aros_wsi_slots[i].win == win) aros_wsi_slots[i].closing = 1;
+        if (msg->Class == IDCMP_CLOSEWINDOW) {
+            closing = 1;
+        } else if (msg->Class == IDCMP_RAWKEY) {
+            /* M3o D191: the window now takes IDCMP_RAWKEY so the settings menu
+             * sees ESC/arrows. Low 7 bits are the rawkey code (rawkeycodes.h);
+             * IECODE_UP_PREFIX marks a release, carried as bit 0x100 so the
+             * platform layer maps both to PLK_* without the Intuition header. */
+            if (keys && n < max) {
+                unsigned short k = (unsigned short)(msg->Code & 0x7Fu);
+                if (msg->Code & IECODE_UP_PREFIX) k |= 0x100u;
+                keys[n++] = k;
+            }
+        }
         ReplyMsg((struct Message*)msg);
     }
-    for (i = 0; i < AROS_WSI_MAX_SURFACES; i++)
-        if (aros_wsi_slots[i].win == win) return aros_wsi_slots[i].closing;
+    if (nkeys) *nkeys = n;
+    for (i = 0; i < AROS_WSI_MAX_SURFACES; i++) {
+        if (aros_wsi_slots[i].win == win) {
+            if (closing) aros_wsi_slots[i].closing = 1;
+            return aros_wsi_slots[i].closing;
+        }
+    }
     return 1;
 }
 

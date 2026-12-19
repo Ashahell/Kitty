@@ -5,6 +5,7 @@
 #include "selftest.h"
 #include "wsi.h"
 #include "modules.h"
+#include "font.h"
 
 static char g_spv[512] = "build/spv";
 static Plat* g_plat = 0;
@@ -501,25 +502,34 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
     // M3i D162: only an L4 profile (r.look.lit) adds the two lit twin pipelines
     // (pip[5]/pip[6]) on top of the five every level builds; both use FS_lit
     // (fs[4]) with PIPE_FLAT's and PIPE_NOCULL's own cull/depth. Every other
-    // level, and the tier probe (its look is zeroed), builds exactly the same 5.
+    // level, and the tier probe (its look is zeroed), builds only the base set.
     // M3k D171: a TRANSP ALPHA profile (r.look.alpha) also adds PIPE_ALPHA
     // (pip[7]) — FS_dither with blending on and depth writes off — and its
-    // depth pre-pass PIPE_ALPHA_Z (pip[8]), so n is 9.
-    // In the shipped profiles alpha comes with lit (L4), so this is the only
-    // combination reached; L1-L3 and the default keep n = 5.
-    u32 n = r.look.lit ? 7u : 5u;
-    if (r.look.alpha) n = 9u;
-    VkGraphicsPipelineCreateInfo ci[9];
+    // depth pre-pass PIPE_ALPHA_Z (pip[8]).
+    // M3o D190: a context with a font atlas (r.font_view) also builds
+    // PIPE_TEXT (pip[9]) from FS_text (fs[5]); the tier probe has no font and
+    // keeps exactly its five pipelines. The chosen indices are sparse when
+    // the optional sets are absent, so the list gathers them before create.
+    u32 idx_list[10];
+    u32 n = 0;
+    for (u32 i = 0; i < 5u; i++) idx_list[n++] = i;
+    if (r.look.lit) { idx_list[n++] = PIPE_LIT_FLAT; idx_list[n++] = PIPE_LIT_NOCULL; }
+    if (r.look.alpha) { idx_list[n++] = PIPE_ALPHA; idx_list[n++] = PIPE_ALPHA_Z; }
+    if (r.font_view) idx_list[n++] = PIPE_TEXT;
+    VkGraphicsPipelineCreateInfo ci[10];
     memset(ci, 0, sizeof ci);
-    PipeParts parts[9];
-    u32 fs_idx[9] = {0, 0, 1, 2, 3, 4, 4, 2, 2};   // [7] and [8] reuse FS_dither, as PIPE_DITHER does
-    VkCullModeFlags cull[9] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
-                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
-                               VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT,
-                               VK_CULL_MODE_BACK_BIT};
-    bool depth[9] = {true, true, true, true, false, true, true, true, true};   // [7] test+write; write turned off below
-    for (u32 i = 0; i < n; i++)
-        fill_pipe_ci(r, &ci[i], r.fs[fs_idx[i]], VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, cull[i], depth[i], w, h, &parts[i]);
+    PipeParts parts[10];
+    memset(parts, 0, sizeof parts);
+    u32 fs_idx[10] = {0, 0, 1, 2, 3, 4, 4, 2, 2, 5};   // [7]/[8] reuse FS_dither, [9] FS_text
+    VkCullModeFlags cull[10] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT,
+                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE};
+    bool depth[10] = {true, true, true, true, false, true, true, true, true, false};   // [7] test+write; write turned off below
+    for (u32 k = 0; k < n; k++) {
+        u32 i = idx_list[k];
+        fill_pipe_ci(r, &ci[k], r.fs[fs_idx[i]], VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, cull[i], depth[i], w, h, &parts[i]);
+    }
     if (r.look.alpha) {
         // D171: PIPE_ALPHA keeps PIPE_DITHER's depth test but turns the depth
         // write OFF (a see-through object drawn last must not occlude what is
@@ -541,10 +551,10 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
         // PIPE_ALPHA's LESS_OR_EQUAL test rejects every face behind it.
         parts[8].ba.colorWriteMask = 0;
     }
-    VkPipeline created[9];
+    VkPipeline created[10];
     memset(created, 0, sizeof created);
     rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, n, ci, 0, created));
-    for (u32 i = 0; i < n; i++) r.pip[i] = created[i];
+    for (u32 k = 0; k < n; k++) r.pip[idx_list[k]] = created[k];
 }
 
 typedef struct { VkImage img; VkBuffer buf; } ProbeRec;
@@ -808,6 +818,44 @@ static void upload_texture(RendCtx& r) {
     rv_destroy_buffer(r, st, stm);
 }
 
+// M3o D190: the 128x48 font atlas, built by font_atlas_build into a static
+// buffer (24 KiB is too large for the AROS 256 KiB stack) and copied through
+// a host-visible staging buffer into an image laid out for sampling. The
+// atlas is opaque white on transparent black, so B8G8R8A8_UNORM's channel
+// order is irrelevant: 255 and 0 read the same in every byte slot.
+static u8 g_font_atlas[FONT_ATLAS_BYTES];
+
+static void font_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
+    VkBuffer st = (VkBuffer)(size_t)user;
+    rv_barrier(r, cb, r.font, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+               VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy region;
+    memset(&region, 0, sizeof region);
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent.width = FONT_ATLAS_W;
+    region.imageExtent.height = FONT_ATLAS_H;
+    region.imageExtent.depth = 1;
+    r.api.CmdCopyBufferToImage(cb, st, r.font, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    rv_barrier(r, cb, r.font, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+               VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+}
+
+static void upload_font(RendCtx& r) {
+    font_atlas_build(g_font_atlas);
+    VkBuffer st = 0;
+    VkDeviceMemory stm = 0;
+    rv_buffer(r, (VkDeviceSize)FONT_ATLAS_BYTES, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &st, &stm,
+              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    void* map = 0;
+    rv_chk(r, "vkMapMemory", r.api.MapMemory(r.dev, stm, 0, VK_WHOLE_SIZE, 0, &map));
+    if (map) memcpy(map, g_font_atlas, FONT_ATLAS_BYTES);
+    r.api.UnmapMemory(r.dev, stm);
+    rv_one_shot(r, font_upload_fn, (void*)(size_t)st);
+    rv_destroy_buffer(r, st, stm);
+}
+
 static void write_descriptors(RendCtx& r) {
     VkDescriptorBufferInfo bi;
     memset(&bi, 0, sizeof bi);
@@ -820,7 +868,15 @@ static void write_descriptors(RendCtx& r) {
     ii.sampler = r.samp;
     ii.imageView = r.tex_view;
     ii.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    VkWriteDescriptorSet w[2];
+    // M3o D190: binding 2 is the font atlas, written only when the context has
+    // one. The tier probe's scratch context (font_view == 0) keeps its
+    // two-binding layout and pool and writes exactly the two bindings it did.
+    VkDescriptorImageInfo fi;
+    memset(&fi, 0, sizeof fi);
+    fi.sampler = r.samp;
+    fi.imageView = r.font_view;
+    fi.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet w[3];
     memset(w, 0, sizeof w);
     w[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     w[0].dstSet = r.dset;
@@ -834,7 +890,17 @@ static void write_descriptors(RendCtx& r) {
     w[1].descriptorCount = 1;
     w[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w[1].pImageInfo = &ii;
-    r.api.UpdateDescriptorSets(r.dev, 2, w, 0, 0);
+    u32 nw = 2;
+    if (r.font_view) {
+        w[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        w[2].dstSet = r.dset;
+        w[2].dstBinding = 2;
+        w[2].descriptorCount = 1;
+        w[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        w[2].pImageInfo = &fi;
+        nw = 3;
+    }
+    r.api.UpdateDescriptorSets(r.dev, nw, w, 0, 0);
 }
 
 // ---- D18: the 64x64 tier probe: one scratch scene with the five pipeline
@@ -1382,7 +1448,7 @@ static void setup_resources(RendCtx* r) {
 
     create_render_pass(*r, r->look.w, r->look.h);
 
-    VkDescriptorSetLayoutBinding b[2];
+    VkDescriptorSetLayoutBinding b[3];
     memset(b, 0, sizeof b);
     b[0].binding = 0;
     b[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1392,10 +1458,14 @@ static void setup_resources(RendCtx* r) {
     b[1].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     b[1].descriptorCount = 1;
     b[1].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    b[2].binding = 2;     // M3o D190: the font atlas (FS_text)
+    b[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    b[2].descriptorCount = 1;
+    b[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
     VkDescriptorSetLayoutCreateInfo dl;
     memset(&dl, 0, sizeof dl);
     dl.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dl.bindingCount = 2;
+    dl.bindingCount = 3;
     dl.pBindings = b;
     rv_chk(*r, "vkCreateDescriptorSetLayout", r->api.CreateDescriptorSetLayout(r->dev, &dl, 0, &r->dsl));
 
@@ -1437,6 +1507,17 @@ static void setup_resources(RendCtx* r) {
     rv_chk(*r, "vkCreateImageView", r->api.CreateImageView(r->dev, &vi, 0, &r->tex_view));
     upload_texture(*r);
 
+    // M3o D190: the font atlas image, uploaded before pipelines and
+    // descriptors are written so binding 2 and PIPE_TEXT can point at it.
+    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, FONT_ATLAS_W, FONT_ATLAS_H,
+             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+             &r->font, &r->font_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    vi.image = r->font;
+    vi.format = VK_FORMAT_B8G8R8A8_UNORM;
+    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    rv_chk(*r, "vkCreateImageView", r->api.CreateImageView(r->dev, &vi, 0, &r->font_view));
+    upload_font(*r);
+
     VkSamplerCreateInfo si;
     memset(&si, 0, sizeof si);
     si.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
@@ -1461,7 +1542,7 @@ static void setup_resources(RendCtx* r) {
     ps[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     ps[0].descriptorCount = 1;
     ps[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    ps[1].descriptorCount = 1;
+    ps[1].descriptorCount = 2;     // M3o D190: the 8x8 checker (binding 1) + font atlas (binding 2)
     VkDescriptorPoolCreateInfo pci2;
     memset(&pci2, 0, sizeof pci2);
     pci2.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -1484,16 +1565,20 @@ static void setup_resources(RendCtx* r) {
     r->fs[2] = load_shader(*r, "FS_dither");
     r->fs[3] = load_shader(*r, "FS_ui");
     // M3i D162: only an L4 profile (look.lit) also loads FS_lit; every other
-    // level loads the same five shaders it always did, before the first frame.
+    // level loads the same base four. M3o D190: the font atlas adds FS_text
+    // (fs[5]) and its PIPE_TEXT pipeline, so an unprofiled run logs 6/6, an
+    // L4 run 7/8 and a TRANSP ALPHA L4 run 7/10.
     u32 n_shaders = 5, n_pipes = 5;
-    if (r->look.lit) { r->fs[4] = load_shader(*r, "FS_lit"); n_shaders = 6; }
+    if (r->look.lit) { r->fs[4] = load_shader(*r, "FS_lit"); n_shaders++; }
+    if (r->font_view) { r->fs[5] = load_shader(*r, "FS_text"); n_shaders++; }
 
     u64 p0 = now_us();
     rv_create_pipelines(*r, r->look.w, r->look.h);   // the viewport takes the internal size
     u64 p1 = now_us();
     r->pipe_ms = (float)(p1 - p0) / 1000.0f;
-    if (r->look.lit) n_pipes = 7;                    // the two lit twins were built too
-    if (r->look.alpha) n_pipes = 9;                  // M3k D171: PIPE_ALPHA and PIPE_ALPHA_Z were built too
+    if (r->look.lit) n_pipes += 2;                   // the two lit twins were built too
+    if (r->look.alpha) n_pipes += 2;                 // M3k D171: PIPE_ALPHA and PIPE_ALPHA_Z were built too
+    if (r->font_view) n_pipes += 1;                  // M3o D190: PIPE_TEXT
     RV_LOGF("shaders=%u pipelines=%u pipeline_ms=%.3f", n_shaders, n_pipes, (double)r->pipe_ms);
 
     VkCommandBufferAllocateInfo cba;
@@ -1562,15 +1647,18 @@ void r_shutdown(RendCtx& r) {
     if (r.samp) r.api.DestroySampler(r.dev, r.samp, 0);
     if (r.tex_view) r.api.DestroyImageView(r.dev, r.tex_view, 0);
     rv_destroy_image(r, r.tex, r.tex_mem);
+    if (r.font_view) r.api.DestroyImageView(r.dev, r.font_view, 0);
+    rv_destroy_image(r, r.font, r.font_mem);
     if (r.dpool) r.api.DestroyDescriptorPool(r.dev, r.dpool, 0);
     if (r.dsl) r.api.DestroyDescriptorSetLayout(r.dev, r.dsl, 0);
     // M3k D171: pip[7]/pip[8] are PIPE_ALPHA and PIPE_ALPHA_Z, built only when
-    // look.alpha; the null guard keeps the non-alpha path a no-op over them.
-    for (u32 i = 0; i < 9; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
+    // look.alpha; M3o D190: pip[9] is PIPE_TEXT, built only when font_view is
+    // set. The null guard keeps every shorter path a no-op over the extras.
+    for (u32 i = 0; i < 10; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
     if (r.playout) r.api.DestroyPipelineLayout(r.dev, r.playout, 0);
-    // M3i D162: destroy whatever was created (fs[4]/pip[5]/pip[6] under L4, else
-    // zero); the null guard makes the non-lit path a no-op over the extra slots.
-    for (u32 i = 0; i < 5; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
+    // M3i D162: destroy whatever was created (fs[4] under L4, else zero);
+    // M3o D190: fs[5] when the font atlas loaded its shader.
+    for (u32 i = 0; i < 6; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
     if (r.vs) r.api.DestroyShaderModule(r.dev, r.vs, 0);
     rv_destroy_buffer(r, r.vbuf, r.vmem);
     rv_destroy_buffer(r, r.ibuf, r.imem);

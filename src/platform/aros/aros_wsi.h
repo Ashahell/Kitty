@@ -29,8 +29,10 @@ VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
                                 unsigned w, unsigned h, const char* title,
                                 VkSurfaceKHR* out);
 
-/* Drain the window's events: non-zero means "close". */
-int cf_aros_poll(VkSurfaceKHR surf);
+/* Drain the window's events: fills *nkeys key events into keys[0..max) as
+ * (rawkey code & 0x7F) | 0x100 for a key-up, and returns non-zero when the
+ * window should close (a close request was seen, latched per window). */
+int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned* nkeys);
 
 /* Destroy the surface and its window. */
 VkResult cf_aros_destroy_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,

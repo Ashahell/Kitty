@@ -1,0 +1,14 @@
+; r23_fork_timing — L2/Ch2: Timed FORK. Must commit before the 500-tick cap.
+ROOM r23_fork_timing 16 5 ch2
+SEED 0x23
+PAR 250 2 0
+GRID
+################
+#....#.........#
+####....########
+#....#.........#
+################
+ENDGRID
+SPAWN 1,1
+GATE gate_fork forkjoin pos=4,2
+WIN exit pos=14,1

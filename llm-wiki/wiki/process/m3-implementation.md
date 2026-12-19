@@ -339,6 +339,45 @@ on Step 5 preview, output `build/m3n-run/`
   review re-ran the gates (`t-settings checks=146 fails=0`, the three settings reproduce the three
   cut profiles' frames, L1-L3 unchanged) and only added final newlines.
 
+## M3o — the original bitmap font, UI text and settings menu (2026-12-19, pending commit)
+
+Owner decision 2026-12-18 (`settings/` module, an in-game settings menu opened with Esc) and
+engine design rev 5 §3.2/§4.15, host lavapipe only, no AROS guest boot, pinned at `bf68cca`,
+output `build/m3o-run/`.
+
+- D187: an original 8x8 bitmap font, `src/ui/font.{h,cpp}`, covering printable ASCII 0x20..0x7E
+  (95 glyphs; design source `build/m3o-run/font_design.py`), out-of-range/NUL maps to `?`; a
+  128x48 RGBA8 atlas (16x6 cells, 24,576 bytes, white opaque glyphs on transparent black).
+- D188: `settings_set(Settings&, Plat&, const char* key, const char* value)` with canonical
+  `ON`/`OFF`, `0..4`, `FULL`/`REDUCED` spellings, `settings_key`/`settings_field`/`settings_value`/
+  `settings_cycle`, and `pl_env_set` (Linux maps `Kitty/*` to `KITTY_*` and calls `setenv`;
+  AROS `SetVar(..., GVF_GLOBAL_ONLY|GVF_SAVE_VAR)` after making `ENV:Kitty` and `ENVARC:Kitty`).
+  Refused values log `settings_bad`, writes log `settings_set` or `env_write_failed`.
+- D189: `src/ui/menu.{h,cpp}`: `Menu{open,sel}`, `menu_key` (Esc toggles, Up/Down wrap rows,
+  Left/Right cycle the selected setting and report its field; closed ignores other keys),
+  `menu_frame` builds 4 rects then glyph quads on a 320x256 logical grid, values right-aligned
+  at x=262, clamped to `UI_QUAD_MAX=160`.
+- D190: `shaders/FS_text.frag` and `PIPE_TEXT=9` (alpha-tested against the font atlas at binding
+  2); masks widened to 15u, atlas uploaded and pipeline built only when a font view exists so
+  the tier probe keeps its 5 pipelines and 2-binding layout/pool; `r_append_ui` appends rects
+  (PIPE_UI) then glyphs (PIPE_TEXT) after scene geometry. Logs `shaders=6 pipelines=6` on
+  default/L1-L3, `7/10` on L4 and the three cut profiles.
+- D191: `src/app/main.cpp` drains `PEV_KEY` PLK_* presses into `menu_key`, logs `menu=open/close`,
+  writes changed fields through `settings_set`; `--menu-open` starts open and pauses the sim
+  (`ticks=0`); `run_seconds` redraws the paused state while open. Linux maps SDL scancodes,
+  AROS maps `IDCMP_RAWKEY` (latching close).
+- D192: `tests/t-menu.cpp` (`t-menu checks=105 fails=0`, twice byte-identical), linked with
+  `font.o`, `menu.o`, `settings.o` only; registered in `tests`, `test` and `test-ubsan`.
+
+Gates: `CENSUS chain ok gates=17 pass=17 fails=0 blocked=0` (`build/m3o-run/census.txt`,
+`report.md`). `make test` 19 suites rc 0; `make test-ubsan` rc 0; kitty-lint rc 0; 72 HASH lines
+byte-identical to `bf68cca`; ROOMS PASS (45); all eight look profiles' five frames each
+byte-identical to the baseline, `validation_messages=0`; `--menu-open` frames deterministic
+across runs and ticks=0 across all profiles, menu pixels confined to the panel; plants (a)-(e)
+in copies all caught, source tree clean. `make aros` and six AROS test targets PASS, 12
+`aros-gates` lines at `und=0 r12=0`; Vulkan4AROS audit at `34e730f5` still shows only its
+pre-existing Phase 4b3n error.
+
 ## Real hardware: Dell E6320 (2026-12-10)
 
 - The Dell runs ABI 1 and the ATCP agent (`e6320`), so the ABI-1 builds run on it as they are, with

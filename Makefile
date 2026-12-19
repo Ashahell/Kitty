@@ -2,15 +2,18 @@ ENGINE_FLAGS := -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -We
 RELEASE_FLAGS := -O2
 DEBUG_FLAGS := -O0 -g -DKITTY_DEBUG
 INC_RT := -Isrc/include -Isrc/platform/rt
-INC_RENDER := -Isrc/include -Isrc/platform/rt -Isrc/render
-INC_AUDIO := -Isrc/include -Isrc/platform/rt -Isrc/audio
-INC_GURU := -Isrc/include -Isrc/platform/rt -Isrc/guru
-INC_BENCH := -Isrc/include -Isrc/platform/rt -Isrc/benchmark -Isrc/render
-INC_SIM := -Isrc/include -Isrc/platform/rt -Isrc/sim -Isrc/render
-INC_SESSION := $(INC_SIM) -Isrc/session
-INC_LINUX := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
-INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
-INC_TEST := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
+INC_RENDER := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/render
+INC_AUDIO := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/audio
+INC_GURU := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/guru
+INC_UI := -Isrc/disk  -Isrc/window  -Isrc/include -Isrc/platform/rt -Isrc/ui
+INC_WINDOW := -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/ui -Isrc/window
+INC_BENCH := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/benchmark -Isrc/render
+INC_SIM := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/sim -Isrc/render
+INC_SESSION := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  $(INC_SIM) -Isrc/session
+INC_DISK := -Isrc/window  -Isrc/include -Isrc/platform/rt -Isrc/disk -Isrc/sim -Isrc/render -Isrc/ui
+INC_LINUX := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
+INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools
+INC_TEST := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/session
 LIBS := -lvulkan -lSDL2 -lm
 
 ENGINE_SRC := $(shell find src -name '*.cpp' -not -path 'src/platform/aros/*' | sort)
@@ -34,7 +37,7 @@ ARO_DEBUG_OBJ := $(addprefix build/aros-debug/obj/,$(ARO_REL)) build/aros-debug/
 # (2026-12-13: both the v1 lane SDK and the aros-up SDK now ship devices/ahi.h,
 # so the gap the comment names is closed; the path stays as a harmless extra.)
 ARO_CORE_INC := $(VK4A)/src/abi/v1/core-pc-x86_64/bin/pc-x86_64/AROS/Developer/include
-INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO_CORE_INC)
+INC_AROS := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO_CORE_INC)
 # M3c (D117/D119): the AROS WSI TU takes nothing from the Vulkan4AROS tree —
 # its old-lane helper header (aros_window_surface.h, at
 # -I$(VK4A)/src/vulkan/loader) and the loader it rode are retired on their side
@@ -46,10 +49,16 @@ INC_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO
 # vulkan.library at startup and defines VulkanBase itself, taking the engine's
 # own open and the D37 loader-failure path with it.
 INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
-INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark
+INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
-TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings
+
+# M3q: tools objects needed by the engine (seq parser, room parser)
+TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o build/tools/obj/solve.o build/tools/obj/goalfield.o
+
+# M3q: tools objects needed by the engine on AROS
+AROS_TOOLS_ENGINE_OBJ := build/aros/obj/tools/seq_parse.o build/aros/obj/tools/room_parse.o build/aros/obj/tools/solve.o build/aros/obj/tools/goalfield.o
+TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings build/tests/t-menu
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -78,11 +87,11 @@ aros: build/aros/kitty
 
 aros-debug: build/aros-debug/kitty
 
-build/linux/kitty: $(LINUX_OBJ) | build/linux
-	g++ $(LINUX_OBJ) -o $@ $(LIBS) -Wl,--as-needed
+build/linux/kitty: $(LINUX_OBJ) $(TOOLS_ENGINE_OBJ) | build/linux
+	g++ $(LINUX_OBJ) $(TOOLS_ENGINE_OBJ) -o $@ $(LIBS) -Wl,--as-needed
 
-build/linux-debug/kitty: $(DEBUG_OBJ) | build/linux-debug
-	g++ $(DEBUG_OBJ) -o $@ $(LIBS) -Wl,--as-needed
+build/linux-debug/kitty: $(DEBUG_OBJ) $(TOOLS_ENGINE_OBJ) | build/linux-debug
+	g++ $(DEBUG_OBJ) $(TOOLS_ENGINE_OBJ) -o $@ $(LIBS) -Wl,--as-needed
 
 build/linux/obj/render/%.o: src/render/%.cpp
 	@mkdir -p $(dir $@)
@@ -146,6 +155,22 @@ build/linux/obj/look/%.o: src/look/%.cpp
 build/linux/obj/settings/%.o: src/settings/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3p: the disk module (Boing! physics toy reuses sim/). Same deterministic-core flags.
+build/linux/obj/disk/%.o: src/disk/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_DISK) -fwrapv -MMD -MP -c $< -o $@
+
+# M3o (D187-D189): the UI module (font table/atlas builder, settings menu). Pure
+# data and string/layout work, no platform object needed by the host tests.
+build/linux/obj/ui/%.o: src/ui/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M4d: the Window module (pie menu, FORK/JOIN verbs). Pure layout work.
+build/linux/obj/window/%.o: src/window/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_WINDOW) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
@@ -217,6 +242,21 @@ build/linux-debug/obj/look/%.o: src/look/%.cpp
 build/linux-debug/obj/settings/%.o: src/settings/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3p: the disk module (Boing! physics toy reuses sim/). Same deterministic-core flags.
+build/linux-debug/obj/disk/%.o: src/disk/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_DISK) -fwrapv -MMD -MP -c $< -o $@
+
+# M3o (D187-D189): the UI module, linux-debug variant.
+build/linux-debug/obj/ui/%.o: src/ui/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M4d: the Window module, linux-debug variant.
+build/linux-debug/obj/window/%.o: src/window/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_WINDOW) -fwrapv -MMD -MP -c $< -o $@
 
 build/linux-debug/obj/benchmark/%.o: src/benchmark/%.cpp
 	@mkdir -p $(dir $@)
@@ -297,6 +337,23 @@ build/aros/obj/session/%.o: src/session/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SESSION) -fwrapv -MMD -MP -c $< -o $@
 
+# M3q: tools objects needed by the engine on AROS (seq parser, room parser)
+build/aros/obj/tools/seq_parse.o: tools/seq_parse.cpp tools/seq_parse.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
+
+build/aros/obj/tools/room_parse.o: tools/room_parse.cpp tools/room_parse.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
+
+build/aros/obj/tools/solve.o: tools/solve.cpp tools/solve.h tools/goalfield.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
+
+build/aros/obj/tools/goalfield.o: tools/goalfield.cpp tools/goalfield.h | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_TEST) -MMD -MP -c $< -o $@
+
 # M3e (D144): the sequence player, AROS variant.
 build/aros/obj/seq/%.o: src/seq/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -312,6 +369,22 @@ build/aros/obj/look/%.o: src/look/%.cpp | aros-precheck
 build/aros/obj/settings/%.o: src/settings/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3p: the disk module, AROS variant. Boing! reuses sim/ physics.
+build/aros/obj/disk/%.o: src/disk/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_DISK) -fwrapv -MMD -MP -c $< -o $@
+
+# M3o (D187-D189): the UI module (font table/atlas builder, settings menu). Pure
+# data and string/layout work, no platform object needed by the host tests.
+build/aros/obj/ui/%.o: src/ui/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M4d: the Window module, AROS variant.
+build/aros/obj/window/%.o: src/window/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_WINDOW) -fwrapv -MMD -MP -c $< -o $@
 
 build/aros/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -383,6 +456,26 @@ build/aros-debug/obj/look/%.o: src/look/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3p: the disk module, aros-debug variant. Boing! reuses sim/ physics.
+build/aros-debug/obj/disk/%.o: src/disk/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_DISK) -fwrapv -MMD -MP -c $< -o $@
+
+# M3o (D187-D189): the UI module, aros-debug variant.
+build/aros-debug/obj/ui/%.o: src/ui/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M4d: the Window module, aros-debug variant.
+build/aros-debug/obj/window/%.o: src/window/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_WINDOW) -fwrapv -MMD -MP -c $< -o $@
+
+# M3n (D183): the settings module, aros-debug variant.
+build/aros-debug/obj/settings/%.o: src/settings/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 build/aros-debug/obj/benchmark/%.o: src/benchmark/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_BENCH) -MMD -MP -c $< -o $@
@@ -403,12 +496,12 @@ build/aros-debug/obj/platform/rt/%.o: src/platform/rt/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_RT) -MMD -MP -c $< -o $@
 
-build/aros/kitty: $(ARO_OBJ) | aros-precheck build/aros
-	@PATH="$(AROS_COLLECT_AROS_DIR):$$PATH" $(AROS_CXX) $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) $(ARO_OBJ) -o $@
+build/aros/kitty: $(ARO_OBJ) $(AROS_TOOLS_ENGINE_OBJ) | aros-precheck build/aros
+	@PATH="$(AROS_COLLECT_AROS_DIR):$$PATH" $(AROS_CXX) $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) $(ARO_OBJ) $(AROS_TOOLS_ENGINE_OBJ) -o $@
 	$(aros-gate)
 
-build/aros-debug/kitty: $(ARO_DEBUG_OBJ) | aros-precheck build/aros-debug
-	@PATH="$(AROS_COLLECT_AROS_DIR):$$PATH" $(AROS_CXX) $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) $(ARO_DEBUG_OBJ) -o $@
+build/aros-debug/kitty: $(ARO_DEBUG_OBJ) $(AROS_TOOLS_ENGINE_OBJ) | aros-precheck build/aros-debug
+	@PATH="$(AROS_COLLECT_AROS_DIR):$$PATH" $(AROS_CXX) $(AROS_TARGET_CFLAGS) --sysroot=$(AROS_SYSROOT) $(ARO_DEBUG_OBJ) $(AROS_TOOLS_ENGINE_OBJ) -o $@
 	$(aros-gate)
 
 aros-pkg: build/aros/kitty build/aros-debug/kitty $(SHADERS) | aros-precheck build/aros-pkg build/aros-pkg/spv
@@ -654,7 +747,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1267,6 +1360,7 @@ test-ubsan:
 	build/tests-ubsan/t-seq
 	build/tests-ubsan/t-look
 	build/tests-ubsan/t-settings
+	build/tests-ubsan/t-menu
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

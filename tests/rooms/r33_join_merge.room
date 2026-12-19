@@ -1,0 +1,15 @@
+; r33_join_merge — L3/Ch3: JOIN merge. Two join gates, clones merge on arrival.
+ROOM r33_join_merge 14 5 ch3
+SEED 0x33
+PAR 300 4 2
+GRID
+##############
+#....#.......#
+####....######
+#....#.......#
+##############
+ENDGRID
+SPAWN 1,1
+GATE gate_join1 forkjoin pos=4,2
+GATE gate_join2 forkjoin pos=6,2
+WIN exit pos=12,1

@@ -1,0 +1,14 @@
+; r32_join_wait — L3/Ch3: JOIN wait. Three clones must arrive at the join gate.
+ROOM r32_join_wait 16 5 ch3
+SEED 0x32
+PAR 200 2 0
+GRID
+################
+#....#.........#
+####....########
+#....#.........#
+################
+ENDGRID
+SPAWN 1,1
+GATE gate_join forkjoin pos=4,2
+WIN exit pos=14,1

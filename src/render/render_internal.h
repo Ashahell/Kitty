@@ -26,9 +26,14 @@ struct RDraw { u32 first; u32 count; u32 key; u8 pipe; u8 pad[3]; float w; float
 // LESS_OR_EQUAL test then passes only each pixel's nearest see-through surface.
 // So a see-through object made of several boxes blends once per pixel, not once
 // per overlapping face.
+// M3o D190: PIPE_TEXT draws the UI bitmap font through FS_text.frag, which
+// samples the font atlas at descriptor binding 2 and alpha-tests it, with the
+// clip-space UI vertex path (pc.params.z = 1). 9 is outside the old 3-bit
+// pipe mask, so every mask in the renderer is 15u now and the pipeline is
+// built only when the font image exists (the tier probe keeps its 5).
 enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4,
        PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6, PIPE_ALPHA = 7,
-       PIPE_ALPHA_Z = 8 };
+       PIPE_ALPHA_Z = 8, PIPE_TEXT = 9 };
 
 // M3j D166: one point light, in world units: a position (x, y, z), the radius
 // the light fades to nothing at (FS_lit's windowed falloff, D168), a linear rgb
@@ -142,6 +147,12 @@ struct RendCtx {
     VkImage tex;
     VkDeviceMemory tex_mem;
     VkImageView tex_view;
+    // M3o D190: the 128x48 font atlas uploaded from font_atlas_build (D187);
+    // font_view is 0 in the tier probe's scratch context, which has no atlas,
+    // no binding 2 and no PIPE_TEXT pipeline.
+    VkImage font;
+    VkDeviceMemory font_mem;
+    VkImageView font_view;
 
     VkShaderModule vs;
     // M3i D162: fs[0..3] are the five base textures (FS_flat, FS_tex, FS_dither,
@@ -151,8 +162,11 @@ struct RendCtx {
     // M3k D171: pip[7] is PIPE_ALPHA, the FS_dither blend twin, built only when
     // look.alpha; it stays 0 otherwise, so an L1-L3 frame never binds it.
     // pip[8] is PIPE_ALPHA_Z, its depth pre-pass, built with it.
-    VkShaderModule fs[5];
-    VkPipeline pip[9];
+    // M3o D190: fs[5] is FS_text, loaded with the font atlas; pip[9] is
+    // PIPE_TEXT, built only when font_view exists. pip[9] stays 0 in the probe
+    // and in a run without a font image.
+    VkShaderModule fs[6];
+    VkPipeline pip[10];
 
     VkBuffer vbuf, ibuf, ubuf, rbuf, sbuf;
     VkDeviceMemory vmem, imem, umem, rmem, smem;
@@ -181,6 +195,14 @@ struct RendCtx {
     bool skip_frame;
     bool uploaded;
     VkPipeline cur_pipe;
+    // M3o D190: UI quads appended by r_append_ui after the scene geometry.
+    // ui_ndraw is 0 on every frame that appended nothing (the default, and
+    // every pre-M3o run), so r_overlay draws exactly what it did before;
+    // otherwise ui_draws[0..ui_ndraw) holds the appended rect and glyph draws
+    // in that order. Cleared at r_begin; the buffers are overwritten by the
+    // scene copy each frame because r_present waits the fence.
+    RDraw ui_draws[2];
+    u32 ui_ndraw;
     float vp[16];
     // M3h D155: the art bible §3.2 palette uniform holds 32 entries (0..23 the
     // chapter, 24/25 Guru red/black, 26..30 clone stripes, 31 UI highlight).
@@ -207,6 +229,12 @@ struct RendCtx {
 };
 
 void r_set_scene(RendCtx&, const RScene*);
+// M3o D190: append a UI frame's rects and glyphs after the scene geometry in
+// the mapped vertex/index buffers and remember their draws for r_overlay.
+// Requires r_draw's upload for this frame; returns false (appending nothing)
+// before that, without a scene, or if the frame would exceed the buffers.
+struct UiFrame;
+bool r_append_ui(RendCtx&, const UiFrame&);
 void r_set_spv_dir(const char*);
 void r_shutdown(RendCtx&);
 void r_recreate_swapchain(RendCtx&);

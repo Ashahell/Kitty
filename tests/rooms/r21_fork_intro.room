@@ -1,0 +1,14 @@
+; r21_fork_intro — L2/Ch2: first FORK room. Exact copy of r43_forkjoin with new seed.
+ROOM r21_fork_intro 12 5 ch2
+SEED 0x21
+PAR 130 2 1
+GRID
+############
+#....#.....#
+####...#####
+#....#.....#
+############
+ENDGRID
+SPAWN 1,1
+GATE gate_fork forkjoin pos=5,2
+WIN exit pos=10,1

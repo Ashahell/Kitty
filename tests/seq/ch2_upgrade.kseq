@@ -1,0 +1,15 @@
+; ch2_upgrade — Chapter 2 level-upgrade cutscene (GDD v3 §4.2).
+; L1 (Ch1 look) → L2 (Workbench 2.x gray-blue, 640×256 hi-res, 3D bevels).
+; 400 ticks (8 s at 50 Hz); the input log is idle; cues drive camera and look.
+SEQ ch2_upgrade
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 400
+CUE 1   SUB 2001
+CUE 50  SUB 2002
+CUE 100 LOOK 2
+CUE 100 CAM  8,4
+CUE 200 SUB 2003
+CUE 300 SUB 2004
+CUE 350 CLEAR
+CUE 399 LOOK 0
