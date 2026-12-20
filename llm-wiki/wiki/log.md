@@ -1106,3 +1106,7 @@
 ## [2026-12-21] ingest | Art bible
 - Disposition: Update
 - Raw: raw/game-design/2026-12-21-niece-family-resemblance-v1.md
+
+## [2026-12-21] ingest | Art bible
+- Disposition: Update
+- Raw: raw/game-design/2026-12-21-niece-from-owner-reference.md
