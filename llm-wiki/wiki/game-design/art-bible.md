@@ -1,8 +1,8 @@
 # Art bible
 
-> Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md)
-> Updated: 2026-10-31
+> Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md)
+> Updated: 2026-12-21
 
 ## Overview
 
@@ -95,6 +95,19 @@ The engine must support both:
   - pipeline sets per level, never created inside a room;
   - goldens per level.
   - **Gate:** an L4 test room is measured on lavapipe before Ch4 art starts.
+
+## Splash screen v0 and Kitty's niece (2026-12-21)
+
+The owner allowed the game's cat to be Kitty's niece instead of Kitty, to avoid licensing issues,
+with a clear family resemblance. The first asset is the L1 boot splash, drawn by
+`tools/art/splash_l1.py` at 320x256 in the four Chapter 1 colours: the niece seated on one floor
+tile, white rim from the top-left light, orange inner ears, eye and scarf, and "CORE AWAKENING"
+in the game's own font (no "Kitty:" prefix, no AROS branding). Her family traits are the art
+bible's own (big ears, long tail, the scarf); nothing is copied from Kitty artwork.
+
+Open: a close resemblance may still count as derived from Kitty, so the GDD §2 permission check
+still applies; the engine has no splash state yet; only the L1 version exists.
+See [the record](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md).
 
 ## See Also
 

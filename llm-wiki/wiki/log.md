@@ -1098,3 +1098,7 @@
 ## [2026-12-20] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-20-main-push-ad23777.md
+
+## [2026-12-21] ingest | Art bible
+- Disposition: Update
+- Raw: raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md

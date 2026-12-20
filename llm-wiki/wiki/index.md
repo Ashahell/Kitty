@@ -16,7 +16,7 @@ The game design documents (GDD v1, its review, and v2).
 |---------|---------|---------|
 | [Game design v3](game-design/gdd-v3.md) | Current GDD: v2 plus per-chapter look levels L1–L4, budgets per level, cutscenes/clips, D8–D9; engine named CopperForge (game-agnostic); owner 2026-12-18: an in-game settings menu as a second modal UI | 2026-12-18 |
 | [Game design v2](game-design/gdd-v2.md) | GDD v2 (superseded by v3 for presentation): story, verbs, chapters, decisions and milestones | 2026-12-20 |
-| [Art bible](game-design/art-bible.md) | Visual rules v2: per-chapter look levels L1–L4, palette slot map, characters, UI, cutscenes/movie clips; asks engine rev 6 for E1/E2/E3 | 2026-10-31 |
+| [Art bible](game-design/art-bible.md) | Visual rules v2: per-chapter look levels L1–L4, palette slot map, characters, UI, cutscenes/movie clips; asks engine rev 6 for E1/E2/E3 | 2026-12-21 |
 
 ## engine
 
