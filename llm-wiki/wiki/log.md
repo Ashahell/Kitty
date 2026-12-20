@@ -1079,3 +1079,7 @@
 - Raw: raw/project/2026-12-20-engine-licence-mit-decision.md
 - Updated: Open owner questions
 - Updated: Game design v2
+
+## [2026-12-20] ingest | Wiki branch practice
+- Disposition: Update
+- Raw: raw/process/2026-12-20-main-push-e8401bc.md
