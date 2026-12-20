@@ -23,6 +23,19 @@ inline bool sink_push(EventSink* s, u8 kind, u8 a, u16 b) {
     return true;
 }
 struct PlatEvents { EventSink* sink; };
+// M3o D191: the keys the UI consumes, carried in platform events of kind 1
+// (PEV_KEY) as a = PlKey, b = 1 pressed / 0 released. 0 is "not a menu key"
+// (and a close event's a); the menu ignores it. Linux maps SDL scancodes and
+// AROS maps Intuition rawkey codes onto these in pl_poll_events.
+enum : u8 {
+    PLK_NONE  = 0,
+    PLK_ESC   = 1,
+    PLK_UP    = 2,
+    PLK_DOWN  = 3,
+    PLK_LEFT  = 4,
+    PLK_RIGHT = 5,
+    PLK_H     = 6,    // M4d: toggle hub menu
+};
 struct PlatArgs { const char* renderer_override; const char* save_root; int lp_threads; const char* lp_src; };
 enum ErrCode : u16 { OK=0, E_IO, E_VK, E_SCHEMA, E_SIM_OVF, E_SIM_DIV0,
                      E_SNAP_UNDERFLOW, E_AUDIO, E_TIER_FALLBACK };
@@ -36,5 +49,9 @@ bool pl_make_dir(Plat&, const char* path);    // create ONE directory; true if c
                                               // (parent missing, a file in the way, I/O error)
 bool pl_delete_file(Plat&, const char* path); // true if deleted or already absent
 void pl_env_get(Plat&, const char* key, char* v, size_t n);
+// M3o D188: write key=value to the settings variable (Linux: setenv on the
+// mapped name; AROS: SetVar with GVF_GLOBAL_ONLY|GVF_SAVE_VAR, which mirrors
+// it into ENVARC:). True on success; a refused write logs nothing here.
+bool pl_env_set(Plat&, const char* key, const char* value);
 void pl_log(Plat&, const char* line);
 void pl_shutdown(Plat&, int code);

@@ -15,6 +15,8 @@
 
 // The three keys, in the log's order: fog, point lights, resolution.
 static const char* const k_keys[3] = { "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution" };
+// M3o D188: the canonical spellings of the point count 0..4.
+static const char k_digits[5][2] = { "0", "1", "2", "3", "4" };
 
 Settings settings_default() {
     Settings s;
@@ -76,4 +78,47 @@ bool settings_parse(Settings* s, const char* key, const char* value) {
         return false;
     }
     return false;   // an unknown key never sets anything
+}
+
+// ---- M3o D188: the canonical names and spellings the menu and settings_set
+// share. One table is the whole lexicon: row i is field i's key and its two (or
+// nine) canonical values. settings_parse above keeps its own grammar; these
+// functions only produce strings that grammar already accepts.
+
+const char* settings_key(u8 field) {
+    return field < SET_COUNT ? k_keys[field] : "";
+}
+
+bool settings_field(const char* key, u8* field) {
+    if (!key || !field) return false;
+    for (u8 i = 0; i < SET_COUNT; i++) {
+        if (std::strcmp(key, k_keys[i]) == 0) { *field = i; return true; }
+    }
+    return false;
+}
+
+const char* settings_value(const Settings& s, u8 field) {
+    switch (field) {
+    case SET_FOG: return s.fog ? "ON" : "OFF";
+    case SET_POINTS: return s.points <= 4u ? k_digits[s.points] : "";
+    case SET_RES: return s.res == SET_RES_REDUCED ? "REDUCED" : "FULL";
+    default: return "";
+    }
+}
+
+const char* settings_cycle(Settings* s, u8 field, int dir) {
+    if (!s) return "";
+    int d = dir < 0 ? -1 : 1;
+    switch (field) {
+    case SET_FOG: s->fog = s->fog ? 0 : 1; break;
+    case SET_POINTS: {
+        int p = (int)s->points;
+        if (p < 0 || p > 4) p = 0;
+        s->points = (u8)((p + d + 5) % 5);
+        break;
+    }
+    case SET_RES: s->res = s->res == SET_RES_REDUCED ? (u8)SET_RES_FULL : (u8)SET_RES_REDUCED; break;
+    default: return "";
+    }
+    return settings_value(*s, field);
 }

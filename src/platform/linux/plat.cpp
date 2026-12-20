@@ -168,7 +168,19 @@ u32 pl_poll_events(Plat& p, EventSink* sink) {
         u16 b = 0;
         if (e.type == SDL_QUIT) { p.quit = true; kind = 1; }
         else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
-            kind = 1; a = (u8)e.key.keysym.scancode; b = (u16)(e.type == SDL_KEYDOWN);
+            // M3o D191: map the menu keys' SDL scancodes to PLK_* (platform.h);
+            // every other key carries PLK_NONE so the payload is uniform.
+            u8 plk = PLK_NONE;
+            switch (e.key.keysym.scancode) {
+            case SDL_SCANCODE_ESCAPE: plk = PLK_ESC; break;
+            case SDL_SCANCODE_UP: plk = PLK_UP; break;
+            case SDL_SCANCODE_DOWN: plk = PLK_DOWN; break;
+            case SDL_SCANCODE_LEFT: plk = PLK_LEFT; break;
+            case SDL_SCANCODE_RIGHT: plk = PLK_RIGHT; break;
+            case SDL_SCANCODE_H: plk = PLK_H; break;   // M4d: toggle hub menu
+            default: break;
+            }
+            kind = 1; a = plk; b = (u16)(e.type == SDL_KEYDOWN);
         } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             kind = 2; a = (u8)e.button.button; b = (u16)(e.type == SDL_MOUSEBUTTONDOWN);
         }
@@ -240,6 +252,21 @@ void pl_env_get(Plat& p, const char* key, char* v, size_t n) {
     size_t j = 0;
     for (; e[j] && j + 1 < n; j++) v[j] = e[j];
     v[j] = 0;
+}
+
+bool pl_env_set(Plat& p, const char* key, const char* value) {
+    (void)p;
+    if (!key || !value) return false;
+    char k[128];
+    size_t i = 0;
+    for (; key[i] && i + 1 < sizeof k; i++) {
+        char c = key[i];
+        if (c == '/') c = '_';
+        if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+        k[i] = c;
+    }
+    k[i] = 0;
+    return setenv(k, value, 1) == 0;
 }
 
 u32 pl_wsi_instance_extensions(Plat& p, const char** names, u32 max) {

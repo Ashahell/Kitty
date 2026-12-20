@@ -2,6 +2,7 @@
 #include "render_internal.h"
 #include "wsi.h"
 #include "render_util.h"
+#include "menu.h"
 
 static void update_ubo(RendCtx& r) {
     if (!r.umap) return;
@@ -77,7 +78,9 @@ static void identity(float* m) {
 struct PushData { float model[16]; float tint[4]; float params[4]; };
 
 static void draw_one(RendCtx& r, const RDraw& d, bool zpass = false) {
-    u8 pipe = (u8)(d.pipe & 7u);
+    // M3o D190: PIPE_TEXT = 9 needs the 4-bit mask; the old 7 mask would alias
+    // it to PIPE_NOCULL and draw the glyphs through FS_flat.
+    u8 pipe = (u8)(d.pipe & 15u);
     // M3i D162: under an L4 (lit) profile the flat and no-cull draws light per
     // pixel through their lit twin (PIPE_LIT_FLAT / PIPE_LIT_NOCULL); every other
     // draw binds exactly what it binds today. A scene's RDraw::pipe never holds
@@ -113,7 +116,7 @@ static void draw_one(RendCtx& r, const RDraw& d, bool zpass = false) {
                                                                : (d.alpha > 0.0f ? d.alpha : 1.0f);
     pc.params[0] = d.w;
     pc.params[1] = r.plant_key_off ? 1.0f : 0.0f;   // M3i D163: key-off plant only, else 0.0
-    pc.params[2] = pipe == PIPE_UI ? 1.0f : 0.0f;
+    pc.params[2] = (pipe == PIPE_UI || pipe == PIPE_TEXT) ? 1.0f : 0.0f;
     pc.params[3] = alpha_draw ? 1.0f : 0.0f;        // M3k D172/D173: FS_dither's blend flag (pc.params.w)
     r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, (u32)sizeof pc, &pc);
@@ -126,6 +129,7 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
     r.skip_frame = false;
     r.uploaded = false;
     r.cur_pipe = 0;
+    r.ui_ndraw = 0;    // M3o D190: no appended UI frame until r_append_ui
     update_ubo(r);
 
     if (r.windowed) {
@@ -209,24 +213,97 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
         // PIPE_ALPHA_Z, then blended through PIPE_ALPHA, so only each pixel's
         // nearest see-through surface blends (one layer of transparency).
         for (u32 i = 0; i < s->ndraw; i++) {
-            u8 pp = (u8)(s->draws[i].pipe & 7u);
-            if (pp == PIPE_UI || pp == PIPE_DITHER) continue;
+            u8 pp = (u8)(s->draws[i].pipe & 15u);
+            if (pp == PIPE_UI || pp == PIPE_TEXT || pp == PIPE_DITHER) continue;
             draw_one(r, s->draws[i]);
         }
         for (u32 i = 0; i < s->ndraw; i++) {
-            if ((u8)(s->draws[i].pipe & 7u) != PIPE_DITHER) continue;
+            if ((u8)(s->draws[i].pipe & 15u) != PIPE_DITHER) continue;
             draw_one(r, s->draws[i], true);
         }
         for (u32 i = 0; i < s->ndraw; i++) {
-            if ((u8)(s->draws[i].pipe & 7u) != PIPE_DITHER) continue;
+            if ((u8)(s->draws[i].pipe & 15u) != PIPE_DITHER) continue;
             draw_one(r, s->draws[i]);
         }
         return;
     }
     for (u32 i = 0; i < s->ndraw; i++) {
-        if ((s->draws[i].pipe & 7u) == PIPE_UI) continue;
+        u8 pp = (u8)(s->draws[i].pipe & 15u);
+        if (pp == PIPE_UI || pp == PIPE_TEXT) continue;   // both are r_overlay's
         draw_one(r, s->draws[i]);
     }
+}
+
+// M3o D190: append one UI frame after the scene geometry. The scene's buffer
+// region is uploaded by r_draw; this writes the frame's quads straight into
+// the mapped buffers at s->nv / s->ni and records the two draws (rects
+// through PIPE_UI, then glyphs through PIPE_TEXT) for r_overlay. The logical
+// 320x256 grid (menu.h) maps to clip space directly: NDC x = 2*x/320 - 1,
+// y = 2*y/256 - 1, with y down. That is exactly source(x*w/320, y*h/256)
+// through the viewport, so pixel aspect and resolution cancel out and the
+// menu lands square on every shipped level.
+bool r_append_ui(RendCtx& r, const UiFrame& f) {
+    if (r.skip_frame || !r.uploaded || !r.scene || !r.vmap || !r.imap) return false;
+    if (r.ui_ndraw != 0) return false;             // one frame per r_overlay pass
+    const RScene* s = r.scene;
+    const u32 nrect = f.nrect;
+    const u32 nquad = f.nquad;
+    if (nquad > UI_QUAD_MAX || nrect > nquad || nquad == 0) return false;
+    const u32 nglyph = nquad - nrect;
+    const u32 addv = nquad * 4u;
+    const u32 addi = nquad * 6u;
+    if ((u64)s->nv + (u64)addv > (u64)r.vcap ||
+        (u64)s->ni + (u64)addi > (u64)r.icap ||
+        (u64)s->nv + (u64)addv > 65535ull) {
+        return false;
+    }
+    const u32 v0 = s->nv;
+    const u32 i0 = s->ni;
+    // Validate every quad before touching the mapped buffers, so a refused
+    // frame leaves no partial geometry behind.
+    for (u32 k = 0; k < nquad; k++) {
+        const UiQuad& q = f.quads[k];
+        if (!(q.x1 > q.x0) || !(q.y1 > q.y0)) return false;
+    }
+    for (u32 k = 0; k < nquad; k++) {
+        const UiQuad& q = f.quads[k];
+        float nx0 = 2.0f * q.x0 / (float)UI_W - 1.0f;
+        float nx1 = 2.0f * q.x1 / (float)UI_W - 1.0f;
+        float ny0 = 2.0f * q.y0 / (float)UI_H - 1.0f;
+        float ny1 = 2.0f * q.y1 / (float)UI_H - 1.0f;
+        float ux[4] = { nx0, nx1, nx1, nx0 };
+        float uy[4] = { ny0, ny0, ny1, ny1 };
+        float uu[4] = { q.u0, q.u1, q.u1, q.u0 };
+        float uv[4] = { q.v0, q.v0, q.v1, q.v1 };
+        for (u32 c = 0; c < 4u; c++) {
+            RVert& w = r.vmap[v0 + k * 4u + c];
+            w.p[0] = ux[c]; w.p[1] = uy[c]; w.p[2] = 0.0f;
+            w.q[0] = ux[c]; w.q[1] = uy[c]; w.q[2] = 0.0f;
+            w.c[0] = q.pal; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
+            w.uv[0] = uu[c]; w.uv[1] = uv[c];
+        }
+        u16* ix = r.imap + i0 + k * 6u;
+        u16 b = (u16)(v0 + k * 4u);
+        ix[0] = b; ix[1] = (u16)(b + 1u); ix[2] = (u16)(b + 2u);
+        ix[3] = b; ix[4] = (u16)(b + 2u); ix[5] = (u16)(b + 3u);
+    }
+    if (nrect) {
+        RDraw& d = r.ui_draws[r.ui_ndraw++];
+        memset(&d, 0, sizeof d);
+        d.first = i0;
+        d.count = nrect * 6u;
+        d.pipe = (u8)PIPE_UI;
+        d.alpha = 1.0f;
+    }
+    if (nglyph) {
+        RDraw& d = r.ui_draws[r.ui_ndraw++];
+        memset(&d, 0, sizeof d);
+        d.first = i0 + nrect * 6u;
+        d.count = nglyph * 6u;
+        d.pipe = (u8)PIPE_TEXT;
+        d.alpha = 1.0f;
+    }
+    return true;
 }
 
 void r_overlay(RendCtx& r, const UIRects& u, size_t n) {
@@ -234,10 +311,14 @@ void r_overlay(RendCtx& r, const UIRects& u, size_t n) {
     (void)n;
     if (r.skip_frame || !r.scene) return;
     const RScene* s = r.scene;
+    // M3o D190: scene draws in their own order, then the appended UI frame
+    // (rects first, glyphs after), all after the scene's depth-tested draws.
     for (u32 i = 0; i < s->ndraw; i++) {
-        if ((s->draws[i].pipe & 7u) != PIPE_UI) continue;
+        u8 pp = (u8)(s->draws[i].pipe & 15u);
+        if (pp != PIPE_UI && pp != PIPE_TEXT) continue;
         draw_one(r, s->draws[i]);
     }
+    for (u32 i = 0; i < r.ui_ndraw; i++) draw_one(r, r.ui_draws[i]);
 }
 
 static void blit_to_swapchain(RendCtx& r) {

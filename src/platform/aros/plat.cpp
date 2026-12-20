@@ -13,6 +13,8 @@
 #include <proto/timer.h>
 #include <devices/timer.h>
 #include <dos/dos.h>
+#include <dos/var.h>
+#include <devices/rawkeycodes.h>
 #include <proto/intuition.h>
 #include <intuition/intuition.h>
 #include <proto/cybergraphics.h>
@@ -172,6 +174,19 @@ void pl_env_get(Plat& p, const char* key, char* v, size_t n) {
     v[0] = 0;
     if (!key) return;
     GetVar((CONST_STRPTR)key, (STRPTR)v, (i32)n, 0);
+}
+
+/* M3o (D188): the settings writer. SetVar with GVF_GLOBAL_ONLY mirrors the
+ * value into ENV: and ENVARC: (with GVF_SAVE_VAR, AROS's SetVar writes the
+ * saved copy too) and size -1 means a NUL-terminated string. The ENV handler
+ * does not create the Kitty drawer itself, so the parent on both assigns is
+ * made first; an existing directory is fine. */
+bool pl_env_set(Plat& p, const char* key, const char* value) {
+    if (!key || !value) return false;
+    pl_make_dir(p, "ENV:Kitty");
+    pl_make_dir(p, "ENVARC:Kitty");
+    return SetVar((CONST_STRPTR)key, (CONST_STRPTR)value, -1,
+                  GVF_GLOBAL_ONLY | GVF_SAVE_VAR) ? true : false;
 }
 
 u64 pl_now_us(Plat& p) { (void)p; return timer_now_us(); }
@@ -347,14 +362,35 @@ void pl_wsi_destroy_surface(Plat& p, VkInstance inst, VkSurfaceKHR s) {
     p.surf = 0;
 }
 
+/* M3o D191: Intuition rawkey code -> PLK_* (platform.h). ESC 0x45, up 0x4C,
+ * down 0x4D, right 0x4E, left 0x4F (devices/rawkeycodes.h). */
+static u8 aros_plk(u8 raw) {
+    switch (raw) {
+    case RAWKEY_ESCAPE: return PLK_ESC;
+    case RAWKEY_UP: return PLK_UP;
+    case RAWKEY_DOWN: return PLK_DOWN;
+    case RAWKEY_LEFT: return PLK_LEFT;
+    case RAWKEY_RIGHT: return PLK_RIGHT;
+    default: return PLK_NONE;
+    }
+}
+
 u32 pl_poll_events(Plat& p, EventSink* sink) {
     p.events_drained = p.events_drained + 1ull;
     if (!p.surf) return 0u;   /* headless: no window, and the helper answers 1 for no surface */
-    const int keep = cf_aros_poll((VkSurfaceKHR)(size_t)p.surf);   /* non-zero: close */
+    u16 keys[32];
+    unsigned nk = 0u;
+    const int keep = cf_aros_poll((VkSurfaceKHR)(size_t)p.surf, keys, 32u, &nk);   /* non-zero: close */
     u32 n = 0u;
+    for (unsigned i = 0; i < nk; i++) {
+        const u8 raw = (u8)(keys[i] & 0x7Fu);
+        const u16 down = (keys[i] & 0x100u) ? 0u : 1u;
+        const u8 plk = aros_plk(raw);
+        if (plk != PLK_NONE && sink && sink_push(sink, 1, plk, down)) n++;
+    }
     if (keep != 0 && !p.quit) {
         p.quit = true;
-        if (sink && sink_push(sink, 1, 0, 0)) n = 1u;
+        if (sink && sink_push(sink, 1, 0, 0)) n++;
     }
     return n;
 }

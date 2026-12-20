@@ -2,6 +2,7 @@
 // fixed arrays, no allocation, no globals with constructors, no libm.
 #include <cstring>
 #include "hub.h"
+#include "menu.h"
 
 namespace {
 
@@ -147,4 +148,45 @@ u64 hub_hash(const HubState& h) {
         fnv1a_bytes(&hs, &r.mode, sizeof r.mode);    // one byte value: no padding
     }
     return hs.fnv;
+}
+
+// M4d: build a UI frame for the hub. Places as squares (palette 4), residents
+// as dots (palette 7 when walking, palette 13 when dwelling). The hub grid is
+// mapped to logical pixels: each cell is CELL x CELL pixels, offset by
+// HUB_OFFSET_X/HUB_OFFSET_Y to center the room in the 320x256 grid.
+void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out) {
+    out->nrect = 0;
+    out->nquad = 0;
+
+    constexpr u32 CELL = 20;
+    constexpr u32 OFFSET_X = 40;
+    constexpr u32 OFFSET_Y = 38;
+
+    // Draw places as squares
+    for (u32 i = 0; i < hd->place_count; i++) {
+        const HubPlace& p = hd->place[i];
+        if (out->nquad >= UI_QUAD_MAX) break;
+        UiQuad* q = &out->quads[out->nquad++];
+        q->x0 = (float)(OFFSET_X + p.x * CELL);
+        q->y0 = (float)(OFFSET_Y + p.y * CELL);
+        q->x1 = q->x0 + CELL;
+        q->y1 = q->y0 + CELL;
+        q->u0 = 0; q->v0 = 0; q->u1 = 0; q->v1 = 0;
+        q->pal = 4; q->pad[0] = q->pad[1] = q->pad[2] = 0;
+        out->nrect++;
+    }
+
+    // Draw residents as dots
+    for (u32 i = 0; i < h->res_count; i++) {
+        const HubResident& r = h->res[i];
+        if (out->nquad >= UI_QUAD_MAX) break;
+        UiQuad* q = &out->quads[out->nquad++];
+        q->x0 = (float)(OFFSET_X + r.x * CELL + 6);
+        q->y0 = (float)(OFFSET_Y + r.y * CELL + 6);
+        q->x1 = q->x0 + 8;
+        q->y1 = q->y0 + 8;
+        q->u0 = 0; q->v0 = 0; q->u1 = 0; q->v1 = 0;
+        q->pal = (r.mode == HUB_DWELL) ? 13 : 7; q->pad[0] = q->pad[1] = q->pad[2] = 0;
+        out->nrect++;
+    }
 }

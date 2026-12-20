@@ -86,7 +86,7 @@ enum EventKind : u8 { EV_NONE=0, EV_RETRY, EV_CANCEL, EV_REWIND, EV_WINDEPTH,
                       EV_THREADCYCLE, EV_VERB };
 
 // Entity kinds (greybox M1: no RNG, authored patrol phases only).
-enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL };
+enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL, E_MUTEX, E_SEMA };
 
 // Gate kinds (§8.1 gatetype; forkjoin joins at the FORK gate).
 enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
@@ -226,6 +226,10 @@ struct SnapRing {
 constexpr u8 PEV_DIR  = 3;   // a = direction bitmask, b = 1 pressed / 0 released
 constexpr u8 PEV_FIRE = 4;   // a = 0 up / 1 down
 constexpr u8 PEV_AXIS = 5;   // joystick: a = axis (0=x, 1=y), b = -1/0/1
+// M3o D191: platform events of kind 1 with a = PLK_* carry menu keys
+// (platform.h); b = 1 pressed / 0 released. main drains them into the menu
+// before input/ ever sees them, so input/ still drops kind 1 as unknown.
+constexpr u8 PEV_KEY = 1;
 
 // input/ state (§4.7): hold counters answer the pie threshold; the pie choice
 // comes from the held direction, so no extra byte enters the dense log.
