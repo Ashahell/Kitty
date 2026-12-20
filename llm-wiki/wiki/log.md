@@ -1069,3 +1069,7 @@
 ## [2026-12-20] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-20-branch-push-opencode-m4d-m5-original.md
+
+## [2026-12-20] ingest | Open owner questions
+- Disposition: Update
+- Raw: raw/project/2026-12-20-agents-md-no-longer-exists.md
