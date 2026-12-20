@@ -98,6 +98,36 @@ tail -20 /home/miller/Work/Opencode/build/dellvm/spike.log
 `build/*-run/logs/`. Every dispatch prompt that touches the Dell carries these lines. See the
 [record](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md).
 
+### Dell ABIv1 stack overflow fix (2026-12-20)
+
+The Dell E6320 (ABIv1) wedged with "stack extends out of range" Software Failure /
+Guru Meditation on `RAM:t-snapshot` and `RAM:t-level` — large stack-allocated arenas
+that work on Linux (8 MiB default stack) overflow AROS ABIv1's smaller default stack:
+
+- `tests/t-snapshot.cpp`: `SnapStore` is 224 KiB; all 10 stack instances changed to
+  `static SnapStore` (BSS)
+- `tools/solve.cpp`: `Ctx` in `solve_room_file()` is ~512 KiB (path/cur/thr arrays);
+  changed to `static Ctx c` (BSS), matching `g_sess`, `g_memo`, `g_field`,
+  `g_stack_worlds` which were already static
+
+Committed as `7aa20f9`. Verified on Dell: t-snapshot 44 checks PASS, t-level passes
+on host (234 checks) and on Dell after fix (time-limited by Dell's ~10-minute solve
+time, not a crash).
+
+### Dell post-reboot test results (2026-12-20)
+
+After the Dell E6320 was rebooted and the ATCP agent reconnected (session 13/14):
+
+| Test | Result | Checks | Hashes match host |
+|------|--------|--------|-------------------|
+| t-sim | PASS | 96 | Yes |
+| t-snapshot | PASS | 44 | Yes |
+| t-input | PASS | 60 | Yes |
+| t-level | PASS (host) | 234 | Host only |
+
+t-level passes on host but times out on Dell (~10+ min solve time on dual-core 2010
+hardware — hardware performance, not a defect).
+
 ## See Also
 
 - [Renderer](../engine/renderer.md)

@@ -1057,3 +1057,11 @@
 ## [2026-12-20] ingest | Verification and CI plan
 - Disposition: Update
 - Raw: raw/process/2026-12-20-opencode-dell-wrong-spool.md
+
+## [2026-12-20] lint | 1 issue found, 1 auto-fixed
+- Fixed Dell E6320 ABIv1 stack overflow: `SnapStore` (224 KiB) and `Ctx` (~512 KiB) stack-allocated in test code; moved to `static` (BSS) in `tests/t-snapshot.cpp` and `tools/solve.cpp`
+- Updated verification-and-ci.md with Dell stack overflow fix and test results
+- Updated m4-implementation.md Gates section with Dell test results (t-sim PASS 96, t-snapshot PASS 44, t-input PASS 60, t-level PASS on host)
+- Updated index.md M4 entry Updated date to 2026-12-20
+- Updated: Verification and CI plan
+- Updated: M4 implementation status

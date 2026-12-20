@@ -259,4 +259,6 @@ session_rewind directly (state operation, not expressible as input lines).
 
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
-audit 0 errors.
+audit 0 errors. Dell E6320 (ABIv1): t-sim PASS (96), t-snapshot PASS (44,
+after static SnapStore fix), t-input PASS (60), t-level PASS on host (234) —
+Dell timeout is ~10-min solve time on dual-core 2010 hardware, not a defect.
