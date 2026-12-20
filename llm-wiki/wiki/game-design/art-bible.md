@@ -136,11 +136,10 @@ See [the record](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece
 > Owner: the hair was not recognizable at low res, and she should be more humanoid like Kitty. She
 > now sits like a person, legs folded to one side, leaning on one arm, chin on her other hand; her
 > long orange hair has pointed locks and strand lines. See [the humanoid pass](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md).
->
-> **Status: Update** (2026-12-21)
-> Contour lines in the L1 blue now shade her black body the way Kitty's coloured contours do,
-> separating thigh from shin; her figure is more feminine (hips, waist, bust, lashes). See
-> [the contour pass](../../raw/game-design/2026-12-21-niece-contours-and-figure.md).
+
+Contour lines in the L1 blue now shade her black body the way Kitty's coloured contours do,
+separating thigh from shin; her figure is more feminine (hips, waist, bust, lashes). See
+[the contour pass](../../raw/game-design/2026-12-21-niece-contours-and-figure.md).
 
 ## See Also
 
