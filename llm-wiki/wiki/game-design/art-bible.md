@@ -1,7 +1,7 @@
 # Art bible
 
 > Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md)
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md)
 > Updated: 2026-12-21
 
 ## Overview
@@ -108,6 +108,13 @@ bible's own (big ears, long tail, the scarf); nothing is copied from Kitty artwo
 Open: a close resemblance may still count as derived from Kitty, so the GDD §2 permission check
 still applies; the engine has no splash state yet; only the L1 version exists.
 See [the record](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md).
+
+> **Status: Outdated** (2026-12-21)
+> The owner found v0 "way too much a generic cat". The niece now carries Kitty's family cues,
+> drawn in our own hand: big slanted eyes under a heavy lid (orange in L1, yellow from L2), a
+> swept-back white forelock and white paws. The engine's MIT licence covers code only; the Kitty
+> character belongs to its artist and the AROS Team, so the closer resemblance raises the GDD §2
+> permission question. See [the resemblance pass](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md).
 
 ## See Also
 

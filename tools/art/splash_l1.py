@@ -5,8 +5,9 @@ Draws the 320x256 boot splash in the four Chapter 1 colours only, one index
 per pixel, no anti-aliasing, top-left key light (art bible §2.2). The cat is
 Kitty's niece (owner decision 2026-12-21), an original character drawn from
 scratch: the family resemblance comes only from the art bible's own traits
-(big ears, long tail, the scarf as identity carrier). Nothing is traced or
-copied from any existing Kitty artwork, and no AROS branding is used, so the
+(big ears, long tail, the scarf) plus Kitty's own family cues, drawn in our own
+hand: big slanted eyes under a heavy lid, a swept-back white forelock and white
+paws. Nothing is traced or copied from any existing Kitty artwork, and no AROS branding is used, so the
 title drops the "Kitty:" prefix. Text uses the
 game's own 8x8 font (src/ui/font.cpp, D187), read straight from the source.
 
@@ -148,11 +149,26 @@ def draw():
     d.line([(ox + 7, oy - 26), (ox + 7, oy - 1)], fill=BLUE)
     # Inner ears and the eye, orange; a white catchlight.
     d.polygon([(ox + 2, oy - 88), (ox + 2, oy - 103), (ox + 11, oy - 93)], fill=ORANGE)
-    d.polygon([(ox + 18, oy - 94), (ox + 28, oy - 106), (ox + 28, oy - 88)], fill=ORANGE)
-    d.ellipse([ox + 20, oy - 84, ox + 27, oy - 79], fill=ORANGE)
-    d.rectangle([ox + 23, oy - 84, ox + 24, oy - 79], fill=BLACK)  # slit pupil
-    d.point((ox + 21, oy - 83), fill=WHITE)
+    d.polygon([(ox + 19, oy - 96), (ox + 28, oy - 106), (ox + 28, oy - 94)], fill=ORANGE)
+    # Family eyes: big, slanted almond, a heavy upper lid sloping down toward the
+    # nose, a round dark pupil set high under the lid. L1 has no yellow, so the
+    # iris is orange here; L2 and up use the family yellow.
+    eye = [(ox + 15, oy - 86), (ox + 22, oy - 88), (ox + 30, oy - 84), (ox + 27, oy - 79),
+           (ox + 20, oy - 79), (ox + 16, oy - 82)]
+    d.polygon(eye, fill=ORANGE)
+    d.ellipse([ox + 22, oy - 87, ox + 26, oy - 82], fill=BLACK)   # pupil, high under the lid
+    d.line([(ox + 14, oy - 88), (ox + 22, oy - 90), (ox + 31, oy - 85)], fill=BLACK, width=2)  # heavy lid
+    d.point((ox + 23, oy - 86), fill=WHITE)                       # catchlight
     d.point((ox + 37, oy - 77), fill=WHITE)  # nose glint
+    # Family forelock: a white tuft swept back from the brow over the skull
+    # (the niece's is shorter than her aunt's mane).
+    d.polygon([(ox + 18, oy - 96), (ox + 8, oy - 100), (ox - 6, oy - 98), (ox - 16, oy - 92),
+               (ox - 8, oy - 92), (ox - 18, oy - 86), (ox - 4, oy - 88), (ox + 6, oy - 92),
+               (ox + 14, oy - 92)], fill=WHITE)
+    # White paw tips (family socks).
+    d.rectangle([ox + 8, oy - 4, ox + 17, oy - 1], fill=WHITE)
+    d.rectangle([ox + 19, oy - 4, ox + 34, oy - 1], fill=WHITE)
+    d.line([(ox + 18, oy - 4), (ox + 18, oy - 1)], fill=BLUE)
     # The scarf (identity carrier): orange band at the neck, both ends streaming
     # back-left, one white stripe (the art bible's stripe slot).
     d.polygon([(ox + 2, oy - 70), (ox + 27, oy - 66), (ox + 27, oy - 58), (ox + 1, oy - 62)], fill=ORANGE)
