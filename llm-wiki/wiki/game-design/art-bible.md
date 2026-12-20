@@ -1,7 +1,7 @@
 # Art bible
 
 > Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md)
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md)
 > Updated: 2026-12-21
 
 ## Overview
@@ -126,6 +126,11 @@ See [the record](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece
 > Owner correction: Kitty's white mass is hair on her head, not a tail. The niece has a black tail
 > again and her own hairdo in a different colour: an orange fringe and ponytail. Her scarf is now
 > white with an orange stripe. See [the hairdo record](../../raw/game-design/2026-12-21-niece-own-hairdo.md).
+>
+> **Status: Outdated** (2026-12-21)
+> Owner: "Kitty is sexy, this cat isn't". The niece is now an adult with Kitty's confident appeal,
+> kept game-appropriate: a slim seated pose with a long neck, her head turned to the viewer,
+> half-closed knowing eyes and a smirk, fuller orange hair. See [the attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md).
 
 ## See Also
 

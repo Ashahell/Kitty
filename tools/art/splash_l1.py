@@ -76,31 +76,36 @@ def bezier(pts, steps):
 
 
 def cat_shapes(ox, oy):
-    """Kitty's niece, seated, three-quarter view facing right; (ox, oy) is the floor
-    point under her front paws. Returns shapes: ("poly", pts) | ("ell", box) |
+    """Kitty's niece, an adult cat: a slim, elegant seated pose with a long neck,
+    her head turned three-quarters to the viewer; (ox, oy) is the floor point
+    under her front paws. Returns shapes: ("poly", pts) | ("ell", box) |
     ("disc", x, y, r)."""
     P = lambda pts: [(ox + x, oy + y) for x, y in pts]
     E = lambda x0, y0, x1, y1: (ox + x0, oy + y0, ox + x1, oy + y1)
     sh = []
-    # The long tail, rising behind her in an S and curling at the tip.
-    curve = bezier([(-30, -8), (-72, -10), (-66, -50), (-54, -60)], 30)
-    curve += bezier([(-54, -60), (-46, -70), (-36, -66), (-42, -58)], 10)[1:]
+    # A slender tail sweeping out along the floor, then up in an S to a curl.
+    curve = bezier([(-28, -4), (-74, 0), (-72, -52), (-54, -72)], 34)
+    curve += bezier([(-54, -72), (-46, -84), (-34, -78), (-40, -70)], 10)[1:]
     n = len(curve)
     for k, (x, y) in enumerate(curve):
-        sh.append(("disc", ox + x, oy + y, 5.5 - 2.5 * k / (n - 1)))
-    # Haunch: one big round mass behind, the seated-cat pear.
-    sh.append(("ell", E(-40, -50, 8, 0)))
-    # Back and chest, rising to the neck.
-    sh.append(("poly", P([(-30, -36), (-14, -60), (4, -70), (20, -68), (28, -48), (28, 0), (-20, 0)])))
-    # Front legs and paws (two, the near one in front).
-    sh.append(("poly", P([(8, -34), (18, -34), (18, -3), (24, -3), (24, 0), (8, 0)])))
-    sh.append(("poly", P([(19, -36), (28, -36), (29, -3), (35, -3), (35, 0), (19, 0)])))
-    # Head: round skull, short muzzle to the right.
-    sh.append(("ell", E(-2, -96, 32, -66)))
-    sh.append(("poly", P([(22, -86), (34, -82), (38, -76), (34, -70), (22, -68)])))
-    # Big ears, wide at the base (cat, not hare): tall enough to carry expression.
-    sh.append(("poly", P([(-1, -84), (0, -110), (14, -94)])))
-    sh.append(("poly", P([(15, -95), (30, -112), (31, -84)])))
+        sh.append(("disc", ox + x, oy + y, 4.0 - 2.0 * k / (n - 1)))
+    # Small, neat haunch, and a torso that tucks in at the waist.
+    sh.append(("ell", E(-36, -38, 0, 0)))
+    sh.append(("poly", P([(-10, -72), (2, -40), (-4, -18), (-30, -30), (-22, -50)])))
+    # Long neck and chest, curving forward to the front legs.
+    sh.append(("poly", P([(-2, -92), (14, -92), (20, -78), (22, -62), (20, -46), (4, -42),
+                          (-6, -58), (-10, -74)])))
+    # Long, slender front legs; the near one a little in front.
+    sh.append(("poly", P([(6, -48), (12, -48), (12, -3), (16, -3), (16, 0), (6, 0)])))
+    sh.append(("poly", P([(14, -52), (21, -52), (21, -3), (27, -3), (27, 0), (14, 0)])))
+    # Head, three-quarters to the viewer: high cheekbones with cheek tufts, a
+    # narrow pointed chin.
+    sh.append(("poly", P([(-8, -114), (0, -121), (14, -121), (24, -114), (28, -106),
+                          (33, -100), (25, -98), (20, -90), (12, -87), (4, -91),
+                          (-3, -97), (-12, -99), (-8, -106)])))
+    # Big ears, tall and pointed.
+    sh.append(("poly", P([(-8, -112), (-15, -140), (4, -119)])))
+    sh.append(("poly", P([(12, -120), (31, -140), (26, -110)])))
     return sh
 
 
@@ -128,14 +133,14 @@ def draw():
     d.rectangle([W - 27, 4, W - 22, 7], fill=BLACK)
     text(img, "CORE AWAKENING", 4, 2, BLUE)
 
-    ox, oy = 158, 176  # floor point under the front paws
+    ox, oy = 168, 184  # floor point under the front paws
     # Dimetric 2:1 floor tile under her: white top-left edges, black lower-right.
-    cx, cy, tw, th = ox - 6, oy, 150, 52
+    cx, cy, tw, th = ox - 16, oy, 150, 52
     top, right, bot, left = (cx, cy - th // 2), (cx + tw // 2, cy), (cx, cy + th // 2), (cx - tw // 2, cy)
     d.line([left, top, right], fill=WHITE)
     d.line([right, bot, left], fill=BLACK)
     # Contact shadow, offset away from the top-left light.
-    d.ellipse([ox - 40, oy - 5, ox + 44, oy + 7], fill=BLACK)
+    d.ellipse([ox - 44, oy - 5, ox + 36, oy + 7], fill=BLACK)
 
     # Her: white rim (top-left light) under a black silhouette.
     shapes = cat_shapes(ox, oy)
@@ -143,53 +148,42 @@ def draw():
         fill_shape(d, sh, WHITE, -2, -2)
     for sh in shapes:
         fill_shape(d, sh, BLACK)
-    # Leg separation: a 1 px gap of background between the near leg and the far
-    # leg, and between the legs and the haunch, so the pose reads at 1x.
-    d.line([(ox + 18, oy - 30), (ox + 18, oy - 1)], fill=BLUE)
-    d.line([(ox + 7, oy - 26), (ox + 7, oy - 1)], fill=BLUE)
-    # Inner ears and the eye, orange; a white catchlight.
-    d.polygon([(ox + 3, oy - 93), (ox + 3, oy - 103), (ox + 10, oy - 96)], fill=ORANGE)
-    d.polygon([(ox + 19, oy - 96), (ox + 28, oy - 106), (ox + 28, oy - 94)], fill=ORANGE)
-    # Family eyes: large, a pointed outer corner sweeping up and back, a
-    # rounder inner corner by the nose, a narrow upright pupil set toward the
-    # nose, and a sharp brow stroke above. L1 has no yellow, so the iris is
-    # orange here; L2 and up use the family yellow.
-    eye = [(ox + 10, oy - 90), (ox + 18, oy - 87), (ox + 27, oy - 85), (ox + 30, oy - 81),
-           (ox + 26, oy - 76), (ox + 19, oy - 77), (ox + 13, oy - 82)]
-    d.polygon(eye, fill=ORANGE)
-    d.polygon([(ox + 23, oy - 85), (ox + 26, oy - 84), (ox + 25, oy - 77), (ox + 23, oy - 77)], fill=BLACK)
-    d.line([(ox + 9, oy - 93), (ox + 19, oy - 90), (ox + 31, oy - 86)], fill=BLACK, width=2)   # brow
-    d.point((ox + 24, oy - 84), fill=WHITE)                                                   # catchlight
-    d.point((ox + 37, oy - 77), fill=WHITE)  # nose glint
+    # Leg separation: a 1 px gap of background between the legs.
+    d.line([(ox + 13, oy - 46), (ox + 13, oy - 1)], fill=BLUE)
+    # Family eyes, half-closed and knowing: almonds with the outer corners
+    # sweeping up, a heavy lid across the top, narrow slit pupils, a sharp brow.
+    # L1 has no yellow, so the irises are orange; L2 and up use the family yellow.
+    for eye, lid, pupil in (
+        ([(-6, -105), (0, -104), (7, -103), (9, -100), (5, -98), (-1, -99)],
+         [(-7, -106), (0, -105), (9, -103)], (4, -102, -99)),
+        ([(11, -101), (15, -103), (22, -104), (28, -107), (25, -100), (17, -98)],
+         [(10, -102), (17, -104), (29, -108)], (19, -103, -99)),
+    ):
+        d.polygon([(ox + x, oy + y) for x, y in eye], fill=ORANGE)
+        d.line([(ox + x, oy + y) for x, y in lid], fill=BLACK, width=2)
+        x, y0, y1 = pupil
+        d.rectangle([ox + x, oy + y0, ox + x + 1, oy + y1], fill=BLACK)
+    d.point((ox + 21, oy - 101), fill=WHITE)                    # catchlight, near eye
+    # A small nose glint and a one-sided smirk.
+    d.point((ox + 12, oy - 96), fill=WHITE)
+    d.line([(ox + 8, oy - 92), (ox + 12, oy - 91), (ox + 16, oy - 92), (ox + 18, oy - 94)], fill=WHITE)
+    # Her own hair (owner 2026-12-21: hers differs in shape and colour from her
+    # aunt's white mane): orange, full at the crown, a side-swept bang over the
+    # far brow, and a long lock falling behind her neck to the shoulder.
+    hair = [(-6, -113), (2, -126), (14, -128), (23, -122), (26, -114), (20, -118), (15, -115),
+            (10, -119), (3, -114), (-1, -116), (-7, -106), (-14, -96), (-22, -84), (-18, -74),
+            (-12, -84), (-9, -95)]
+    d.polygon([(ox + x + 1, oy + y + 1) for x, y in hair], fill=BLACK)
+    d.polygon([(ox + x, oy + y) for x, y in hair], fill=ORANGE)
+    d.line([(ox + 4, oy - 123), (ox + 12, oy - 125)], fill=WHITE)  # hair shine
     # White paw tips (family socks).
-    d.rectangle([ox + 8, oy - 4, ox + 17, oy - 1], fill=WHITE)
-    d.rectangle([ox + 19, oy - 4, ox + 34, oy - 1], fill=WHITE)
-    d.line([(ox + 18, oy - 4), (ox + 18, oy - 1)], fill=BLUE)
-    # Her own hairdo (owner 2026-12-21: the family has hair, hers differs in
-    # shape and colour from her aunt's white mane): an orange shaggy fringe
-    # between the ears, falling to the brow, and a ponytail streaming back.
-    tail_pts = bezier([(-2, -94), (-16, -106), (-30, -98), (-28, -80)], 18)
-    for k, (x, y) in enumerate(tail_pts):
-        r = 5 - 3 * k / (len(tail_pts) - 1)
-        d.ellipse([ox + x - r + 1, oy + y - r + 1, ox + x + r + 1, oy + y + r + 1], fill=BLACK)
-    for k, (x, y) in enumerate(tail_pts):
-        r = 5 - 3 * k / (len(tail_pts) - 1)
-        d.ellipse([ox + x - r, oy + y - r, ox + x + r, oy + y + r], fill=ORANGE)
-    d.line([(ox - 7, oy - 100), (ox - 5, oy - 92)], fill=WHITE, width=2)   # hair tie
-    fringe = [(-4, -91), (0, -99), (8, -102), (16, -100), (22, -96), (19, -92), (16, -94),
-              (14, -89), (11, -93), (8, -88), (5, -93), (2, -89), (-1, -93)]
-    d.polygon([(ox + x + 1, oy + y + 1) for x, y in fringe], fill=BLACK)
-    d.polygon([(ox + x, oy + y) for x, y in fringe], fill=ORANGE)
-    d.point((ox + 6, oy - 99), fill=WHITE)                                  # hair shine
-    # The scarf (identity carrier): white band at the neck, both ends streaming
-    # back-left, one orange stripe (the art bible's stripe slot).
-    d.polygon([(ox + 2, oy - 70), (ox + 27, oy - 66), (ox + 27, oy - 58), (ox + 1, oy - 62)], fill=WHITE)
-    d.polygon([(ox + 4, oy - 66), (ox - 14, oy - 62), (ox - 30, oy - 52), (ox - 26, oy - 46),
-               (ox - 10, oy - 54), (ox + 6, oy - 60)], fill=WHITE)
-    d.polygon([(ox + 2, oy - 62), (ox - 10, oy - 50), (ox - 16, oy - 38), (ox - 10, oy - 36),
-               (ox - 4, oy - 47), (ox + 6, oy - 58)], fill=WHITE)
-    d.line([(ox - 18, oy - 59), (ox - 21, oy - 52)], fill=ORANGE, width=2)
-    d.line([(ox + 2, oy - 63), (ox + 27, oy - 59)], fill=BLACK)            # fold line
+    d.rectangle([ox + 6, oy - 3, ox + 12, oy - 1], fill=WHITE)
+    d.rectangle([ox + 14, oy - 3, ox + 26, oy - 1], fill=WHITE)
+    # The scarf (identity carrier): a slim white band at the neck, one long end
+    # falling down her chest, one orange stripe (the art bible's stripe slot).
+    d.polygon([(ox - 2, oy - 88), (ox + 18, oy - 86), (ox + 18, oy - 82), (ox - 2, oy - 84)], fill=WHITE)
+    d.polygon([(ox + 12, oy - 84), (ox + 18, oy - 84), (ox + 17, oy - 62), (ox + 12, oy - 64)], fill=WHITE)
+    d.line([(ox + 12, oy - 70), (ox + 17, oy - 69)], fill=ORANGE, width=2)
 
     # Title in the game's own font, 2x, black drop shadow down-right.
     title = "CORE AWAKENING"

@@ -1114,3 +1114,7 @@
 ## [2026-12-21] ingest | Art bible
 - Disposition: Update
 - Raw: raw/game-design/2026-12-21-niece-own-hairdo.md
+
+## [2026-12-21] ingest | Art bible
+- Disposition: Update
+- Raw: raw/game-design/2026-12-21-niece-adult-attitude-pass.md
