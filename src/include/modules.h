@@ -77,3 +77,8 @@ void pie_frame(const Pie& p, UiFrame* out);
 void marchers_init(MarchersState&, u32, u32);
 void marchers_tick(MarchersState&, const World&);
 void marchers_render(const MarchersState&, RendCtx&);
+
+// M5: the Gravity Marble disk (FF #1123).
+void gravity_marble_init(GravityState&, u32, u32);
+void gravity_marble_tick(GravityState&, const InputLine&);
+void gravity_marble_render(const GravityState&, RendCtx&);

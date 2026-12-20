@@ -103,6 +103,12 @@ bool disk_validate(const DiskHeader* hdr, const u8* payload, size_t size) {
             return false;
         }
     }
+    if (hdr->kind == DISK_GRAVITY) {
+        if (hdr->room_count != 0) {
+            disk_guru("disk_validate: Gravity Marble expects 0 rooms, got %u", hdr->room_count);
+            return false;
+        }
+    }
     return true;
 }
 
@@ -229,6 +235,141 @@ void boing_render(const BoingState& s, RendCtx& r) {
     r_append_ui(r, uf);
 }
 
+// ---------------------------------------------------------------------------
+// Gravity Marble disk implementation (FF #1123, M5)
+// A marble rolls under gravity; pressing fire flips gravity direction.
+// Collect all targets before time runs out.
+// ---------------------------------------------------------------------------
+
+constexpr i32 GRAV_ACCEL = Q16_ONE / 4;   // gravity acceleration per tick
+constexpr i32 GRAV_MAX_SPEED = Q16_ONE * 2;  // terminal velocity
+
+void gravity_marble_init(GravityState& s, u32 room_w, u32 room_h) {
+    std::memset(&s, 0, sizeof s);
+    s.mx = (i32)room_w * Q16_HALF;
+    s.my = (i32)room_h * Q16_QUARTER;
+    s.vx = 0;
+    s.vy = 0;
+    s.grav_dir = 0;          // down
+    s.flip_cooldown = 0;
+    s.radius = 12 * Q16_ONE;
+    s.left   = s.radius;
+    s.right  = (i32)room_w * Q16_ONE - s.radius;
+    s.floor  = (i32)room_h * Q16_ONE - s.radius;
+    s.ceiling = s.radius;
+    s.friction = Q16_ONE - (Q16_ONE / 32);  // ~3% damping per tick
+    s.elasticity = Q16_ONE;  // perfectly elastic bounces
+    s.collected = 0;
+    s.target_count = 4;
+    // Four targets in the corners
+    s.tx[0] = (i32)room_w * Q16_ONE - s.radius; s.ty[0] = s.radius;           // top-right
+    s.tx[1] = s.radius;                            s.ty[1] = s.floor;          // bottom-left
+    s.tx[2] = (i32)room_w * Q16_ONE - s.radius; s.ty[2] = s.floor;             // bottom-right
+    s.tx[3] = s.radius;                            s.ty[3] = s.ceiling;        // top-left
+    s.tick = 0;
+}
+
+void gravity_marble_tick(GravityState& s, const InputLine& in) {
+    s.tick++;
+    if (s.flip_cooldown > 0) s.flip_cooldown--;
+
+    // Apply gravity in the current direction
+    switch (s.grav_dir) {
+        case 0: s.vy += GRAV_ACCEL; break;   // down
+        case 1: s.vy -= GRAV_ACCEL; break;   // up
+        case 2: s.vx -= GRAV_ACCEL; break;   // left
+        case 3: s.vx += GRAV_ACCEL; break;   // right
+    }
+
+    // Clamp velocity to terminal speed
+    if (s.vx >  GRAV_MAX_SPEED) s.vx =  GRAV_MAX_SPEED;
+    if (s.vx < -GRAV_MAX_SPEED) s.vx = -GRAV_MAX_SPEED;
+    if (s.vy >  GRAV_MAX_SPEED) s.vy =  GRAV_MAX_SPEED;
+    if (s.vy < -GRAV_MAX_SPEED) s.vy = -GRAV_MAX_SPEED;
+
+    // Apply friction
+    s.vx = (s.vx * s.friction) >> 16;
+    s.vy = (s.vy * s.friction) >> 16;
+
+    // Move marble
+    s.mx += s.vx;
+    s.my += s.vy;
+
+    // Wall collisions (bounce with damping)
+    if (s.mx <= s.left) {
+        s.mx = s.left;
+        s.vx = -((s.vx * s.elasticity) >> 16);
+    } else if (s.mx >= s.right) {
+        s.mx = s.right;
+        s.vx = -((s.vx * s.elasticity) >> 16);
+    }
+    if (s.my <= s.ceiling) {
+        s.my = s.ceiling;
+        s.vy = -((s.vy * s.elasticity) >> 16);
+    } else if (s.my >= s.floor) {
+        s.my = s.floor;
+        s.vy = -((s.vy * s.elasticity) >> 16);
+    }
+
+    // Fire flips gravity (with cooldown to prevent spam)
+    if ((in.fire & FIRE_BIT) && s.flip_cooldown == 0) {
+        s.grav_dir = (u8)((s.grav_dir + 1) % 4);
+        s.flip_cooldown = 30;   // ~0.6 s at 50 Hz
+    }
+
+    // Collect targets (marble center within radius of target)
+    for (u32 i = 0; i < s.target_count; i++) {
+        if (s.tx[i] == 0 && s.ty[i] == 0) continue;  // already collected
+        i32 dx = s.mx - s.tx[i];
+        i32 dy = s.my - s.ty[i];
+        i32 dist2 = (dx * dx + dy * dy) >> 16;  // approximate squared distance
+        if (dist2 <= (s.radius * s.radius) >> 16) {
+            s.tx[i] = 0;
+            s.ty[i] = 0;
+            s.collected++;
+        }
+    }
+}
+
+static void grav_append_rect(UiFrame* uf, float x0, float y0, float w, float h, u8 pal) {
+    if (uf->nquad >= UI_QUAD_MAX) return;
+    UiQuad* q = &uf->quads[uf->nquad++];
+    q->x0 = x0; q->y0 = y0; q->x1 = x0 + w; q->y1 = y0 + h;
+    q->u0 = 0; q->v0 = 0; q->u1 = 0; q->v1 = 0;
+    q->pal = pal; q->pad[0] = q->pad[1] = q->pad[2] = 0;
+}
+
+void gravity_marble_render(const GravityState& s, RendCtx& r) {
+    UiFrame uf = {};
+
+    const u32 m_x = (u32)(s.mx >> 16);
+    const u32 m_y = (u32)(s.my >> 16);
+    const u32 m_r = (u32)(s.radius >> 16);
+    const u32 r_left   = (u32)(s.left   >> 16);
+    const u32 r_right  = (u32)(s.right  >> 16);
+    const u32 r_floor  = (u32)(s.floor  >> 16);
+    const u32 r_ceiling= (u32)(s.ceiling>> 16);
+    const u32 w = 2;
+
+    // Walls (palette 12 = edge)
+    grav_append_rect(&uf, (float)r_left, (float)r_ceiling, (float)(r_right - r_left), (float)w, 12);
+    grav_append_rect(&uf, (float)r_left, (float)(r_floor - w), (float)(r_right - r_left), (float)w, 12);
+    grav_append_rect(&uf, (float)r_left, (float)r_ceiling, (float)w, (float)(r_floor - r_ceiling), 12);
+    grav_append_rect(&uf, (float)(r_right - w), (float)r_ceiling, (float)w, (float)(r_floor - r_ceiling), 12);
+
+    // Marble (palette 7 = highlight)
+    grav_append_rect(&uf, (float)(m_x - m_r), (float)(m_y - m_r), (float)(m_r * 2), (float)(m_r * 2), 7);
+
+    // Targets (palette 4 = site, collected ones fade to palette 1 = dim)
+    for (u32 i = 0; i < s.target_count; i++) {
+        if (s.tx[i] == 0 && s.ty[i] == 0) continue;  // collected
+        u8 pal = 4;
+        grav_append_rect(&uf, (float)((u32)(s.tx[i] >> 16)) - m_r, (float)((u32)(s.ty[i] >> 16)) - m_r, (float)(m_r * 2), (float)(m_r * 2), pal);
+    }
+
+    r_append_ui(r, uf);
+}
+
 bool disk_tick(Disk& d, Plat& plat, const InputLine& in, struct Audio& aud) {
     (void)plat; (void)aud;
     if (d.hdr.kind == DISK_BOING) {
@@ -239,6 +380,11 @@ bool disk_tick(Disk& d, Plat& plat, const InputLine& in, struct Audio& aud) {
     if (d.hdr.kind == DISK_MARCHERS) {
         MarchersState* m = reinterpret_cast<MarchersState*>(const_cast<u8*>(d.payload));
         marchers_tick(*m);
+        return true;
+    }
+    if (d.hdr.kind == DISK_GRAVITY) {
+        GravityState* s = reinterpret_cast<GravityState*>(const_cast<u8*>(d.payload));
+        gravity_marble_tick(*s, in);
         return true;
     }
     return false;
@@ -252,6 +398,10 @@ void disk_render(Disk& d, struct RendCtx& r) {
     if (d.hdr.kind == DISK_MARCHERS) {
         MarchersState* m = reinterpret_cast<MarchersState*>(const_cast<u8*>(d.payload));
         marchers_render(*m, r);
+    }
+    if (d.hdr.kind == DISK_GRAVITY) {
+        GravityState* s = reinterpret_cast<GravityState*>(const_cast<u8*>(d.payload));
+        gravity_marble_render(*s, r);
     }
 }
 

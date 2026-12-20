@@ -236,6 +236,13 @@ SUB/CAM/LOOK/CLEAR cues, SUB ids 4001–4004) and `tests/seq/ch5_upgrade.kseq` (
 400 ticks, SUB ids 5001–5004). Both use `tests/seq/seq_v0.room` and `tests/seq/seq_v0.log`,
 parsed by `seq_parse_file` (LOOK levels restricted to 1–4; end at LOOK 4).
 
+**D203 — Gravity Marble disk (FF #1123)**: `src/disk/disk.h` adds `GravityState` struct
+(marble position/velocity Q16.16, gravity direction 0-3, friction, elasticity, target collection);
+`src/disk/disk.cpp` adds `gravity_marble_init/tick/render` — marble rolls under gravity in one of
+four directions, pressing fire flips gravity (30-tick cooldown), wall bounces with damping,
+collects targets in the four corners; `DISK_GRAVITY` handling added to `disk_validate`,
+`disk_tick`, `disk_render`. `src/include/modules.h` adds gravity marble function declarations.
+
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
 audit 0 errors.
