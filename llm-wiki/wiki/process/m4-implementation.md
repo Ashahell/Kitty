@@ -231,6 +231,11 @@ adds `sema` entity kind and `semaphore` gate kind; `tests/rooms/r35_sema.room` a
 gate at (4,1) with pedestal at (2,1); compiled binary in `tests/room_bins/`. MUTEX gates close when
 lock acquired (holders 0→1), SEMAPHORE gates open when count acquired (count 0→1).
 
+**D202 — Chapter 4–5 cutscene `.kseq` files**: `tests/seq/ch4_upgrade.kseq` (L3→L4, 400 ticks,
+SUB/CAM/LOOK/CLEAR cues, SUB ids 4001–4004) and `tests/seq/ch5_upgrade.kseq` (L4→L4 finale,
+400 ticks, SUB ids 5001–5004). Both use `tests/seq/seq_v0.room` and `tests/seq/seq_v0.log`,
+parsed by `seq_parse_file` (LOOK levels restricted to 1–4; end at LOOK 4).
+
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
 audit 0 errors.
