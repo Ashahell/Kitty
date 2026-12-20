@@ -323,14 +323,14 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
             // in the input log and replayable. Direct session_* calls bypass
             // the input log and can't be replayed.
             if (verb == PIE_FORK) {
-                // Feed fire-hold input lines to trigger the fork gesture
-                // through session_tick's fire_hold detection (PIE_HOLD_TICKS).
-                for (u32 t = 0; t < PIE_HOLD_TICKS; t++) {
-                    InputLine hold;
-                    hold.dir = 0;
-                    hold.fire = FIRE_BIT;
-                    session_tick_line(sess, hold);
-                }
+                // The player already held fire for PIE_HOLD_TICKS to open the
+                // pie; commit the fork verb directly instead of replaying 25
+                // hold ticks inside a single frame (which ran the sim outside
+                // the main loop's normal tick and changed frame checksums).
+                // verb_commit sets WF_FORK_RECORDING; session_fork_open opens
+                // the recording slot.
+                if (verb_commit(sess.world, V_FORK_COMMIT, 0) == OK)
+                    session_fork_open(sess);
             } else if (verb == PIE_JOIN) {
                 InputLine press;
                 press.dir = 0;

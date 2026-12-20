@@ -1375,6 +1375,19 @@ test-ubsan:
 	g++ build/tests-ubsan/t-settings.o build/tests-ubsan/obj/settings.o build/tests-ubsan/obj/look.o \
 	    build/tests-ubsan/obj/look_parse.o -o build/tests-ubsan/t-settings \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3o (D192): the menu test under UBSan — font, menu and settings are pure,
+	# so they link with no platform object and no Vulkan.
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/font.cpp \
+	    -o build/tests-ubsan/obj/font.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/menu.cpp \
+	    -o build/tests-ubsan/obj/menu.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-menu.cpp -o build/tests-ubsan/t-menu.o
+	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
