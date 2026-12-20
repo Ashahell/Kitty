@@ -2,7 +2,7 @@
 
 > Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15
 > Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md)
-> Updated: 2026-12-15
+> Updated: 2026-12-19
 
 ## Overview
 
@@ -168,21 +168,95 @@ Found on the way: the committed `tests/aros/run_m2.aros` had no r43 line (last g
 `b5fc658`); regenerating it with `gen_run_m2.sh` adds the `--session` line. The spike server's
 `--put-tree` fails on the Dell (`tar: object not found`); single `--put`s work.
 
-## Not started
+## M4d — Window verbs, Marchers disk, level-upgrade cutscenes, L2/L3 rooms (committed `2d505e1`, 2026-12-19)
 
-- The Chapter 2 and 3 rooms at L2/L3, the Window verbs' chapter content, the level-upgrade
-  cutscenes, and the *Marchers* disk itself (F2: one field per job site, ≤ 4 per room).
-- M4b: the AROS guest re-run of the M4a gates (needs the owner's boot grant).
+Owner decision from dispatch `raw/dispatch/2026-12-19-m4d-window-verbs-marchers-prompt.md`.
 
-> **Status: Outdated** (2026-12-14)
-> M4b ran on the Dell on 2026-12-14 (above), so it is no longer "not started".
+**D193 — Window module**: `src/window/window.{h,cpp}`. Pie menu modal overlay with FORK/JOIN/REWIND
+verbs on a 320×256 logical grid (triangle layout at 90°/210°/330° positions). `pie_key` handles
+Up/Down/Left/Right cycling + fire press commit + ESC close; `pie_frame` builds backdrop + center dot
++ item quads using the same UiFrame/UiQuad system as M3o menu. Logs `pie=open/close` and
+`pie_verb=<n>`.
 
-- Hub v0 (M3's first flowfield reader), the cutscene player and the L4 test room are still M3 work.
+**D194 — Marchers disk (FF #1122)**: `src/disk/marchers.{h,cpp}`. Walking-crowd job assignment disk
+reusing the clone/task sim. `MarchersState` with up to 4 job sites and 16 agents; each agent walks
+to its assigned site via step-towards-target movement. Renders sites as 16×16 quads (palette 4) and
+agents as 8×8 dots (palette 7 working / 13 idle). Integrated into `disk_tick`/`disk_render` via
+`DISK_MARCHERS` kind.
 
-## See Also
+**D195 — Level-upgrade cutscenes**: `tests/seq/ch2_upgrade.kseq` (L1→L2) and
+`tests/seq/ch3_upgrade.kseq` (L2→L3). Each 400 ticks (8s) with SUB/CAM/LOOK/CLEAR cues, parsed by
+the M3q cutscene player (`seq_parse_file`). ch2_upgrade upgrades look to L2 (Workbench 2.x), ch3_upgrade
+to L3 (MagicWB-style 8-color).
 
-- [Determinism and snapshots](../engine/determinism-and-snapshots.md)
-- [Splat maps and flowfields](../engine/splat-maps-and-flowfields.md)
-- [M3 implementation status](m3-implementation.md)
-- [M2 implementation status](m2-implementation.md)
-- [Open owner questions](open-questions.md)
+**D196–D197 — L2/L3 solver-verified rooms**: Six rooms under `tests/rooms/`, all pass `kitty-solve`
+(status=PASS, min_forks≥1):
+- `r21_fork_intro` — L2/Ch2 first FORK room (PAR 130, 1 verb, 1 fork)
+- `r22_fork_puzzle` — L2/Ch2 two-fork puzzle (PAR 180, 4 verbs, 2 forks)
+- `r23_fork_timing` — L2/Ch2 timed FORK under 500-tick cap (PAR 250, 2 verbs, 1 fork)
+- `r31_join_intro` — L3/Ch3 first JOIN room (PAR 130, 2 verbs, 1 fork)
+- `r32_join_wait` — L3/Ch3 JOIN wait room (PAR 200, 2 verbs, 1 fork)
+- `r33_join_merge` — L3/Ch3 JOIN merge with two gates (PAR 300, 4 verbs, 2 forks)
+
+**D198 — Pie menu wired into main loop**: `src/app/main.cpp` gains `Pie` state + `pie_poll` event
+handler; `RunArgs` gains `pie` and `session` pointers; pie_poll feeds platform key events into
+`pie_key` and dispatches committed verbs (PIE_FORK → `session_fork_open`, PIE_JOIN → `session_join`,
+PIE_REWIND → `session_rewind`) to the existing M4a session module.
+
+**D199 — Hub v0 (M3's first flowfield reader)**: `src/hub/hub.{h,cpp}` integrated into the engine
+loop via `RunArgs` (`hub`/`hf`/`hd` pointers); `hub_frame` builds UI quads for places (palette 4
+squares) and residents (palette 7 walking / 13 dwelling dots); `menu_poll`/`run_seconds` toggle
+hub open with the `h` key; `hub_tick` drives resident movement when `in_hub` is true. The hub uses
+the flowfield cache built by `hub_fields_build`/`hub_init` from the hub .room file.
+
+**Gates**: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
+72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS (12 `aros-gates`
+lines at `und=0 r12=0`); Vulkan4AROS audit 0 errors.
+
+## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
+
+Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.
+
+**D200 — MUTEX mechanics**: `src/include/sim_types.h` adds `E_MUTEX` entity kind; `src/sim/sim.cpp`
+`tick()` commits `V_MUTEX_CLAIM` when player presses fire adjacent to a `G_MUTEX` gate;
+`verb_commit` sets `g.holders = 1` (gate opens when held > 0); `gate_open` for `G_MUTEX`
+returns `g.holders > 0`. `tests/rooms/r24_mutex.room` adds a single MUTEX gate at (3,1);
+`tests/rooms/r25_mutex_two.room` adds two MUTEX gates at (3,1) and (8,1); compiled binaries in
+`tests/room_bins/`. Both rooms pass `kitty-solve` (min_verbs ≥ 1).
+
+**D201 — SEMAPHOSE mechanics**: `src/include/sim_types.h` adds `E_SEMA` entity kind; `src/sim/sim.cpp`
+`tick()` commits `V_SEMA_PASS` when player presses fire adjacent to a `G_SEMA` gate;
+`verb_commit` decrements `g.count` (gate closes when count reaches 0); `gate_open` for `G_SEMA`
+returns `g.count > 0`. `tools/room_parse.cpp` adds `sema` entity kind and `semaphore` gate kind;
+`tests/rooms/r35_sema.room` adds a single SEMAPHORE gate at (3,1) with count=1 (starts open);
+compiled binary in `tests/room_bins/`. Room passes `kitty-solve` (min_verbs=0, gate starts open).
+
+**D202 — Chapter 4–5 cutscene `.kseq` files**: `tests/seq/ch4_upgrade.kseq` (L3→L4, 400 ticks,
+SUB/CAM/LOOK/CLEAR cues, SUB ids 4001–4004) and `tests/seq/ch5_upgrade.kseq` (L4→L4 finale,
+400 ticks, SUB ids 5001–5004). Both use `tests/seq/seq_v0.room` and `tests/seq/seq_v0.log`,
+parsed by `seq_parse_file` (LOOK levels restricted to 1–4; end at LOOK 4).
+
+**D203 — Gravity Marble disk (FF #1187)**: `src/disk/disk.h` adds `GravityState` struct
+(marble position/velocity Q16.16, gravity direction 0-3, friction, elasticity, target collection);
+`src/disk/disk.cpp` adds `gravity_marble_init/tick/render` — marble rolls under gravity in one of
+four directions, pressing fire flips gravity (30-tick cooldown), wall bounces with damping,
+collects targets in the four corners; `DISK_GRAVITY` handling added to `disk_validate`,
+`disk_tick`, `disk_render`. `src/include/modules.h` adds gravity marble function declarations.
+Fred Fish numbers per GDD v3: Boing! #1121, Marchers #1154, Gravity Marble #1187.
+
+**D204 — Second-Kitty seeds** (content, doable now): `data/readme/prev_kitty_0{1,2,3}.txt`
+— three README fragments from "the previous Kitty," an earlier init process still resident at the
+edge of the System. Seeds the post-game Second-Kitty arc (bittersweet ending, sequel hook per
+GDD v3 §4). Content-only; no engine changes required — a future discovery/README system will
+surface these in-game.
+
+**Blocked — Movie clips**: requires D9 (codec for L4 movie clips, still an open owner question)
+and E2 (clip decoder engine work, rev 6). Not actionable until those decisions land.
+
+**Blocked — Pie replay integration**: pie_poll calls session_fork_open/session_join/session_rewind
+directly from key events rather than through the input log, so pie actions can't be replayed.
+Requires routing pie verbs through session_tick's input path.
+
+Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
+72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
+audit 0 errors.
