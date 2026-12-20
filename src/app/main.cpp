@@ -305,7 +305,7 @@ static void menu_poll(Plat& plat, const PlatEvent* ev, u32 count, MenuState& men
 // M4d: feed already-polled platform events into the pie menu. `ev`/`count` are
 // the events polled once per frame by the caller — every consumer sees every
 // event, so no consumer eats another's keys.
-static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Session& sess) {
+static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
     for (u32 i = 0; i < count; i++) {
         PlatEvent e = ev[i];
         if (e.kind != PEV_KEY || e.b == 0) continue;
@@ -318,27 +318,11 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
             LOGF(plat, "pie=%s", pie.open ? "open" : "close");
         }
         if (changed && verb != PIE_NONE) {
+            // The engine's Session holds no room yet (session_load_room is never
+            // called here), so a verb has nothing to act on. Log it only: a verb
+            // must reach the sim through the input log (session_tick_line) once
+            // the engine plays a room, never by a direct session_* call.
             LOGF(plat, "pie_verb=%u", (u32)verb);
-            // Route pie verbs through session_tick_line so they're captured
-            // in the input log and replayable. Direct session_* calls bypass
-            // the input log and can't be replayed.
-            if (verb == PIE_FORK) {
-                // The player already held fire for PIE_HOLD_TICKS to open the
-                // pie; commit the fork verb directly instead of replaying 25
-                // hold ticks inside a single frame (which ran the sim outside
-                // the main loop's normal tick and changed frame checksums).
-                // verb_commit sets WF_FORK_RECORDING; session_fork_open opens
-                // the recording slot.
-                if (verb_commit(sess.world, V_FORK_COMMIT, 0) == OK)
-                    session_fork_open(sess);
-            } else if (verb == PIE_JOIN) {
-                InputLine press;
-                press.dir = 0;
-                press.fire = FIRE_BIT;
-                session_tick_line(sess, press);
-            } else if (verb == PIE_REWIND) {
-                session_rewind(sess, sess.ring.fork_start[sess.fork_slot]);
-            }
         }
     }
 }
@@ -367,8 +351,9 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
 
         // Menu and pie both see every event.
         if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
-        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie, *a.session);
+        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);
 
+        bool advance = false;
         // M3q: if a sequence is playing, tick it instead of the normal sim
         if (a.seq && a.seq_def && a.seq_tick < a.seq_def->len) {
             SeqFrame sf = {};
@@ -381,9 +366,12 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
         } else if (a.in_hub) {
             hub_tick(*a.hub, *a.hf);
         } else if (!a.menu || !a.menu->open) {
-            sim_tick++;   // M3o D191: open menu pauses the sim
+            advance = true;
         }
+        // Frame i shows tick i, as before M3o (render first, then advance);
+        // an open menu pauses the sim (M3o D191), so the tick does not move.
         render_frame(*a.r, *a.scene, sim_tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+        if (advance) sim_tick++;
         frames++;
         if (listed(a.dump_list, a.dump_n, i)) write_frame(*a.plat, *a.r, a.out, i, r_pixels(*a.r));
         if (a.present_dump >= 0 && (u32)a.present_dump == i) pl_present_dump(*a.plat, i, a.out);
@@ -415,7 +403,7 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
 
         // Menu and pie both see every event.
         if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
-        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie, *a.session);
+        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);
 
         u64 due = 0;
         pl_step(*a.plat, due);

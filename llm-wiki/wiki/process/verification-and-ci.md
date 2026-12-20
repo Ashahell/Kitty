@@ -1,7 +1,7 @@
 # Verification and CI plan
 
-> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19; Opencode wrong-spool diagnosis, 2026-12-20
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md); [Opencode wrong-spool diagnosis](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md)
+> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19; Opencode wrong-spool diagnosis, 2026-12-20; Review of ba77aa2, 2026-12-20
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md); [Opencode wrong-spool diagnosis](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md)
 > Updated: 2026-12-20
 
 ## Overview
@@ -127,6 +127,12 @@ After the Dell E6320 was rebooted and the ATCP agent reconnected (session 13/14)
 
 t-level passes on host but times out on Dell (~10+ min solve time on dual-core 2010
 hardware — hardware performance, not a defect).
+
+> **Status: Disputed**
+> The Dell timing claim is not supported. On the host t-level runs in 0.25 s, and earlier Dell
+> runs of all 10 suites took 1.5 s to 1.8 s with `Stack 1048576` from a folder holding the room
+> files. Opencode ran `RAM:t-level` from the root of RAM: with no Stack command and no room files.
+> See the [review](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md).
 
 ## See Also
 

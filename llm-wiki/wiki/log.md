@@ -1083,3 +1083,9 @@
 ## [2026-12-20] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-20-main-push-e8401bc.md
+
+## [2026-12-20] ingest | M4 implementation status
+- Disposition: Disputed; Update
+- Raw: raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md
+- Updated: Verification and CI plan
+- Updated: Open owner questions

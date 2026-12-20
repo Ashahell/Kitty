@@ -1,8 +1,8 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md)
-> Updated: 2026-12-19
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md)
+> Updated: 2026-12-20
 
 ## Overview
 
@@ -262,3 +262,15 @@ Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-
 audit 0 errors. Dell E6320 (ABIv1): t-sim PASS (96), t-snapshot PASS (44,
 after static SnapStore fix), t-input PASS (60), t-level PASS on host (234) —
 Dell timeout is ~10-min solve time on dual-core 2010 hardware, not a defect.
+
+> **Status: Disputed**
+> The Dell timing claim is not supported. On the host t-level runs in 0.25 s, and earlier Dell
+> runs of all 10 suites took 1.5 s to 1.8 s with `Stack 1048576` from a folder holding the room
+> files. Opencode ran `RAM:t-level` from the root of RAM: with no Stack command and no room files.
+> See the [review](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md).
+
+> **Status: Outdated** (2026-12-20)
+> The pie no longer calls the session at all: the engine's Session never has a room loaded, so
+> `pie_poll` only logs `pie_verb=`. The frame change blamed on the pie came from `run_frames`
+> showing tick i+1 on frame i; fixed, and all eight looks match their original checksums again.
+> See the [review](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md).
