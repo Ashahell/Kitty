@@ -246,3 +246,12 @@ collects targets in the four corners; `DISK_GRAVITY` handling added to `disk_val
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
 audit 0 errors.
+
+**D204 — Second-Kitty seeds** (content, doable now): `data/readme/prev_kitty_0{1,2,3}.txt`
+— three README fragments from "the previous Kitty," an earlier init process still resident at the
+edge of the System. Seeds the post-game Second-Kitty arc (bittersweet ending, sequel hook per
+GDD v3 §4). Content-only; no engine changes required — a future discovery/README system will
+surface these in-game.
+
+**Blocked — Movie clips**: requires D9 (codec for L4 movie clips, still an open owner question)
+and E2 (clip decoder engine work, rev 6). Not actionable until those decisions land.

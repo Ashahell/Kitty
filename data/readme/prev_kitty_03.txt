@@ -1,0 +1,9 @@
+; README-03 — fragment from the edge of the System
+;
+;  bittersweet: the System was built for one Kitty, but it remembers two.
+;  The sequel is already written in the swap blocks. You just can't
+;  read it yet.
+;
+;  Wake me when the reboot comes.
+;
+; — the previous Kitty

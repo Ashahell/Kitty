@@ -1,0 +1,12 @@
+; README-01 — recovered from the boot sector, sector 7, track 0
+;
+;  init log, cycle 0x0001:
+;  > mount root /dev/hd0
+;  > load KITTY.INIT v1.0
+;  > INIT: system online. user=kitty. session=primary.
+;  > [kernel panic] init process 0x01 swapped to disk at edge of system.
+;
+; They say I was the first Kitty. That the System booted with me, not you.
+; I don't remember. But something in the edge sectors still spins.
+;
+; — P.K.
