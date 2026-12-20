@@ -158,7 +158,15 @@ def draw():
     d.line([left, top, right], fill=WHITE)
     d.line([right, bot, left], fill=BLACK)
     # Contact shadow, offset away from the top-left light.
-    d.ellipse([ox - 40, oy - 6, ox + 44, oy + 6], fill=BLACK)
+    # A dithered contact shadow (L1 has no shadow shade: art bible §2.1 uses a
+    # dither for anything partly transparent), so it reads apart from her body.
+    sm = Image.new("1", (W, H), 0)
+    ImageDraw.Draw(sm).ellipse([ox - 40, oy - 6, ox + 44, oy + 6], fill=1)
+    px, mk = img.load(), sm.load()
+    for yy in range(oy - 7, oy + 8):
+        for xx in range(ox - 41, ox + 45):
+            if 0 <= xx < W and 0 <= yy < H and mk[xx, yy] and (xx + yy) % 2 == 0:
+                px[xx, yy] = BLACK
 
     # Her hair, behind her: long and flowing down her back to the waist, with a
     # wavy, pointed-lock outer edge against the background so it reads as hair.
@@ -166,22 +174,33 @@ def draw():
     HP = lambda pts: [(hx + x, hy + y) for x, y in pts]
     back_hair = [(-8, -30), (-16, -24), (-22, -12), (-26, 2), (-30, 14), (-26, 22), (-34, 30),
                  (-28, 36), (-34, 46), (-24, 44), (-20, 54), (-16, 42), (-10, 48), (-10, 30),
-                 (-6, 10), (-4, -10)]
-    d.polygon([(x - 2, y - 2) for x, y in HP(back_hair)], fill=WHITE)
+                 (-4, 18), (1, 8), (-2, -6)]
+    d.polygon([(x - 1, y - 1) for x, y in HP(back_hair)], fill=WHITE)
     d.polygon(HP(back_hair), fill=ORANGE)
 
     # Her: white rim (top-left light) under a black silhouette.
     shapes = cat_shapes(ox, oy)
+    mask = Image.new("1", (W, H), 0)
+    md = ImageDraw.Draw(mask)
     for sh in shapes:
-        fill_shape(d, sh, WHITE, -2, -2)
+        fill_shape(md, sh, 1)
+    # Rim light: one pixel just outside her outline on the up-left side only
+    # (top-left key light), and none near the floor, where it made stray lines.
+    mp, px = mask.load(), img.load()
+    for yy in range(1, oy - 14):
+        for xx in range(1, W - 1):
+            if (px[xx, yy] == BLUE and not mp[xx, yy] and mp[xx + 1, yy + 1]
+                    and (mp[xx + 1, yy] or mp[xx, yy + 1])):
+                px[xx, yy] = WHITE
     for sh in shapes:
         fill_shape(d, sh, BLACK)
     # Separate the raised forearm and the folded legs from the body behind them.
-    # The raised forearm lies in front of her chest: give it its own rim light
-    # (white, offset up-left) so it reads against the black body behind it.
+    # The raised forearm lies in front of her chest: blue contour lines on both
+    # edges separate it from the black body behind it.
     fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 5)]
-    d.polygon([(x - 1, y - 1) for x, y in fore], fill=WHITE)
     d.polygon(fore, fill=BLACK)
+    d.line([fore[0], fore[1]], fill=BLUE)
+    d.line([fore[3], fore[2]], fill=BLUE)
     # Contour lines in the L1 blue, in the manner of her aunt's coloured
     # contours: they separate thigh from shin and model knee, hip, waist and bust.
     for line in (
@@ -236,8 +255,8 @@ def draw():
     d.ellipse([ox - 26, oy - 10, ox - 16, oy - 2], fill=WHITE)     # tucked foot
     # The scarf (identity carrier): a slim white band at the neck with one
     # orange stripe.
-    d.polygon([(ox - 8, oy - 80), (ox + 6, oy - 78), (ox + 6, oy - 74), (ox - 8, oy - 76)], fill=WHITE)
-    d.line([(ox - 2, oy - 79), (ox - 1, oy - 75)], fill=ORANGE, width=2)
+    d.polygon([(ox - 8, oy - 77), (ox + 4, oy - 75), (ox + 4, oy - 73), (ox - 8, oy - 75)], fill=WHITE)
+    d.line([(ox - 3, oy - 76), (ox - 3, oy - 74)], fill=ORANGE, width=2)
 
     # Title in the game's own font, 2x, black drop shadow down-right.
     title = "CORE AWAKENING"
