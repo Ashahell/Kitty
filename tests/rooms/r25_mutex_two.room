@@ -1,0 +1,19 @@
+; r25_mutex_two - M5: Two MUTEX gates. Player must toggle both gates
+; to reach the exit. First gate blocks the pedestal, second gate
+; blocks the exit.
+ROOM r25_mutex_two 11 5 ch4
+SEED 0x24
+PAR 100 2 0
+GRID
+###########
+#.........#
+#.#.#.#.#.#
+#.........#
+#########.#
+ENDGRID
+SPAWN 1,1
+GATE gate_m1 mutex pos=3,1
+GATE gate_m2 mutex pos=8,3
+ENTITY ped1 mutex patrol 2,1->2,1 speed=1 phase=0
+ENTITY ped2 mutex patrol 6,3->6,3 speed=1 phase=0
+WIN exit pos=9,1
