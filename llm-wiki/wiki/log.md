@@ -1065,3 +1065,7 @@
 - Updated index.md M4 entry Updated date to 2026-12-20
 - Updated: Verification and CI plan
 - Updated: M4 implementation status
+
+## [2026-12-20] ingest | Wiki branch practice
+- Disposition: Update
+- Raw: raw/process/2026-12-20-branch-push-opencode-m4d-m5-original.md
