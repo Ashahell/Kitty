@@ -104,11 +104,14 @@ def cat_shapes(ox, oy):
     for k, (x, y) in enumerate(curve):
         sh.append(("disc", ox + x, oy + y, 4.0 - 2.0 * k / (n - 1)))
     # Legs folded to her left (viewer's right): thigh forward, shin tucked back.
-    sh.append(("poly", P([(-18, -26), (2, -30), (30, -18), (36, -10), (30, -2), (-4, -2),
-                          (-22, -6)])))
-    # Slim torso: hips, a tucked waist, shoulders.
-    sh.append(("poly", P([(-18, -24), (4, -30), (2, -48), (8, -66), (8, -76), (-14, -78),
-                          (-14, -64), (-12, -48)])))
+    # Thigh, forward to the knee; shin tucked back under it to a pointed foot.
+    sh.append(("poly", P([(-20, -26), (4, -32), (26, -24), (35, -16), (33, -10), (8, -11),
+                          (-18, -11)])))
+    sh.append(("poly", P([(33, -12), (35, -6), (29, -2), (-12, -2), (-22, -5), (-14, -9)])))
+    # Torso with a feminine line: round hips, a narrow waist, a bust curve,
+    # slim shoulders.
+    sh.append(("poly", P([(-22, -22), (4, -30), (1, -46), (5, -56), (10, -63), (8, -70),
+                          (7, -76), (-12, -78), (-13, -66), (-10, -52), (-17, -38)])))
     # Neck.
     sh.append(("poly", P([(-6, -74), (4, -74), (4, -84), (-6, -84)])))
     # Straight left arm (viewer's left) propping her up, hand on the floor.
@@ -179,7 +182,18 @@ def draw():
     fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 5)]
     d.polygon([(x - 1, y - 1) for x, y in fore], fill=WHITE)
     d.polygon(fore, fill=BLACK)
-    d.line([(ox + 2, oy - 30), (ox + 30, oy - 18)], fill=BLUE)
+    # Contour lines in the L1 blue, in the manner of her aunt's coloured
+    # contours: they separate thigh from shin and model knee, hip, waist and bust.
+    for line in (
+        [(3, -31), (18, -26), (30, -19)],              # top of the thigh
+        [(33, -11), (20, -10), (4, -9), (-12, -9)],    # thigh over shin
+        [(31, -18), (34, -14), (32, -11)],             # knee
+        [(-20, -24), (-12, -28), (-2, -31)],           # hip curve
+        [(-9, -52), (-10, -44), (-14, -36)],           # waist to hip, near side
+        [(-3, -63), (3, -60), (8, -62)],               # bust curve
+        [(-10, -73), (-4, -71), (3, -72)],             # collarbone
+    ):
+        d.line([(ox + x, oy + y) for x, y in line], fill=BLUE)
     # Strand lines in the back hair.
     for a, b in (((-14, -14), (-22, 30)), ((-10, -6), (-16, 40)), ((-20, 4), (-28, 34))):
         d.line([HP([a])[0], HP([b])[0]], fill=BLACK)
@@ -198,6 +212,10 @@ def draw():
         x, y0, y1 = pupil
         d.rectangle([hx + x, hy + y0, hx + x + 1, hy + y1], fill=BLACK)
     d.point((hx + 19, hy - 13), fill=WHITE)                       # catchlight
+    # Lashes: short flicks at the outer corners (blue contour colour).
+    for line in ([(-9, -18), (-12, -21)], [(-8, -16), (-12, -17)],
+                 [(27, -20), (30, -23)], [(26, -18), (30, -19)]):
+        d.line(HP(line), fill=BLUE)
     d.point((hx + 10, hy - 8), fill=WHITE)                        # nose glint
     d.line(HP([(6, -4), (10, -3), (14, -4), (16, -6)]), fill=WHITE)  # one-sided smirk
 
