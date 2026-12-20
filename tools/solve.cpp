@@ -651,7 +651,7 @@ bool room_compile_file(const char* path, RoomBin* out, u16 room_id) {
 bool solve_room_file(const char* path, u32 budget, u32 bound, SolveResult* out) {
     RoomSource src;
     if (!room_parse_file(path, &src)) return false;
-    Ctx c;
+    static Ctx c;
     return search(src, budget, bound, &c, out);
 }
 

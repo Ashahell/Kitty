@@ -58,7 +58,7 @@ static void drive(SnapRing& r, World& w, u32 n, u32 period, u32 start_tick) {
 }
 
 int main() {
-    SnapStore store;
+    static SnapStore store;
     SnapRing ring;
     store_init(store);
     snap_ring_init(ring, store);
@@ -78,7 +78,7 @@ int main() {
 
     // --- rewind replays to an identical hash --------------------------------
     {
-        SnapStore s2;
+        static SnapStore s2;
         SnapRing r2;
         store_init(s2);
         snap_ring_init(r2, s2);
@@ -110,7 +110,7 @@ int main() {
 
     // --- H2 known-bad: one flipped bit in the log must move the hash ---------
     {
-        SnapStore s3;
+        static SnapStore s3;
         SnapRing r3;
         store_init(s3);
         snap_ring_init(r3, s3);
@@ -132,7 +132,7 @@ int main() {
 
     // --- the ring wraps at 19 keyframes --------------------------------------
     {
-        SnapStore s4;
+        static SnapStore s4;
         SnapRing r4;
         store_init(s4);
         snap_ring_init(r4, s4);
@@ -205,7 +205,7 @@ int main() {
 
     // --- FORK: record, read back, cap at 500, discard on rewind --------------
     {
-        SnapStore s5;
+        static SnapStore s5;
         SnapRing r5;
         store_init(s5);
         snap_ring_init(r5, s5);
@@ -243,7 +243,7 @@ int main() {
 
     // --- the fork-moment world is one keyframe outside the ring --------------
     {
-        SnapStore s6;
+        static SnapStore s6;
         SnapRing r6;
         store_init(s6);
         snap_ring_init(r6, s6);
@@ -330,7 +330,7 @@ int main() {
 
     // limit FORK_TICKS = 500: exactly 500 recorded, the 501st is dropped
     {
-        SnapStore s9;
+        static SnapStore s9;
         SnapRing r9;
         store_init(s9);
         snap_ring_init(r9, s9);
@@ -359,7 +359,7 @@ int main() {
 
     // limit SIM_RECORDS = 64: the annotation ring holds 64, the 65th rolls off
     {
-        SnapStore s10;
+        static SnapStore s10;
         SnapRing r10;
         store_init(s10);
         snap_ring_init(r10, s10);
@@ -384,7 +384,7 @@ int main() {
 
     // limit MAX_CLONES = 16 fork slots: 16 recordings, the 17th is refused
     {
-        SnapStore s11;
+        static SnapStore s11;
         SnapRing r11;
         store_init(s11);
         snap_ring_init(r11, s11);
