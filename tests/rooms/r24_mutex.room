@@ -1,0 +1,17 @@
+; r24_mutex - M5: MUTEX puzzle room. The gate at (3,1) blocks the only
+; path to the exit. The player must stand adjacent to the gate and press
+; fire to claim the MUTEX (V_MUTEX_CLAIM), opening the gate, then walk
+; through to the win.
+ROOM r24_mutex 7 5 ch4
+SEED 0x1
+PAR 80 1 0
+GRID
+#######
+#.....#
+#.#.#.#
+#.###.#
+#######
+ENDGRID
+SPAWN 1,1
+GATE gate_m1 mutex pos=3,1
+WIN exit pos=5,1

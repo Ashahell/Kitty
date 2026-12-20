@@ -1,0 +1,15 @@
+; ch5_upgrade — Chapter 5 finale cutscene (GDD v3 §4.2).
+; L4 (Modern) → L4 (output at L4 resolution, art bible §2.1).
+; 400 ticks (8 s at 50 Hz); the input log is idle; cues drive camera and look.
+SEQ ch5_upgrade
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 400
+CUE 1   SUB 5001
+CUE 50  SUB 5002
+CUE 100 LOOK 4
+CUE 100 CAM  8,4
+CUE 200 SUB 5003
+CUE 300 SUB 5004
+CUE 350 CLEAR
+CUE 399 LOOK 4

@@ -1,0 +1,14 @@
+; r31_join_intro — L3/Ch3: first JOIN room.
+ROOM r31_join_intro 14 5 ch3
+SEED 0x31
+PAR 130 2 1
+GRID
+##############
+#............#
+#............#
+#............#
+##############
+ENDGRID
+SPAWN 1,3
+GATE gate_join forkjoin pos=12,3
+WIN exit pos=12,3

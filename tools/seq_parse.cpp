@@ -67,6 +67,7 @@ static bool parse_pos(const char* s, u32* x, u32* y) {
 bool seq_parse_file(const char* path, SeqDef* out) {
     g_file = path ? path : "?";
     g_line = 0;
+    if (out) std::memset(out, 0, sizeof *out);
     std::FILE* f = std::fopen(path, "rb");
     if (!f) return fail("cannot open sequence file");
     SeqDef d;

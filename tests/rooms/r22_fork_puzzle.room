@@ -1,0 +1,15 @@
+; r22_fork_puzzle — L2/Ch2: FORK puzzle. Two forks needed to reach the exit.
+ROOM r22_fork_puzzle 14 5 ch2
+SEED 0x22
+PAR 180 4 2
+GRID
+##############
+#....#.......#
+####....######
+#....#.......#
+##############
+ENDGRID
+SPAWN 1,1
+GATE gate_fork1 forkjoin pos=4,2
+GATE gate_fork2 forkjoin pos=6,2
+WIN exit pos=11,1

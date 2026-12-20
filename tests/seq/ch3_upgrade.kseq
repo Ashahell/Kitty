@@ -1,0 +1,15 @@
+; ch3_upgrade — Chapter 3 level-upgrade cutscene (GDD v3 §4.2).
+; L2 (Ch2 look) → L3 (MagicWB-style 8-color plus ramps, 640×512, dithered smooth shading).
+; 400 ticks (8 s at 50 Hz); the input log is idle; cues drive camera and look.
+SEQ ch3_upgrade
+ROOM tests/seq/seq_v0.room
+LOG tests/seq/seq_v0.log
+LEN 400
+CUE 1   SUB 3001
+CUE 50  SUB 3002
+CUE 100 LOOK 3
+CUE 100 CAM  8,4
+CUE 200 SUB 3003
+CUE 300 SUB 3004
+CUE 350 CLEAR
+CUE 399 LOOK 0

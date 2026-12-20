@@ -1,0 +1,19 @@
+; r25_mutex_two - M5: Two MUTEX gates. Both gates block the only
+; path to the exit. Rows 2-4 are sealed off, so the player is confined
+; to row 1 and must claim each MUTEX (V_MUTEX_CLAIM) by standing
+; adjacent and pressing fire, opening both gates, then walk through
+; to the win.
+ROOM r25_mutex_two 11 5 ch4
+SEED 0x24
+PAR 120 2 0
+GRID
+###########
+#.........#
+#########.#
+#########.#
+#########.#
+ENDGRID
+SPAWN 1,1
+GATE gate_m1 mutex pos=3,1
+GATE gate_m2 mutex pos=8,1
+WIN exit pos=9,1

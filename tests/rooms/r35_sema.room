@@ -1,0 +1,17 @@
+; r35_sema - M5: SEMAPHORE puzzle room. The gate at (3,1) starts open
+; (count=1) and blocks the only path to the exit. Entering the gate cell
+; spends the permit (count->0, gate closes behind). Walls on rows 2-3
+; prevent bypassing the gate.
+ROOM r35_sema 7 5 ch5
+SEED 0x5
+PAR 80 0 0
+GRID
+#######
+#.....#
+#.#.#.#
+#.###.#
+#######
+ENDGRID
+SPAWN 1,1
+GATE gate_s1 semaphore pos=3,1 n=1
+WIN exit pos=5,1

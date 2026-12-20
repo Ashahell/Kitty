@@ -116,7 +116,10 @@ static void bad_fixtures() {
 // authors: 600 ticks, a 320-tick log, ten cues over all four kinds, two of
 // them on tick 200.
 static void good_fixture(SeqDef* d, RoomBin* rb) {
-    check(seq_parse_file("tests/seq/seq_v0.kseq", d), "D140: seq_v0.kseq parses");
+    if (!seq_parse_file("tests/seq/seq_v0.kseq", d)) {
+        check(false, "D140: seq_v0.kseq parses");
+        return;
+    }
     check(std::strcmp(d->name, "seq_v0") == 0, "D140: the sequence name");
     check(d->len == 600, "D140: LEN 600 (12 s at 50 Hz)");
     check(d->log_count == 320, "D140: the log is 320 ticks, shorter than LEN");
@@ -136,7 +139,7 @@ static void good_fixture(SeqDef* d, RoomBin* rb) {
         { 599, SEQ_CUE_CLEAR,    0, 0 },
         { 599, SEQ_CUE_LOOK,     4, 0 },
     };
-    for (u32 i = 0; i < d->cue_count; i++) {
+    for (u32 i = 0; i < d->cue_count && i < sizeof(k_cues) / sizeof(k_cues[0]); i++) {
         const SeqCue& c = d->cue[i];
         const SeqCue& w = k_cues[i];
         bool ok = c.tick == w.tick && c.kind == w.kind && c.a == w.a && c.b == w.b;
@@ -147,7 +150,7 @@ static void good_fixture(SeqDef* d, RoomBin* rb) {
         check(ok, "D140: the cue track is the fixture's schedule");
     }
     u32 kinds[4] = { 0, 0, 0, 0 };
-    for (u32 i = 0; i < d->cue_count; i++) kinds[d->cue[i].kind]++;
+    for (u32 i = 0; i < d->cue_count && i < sizeof(k_cues) / sizeof(k_cues[0]); i++) kinds[d->cue[i].kind]++;
     check(kinds[SEQ_CUE_SUB] == 3 && kinds[SEQ_CUE_CLEAR] == 2 &&
           kinds[SEQ_CUE_CAM] == 2 && kinds[SEQ_CUE_LOOK] == 3,
           "D140: all four cue kinds are used (3 SUB, 2 CLEAR, 2 CAM, 3 LOOK)");
