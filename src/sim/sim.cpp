@@ -234,6 +234,19 @@ void tick(World& w, const InputLine& in) {
             }
         }
     }
+    // M5: SEMAPHORE pedestal - toggle all SEMAPHORE gates when player presses fire on a pedestal cell
+    if (w.player.fire & FIRE_BIT && w.hold[0] == 1) {
+        for (u32 i = 0; i < MAX_ENTITIES; i++) {
+            const Entity& e = w.ent[i];
+            if (e.kind == E_SEMA && ent_at(e, w.player.cell_x, w.player.cell_y)) {
+                for (u32 gi = 0; gi < MAX_GATES; gi++) {
+                    if (w.gate[gi].pos != 0 && w.gate[gi].kind == G_SEMA) {
+                        w.gate[gi].count = w.gate[gi].count > 0 ? 0 : 1;
+                    }
+                }
+            }
+        }
+    }
     w.player.off_x = (Fixed)((u32)w.player.state << 13);   // render-only, derived
     w.player.off_y = 0;
 

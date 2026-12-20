@@ -219,9 +219,17 @@ Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.
 
 **D200 — MUTEX physics**: `src/include/sim_types.h` adds `E_MUTEX` entity kind; `src/sim/sim.cpp`
 `tick()` toggles all MUTEX gates when player presses fire on a pedestal cell (`E_MUTEX` entity);
-`gate_open` for `G_MUTEX` returns `g.holders > 0` (gate open when lock held); `r09_mutex` room
-tests mutex semantics. `tests/rooms/r24_mutex.room` added with MUTEX gate at (4,1) and pedestal
-at (2,1).
+`gate_open` for `G_MUTEX` returns `g.holders > 0` (gate open when lock held); `tests/rooms/r24_mutex.room`
+adds a single MUTEX gate at (4,1) with pedestal at (2,1); `tests/rooms/r25_mutex_two.room` adds two
+MUTEX gates at (4,1) and (8,3) with two pedestals at (2,1) and (6,3); compiled binaries in
+`tests/room_bins/`.
+
+**D201 — SEMAPHOSE mechanics**: `src/include/sim_types.h` adds `E_SEMA` entity kind; `src/sim/sim.cpp`
+`tick()` toggles all SEMAPHORE gates when player presses fire on a pedestal cell (`E_SEMA` entity);
+`gate_open` for `G_SEMA` returns `g.count > 0` (gate open when semaphore held); `tools/room_parse.cpp`
+adds `sema` entity kind and `semaphore` gate kind; `tests/rooms/r35_sema.room` adds a single SEMAPHORE
+gate at (4,1) with pedestal at (2,1); compiled binary in `tests/room_bins/`. MUTEX gates close when
+lock acquired (holders 0→1), SEMAPHORE gates open when count acquired (count 0→1).
 
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS

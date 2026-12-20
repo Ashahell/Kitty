@@ -86,7 +86,7 @@ enum EventKind : u8 { EV_NONE=0, EV_RETRY, EV_CANCEL, EV_REWIND, EV_WINDEPTH,
                       EV_THREADCYCLE, EV_VERB };
 
 // Entity kinds (greybox M1: no RNG, authored patrol phases only).
-enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL, E_MUTEX };
+enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL, E_MUTEX, E_SEMA };
 
 // Gate kinds (§8.1 gatetype; forkjoin joins at the FORK gate).
 enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };

@@ -1,0 +1,16 @@
+; r35_sema - M5: SEMAPHORE puzzle room. Player presses fire on the SEMAPHORE
+; pedestal at (2,1) to acquire the semaphore (count 0->1), opening the gate at (4,1).
+ROOM r35_sema 7 5 ch5
+SEED 0x5
+PAR 80 1 0
+GRID
+#######
+#.....#
+#.#.#.#
+#.....#
+#######
+ENDGRID
+SPAWN 1,1
+GATE gate_s1 semaphore pos=3,1
+ENTITY ped1 sema patrol 2,1->2,1 speed=1 phase=0
+WIN exit pos=5,1
