@@ -319,10 +319,26 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie, Sessi
         }
         if (changed && verb != PIE_NONE) {
             LOGF(plat, "pie_verb=%u", (u32)verb);
-            // M4d: commit the selected verb through the session
-            if (verb == PIE_FORK) session_fork_open(sess);
-            else if (verb == PIE_JOIN) session_join(sess);
-            else if (verb == PIE_REWIND) session_rewind(sess, sess.ring.fork_start[sess.fork_slot]);
+            // Route pie verbs through session_tick_line so they're captured
+            // in the input log and replayable. Direct session_* calls bypass
+            // the input log and can't be replayed.
+            if (verb == PIE_FORK) {
+                // Feed fire-hold input lines to trigger the fork gesture
+                // through session_tick's fire_hold detection (PIE_HOLD_TICKS).
+                for (u32 t = 0; t < PIE_HOLD_TICKS; t++) {
+                    InputLine hold;
+                    hold.dir = 0;
+                    hold.fire = FIRE_BIT;
+                    session_tick_line(sess, hold);
+                }
+            } else if (verb == PIE_JOIN) {
+                InputLine press;
+                press.dir = 0;
+                press.fire = FIRE_BIT;
+                session_tick_line(sess, press);
+            } else if (verb == PIE_REWIND) {
+                session_rewind(sess, sess.ring.fork_start[sess.fork_slot]);
+            }
         }
     }
 }

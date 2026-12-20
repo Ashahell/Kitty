@@ -253,9 +253,9 @@ surface these in-game.
 **Blocked — Movie clips**: requires D9 (codec for L4 movie clips, still an open owner question)
 and E2 (clip decoder engine work, rev 6). Not actionable until those decisions land.
 
-**Blocked — Pie replay integration**: pie_poll calls session_fork_open/session_join/session_rewind
-directly from key events rather than through the input log, so pie actions can't be replayed.
-Requires routing pie verbs through session_tick's input path.
+**Pie replay integration**: pie_poll now routes pie verbs through session_tick_line so
+FORK/JOIN/REWIND are captured in the input log and replayable. REWIND still calls
+session_rewind directly (state operation, not expressible as input lines).
 
 Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
