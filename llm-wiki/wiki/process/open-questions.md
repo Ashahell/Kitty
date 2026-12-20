@@ -1,7 +1,7 @@
 # Open owner questions
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Kitty art bible v1, 2026-10-31; Engine design rev 5, 2026-10-30; Kitty project AGENTS.md, 2026-10-30; M2 AROS dispatch prompt, 2026-12-09; GDD v2, 2026-10-28; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; Owner settings-menu decision, 2026-12-18; AGENTS.md no longer exists, 2026-12-20; Engine licence decision, 2026-12-20; Review of ba77aa2, 2026-12-20
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [AGENTS.md no longer exists](../../raw/project/2026-12-20-agents-md-no-longer-exists.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md)
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Kitty art bible v1, 2026-10-31; Engine design rev 5, 2026-10-30; Kitty project AGENTS.md, 2026-10-30; M2 AROS dispatch prompt, 2026-12-09; GDD v2, 2026-10-28; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; Owner settings-menu decision, 2026-12-18; AGENTS.md no longer exists, 2026-12-20; Engine licence decision, 2026-12-20; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [AGENTS.md no longer exists](../../raw/project/2026-12-20-agents-md-no-longer-exists.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md)
 > Updated: 2026-12-20
 
 ## Overview
@@ -29,7 +29,12 @@ Engine design §15 lists Q01–Q14, each with a default that applies if the owne
 
 ## Project-level (not yet in any doc)
 
-- **M5 gate-verb rule (2026-12-20):** Opencode made "fire next to a MUTEX/SEMAPHORE gate"
+- **M5 gate-verb rule: decided 2026-12-20, no longer open — removed.**
+  > **Status: Outdated** (2026-12-20)
+  > The owner removed the rule; r09/r12 are back to their `bf68cca` hashes and the M5 rooms wait in
+  > `tests/rooms-pending/` for a MUTEX round. See [the decision](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md).
+  >
+  > Was:**M5 gate-verb rule (2026-12-20):** Opencode made "fire next to a MUTEX/SEMAPHORE gate"
   commit `V_MUTEX_CLAIM`/`V_SEMA_PASS`. It changes the M1 rooms' hashes
   (`level.replay.r09_mutex` now `152304fc4cc2a764`, `level.replay.r12_mixed` now
   `698141d20d7522e4`), and a semaphore pass this way spends a permit without moving through.

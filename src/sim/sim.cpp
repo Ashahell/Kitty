@@ -218,60 +218,8 @@ void tick(World& w, const InputLine& in) {
     else w.hold[1] = 0;
     move_actor(w, &w.player.cell_x, &w.player.cell_y, &w.player.state, in,
                w.player.jump_timer > 0, false);
-    // M5: MUTEX pedestal - toggle lock when player presses fire on a MUTEX gate cell.
-    // Pressing fire on a MUTEX gate cell toggles holders: 0->1 (lock, gate closes),
-    // 1->0 (release, gate opens). This lets the player open/close MUTEX gates.
-    // M5: MUTEX pedestal - toggle all MUTEX gates when player presses fire on a pedestal cell
-    if (w.player.fire & FIRE_BIT && w.hold[0] == 1) {
-        for (u32 i = 0; i < MAX_ENTITIES; i++) {
-            const Entity& e = w.ent[i];
-            if (e.kind == E_MUTEX && ent_at(e, w.player.cell_x, w.player.cell_y)) {
-                for (u32 gi = 0; gi < MAX_GATES; gi++) {
-                    if (w.gate[gi].pos != 0 && w.gate[gi].kind == G_MUTEX) {
-                        w.gate[gi].holders = w.gate[gi].holders > 0 ? 0 : 1;
-                    }
-                }
-            }
-        }
-    }
-    // M5: SEMAPHORE pedestal - toggle all SEMAPHORE gates when player presses fire on a pedestal cell
-    if (w.player.fire & FIRE_BIT && w.hold[0] == 1) {
-        for (u32 i = 0; i < MAX_ENTITIES; i++) {
-            const Entity& e = w.ent[i];
-            if (e.kind == E_SEMA && ent_at(e, w.player.cell_x, w.player.cell_y)) {
-                for (u32 gi = 0; gi < MAX_GATES; gi++) {
-                    if (w.gate[gi].pos != 0 && w.gate[gi].kind == G_SEMA) {
-                        w.gate[gi].count = w.gate[gi].count > 0 ? 0 : 1;
-                    }
-                }
-            }
-        }
-    }
     w.player.off_x = (Fixed)((u32)w.player.state << 13);   // render-only, derived
     w.player.off_y = 0;
-
-    // M5: MUTEX/SEMAPHORE gate interaction via verb (adjacency, like V_WINDOW_GRAB).
-    // Entities block movement, so the player can never stand on a pedestal cell.
-    // Instead, pressing fire adjacent to a gate commits V_MUTEX_CLAIM/V_SEMA_PASS
-    // for that gate. V_MUTEX_CLAIM sets holders=1 (gate opens); V_SEMA_PASS
-    // decrements count (gate closes when it reaches 0).
-    if (w.player.fire & FIRE_BIT && w.hold[0] == 1) {
-        static const i32 dx[4] = { -1, 1, 0, 0 };
-        static const i32 dy[4] = { 0, 0, -1, 1 };
-        for (u32 d = 0; d < 4; d++) {
-            i32 nx = (i32)w.player.cell_x + dx[d];
-            i32 ny = (i32)w.player.cell_y + dy[d];
-            if (nx < 0 || ny < 0) continue;
-            u32 gi = gate_at(w, (u32)nx, (u32)ny);
-            if (gi >= MAX_GATES) continue;
-            GateRec& g = w.gate[gi];
-            if (g.kind == G_MUTEX) {
-                if (verb_commit(w, V_MUTEX_CLAIM, (Arg)gi) == OK) break;
-            } else if (g.kind == G_SEMA) {
-                if (verb_commit(w, V_SEMA_PASS, (Arg)gi) == OK) break;
-            }
-        }
-    }
 
     // Step 2: FORBID task-switch fiction (C28: never the real Forbid()).
     if (w.tasks.frozen) {

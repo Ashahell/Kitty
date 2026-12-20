@@ -1089,3 +1089,8 @@
 - Raw: raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md
 - Updated: Verification and CI plan
 - Updated: Open owner questions
+
+## [2026-12-20] ingest | Open owner questions
+- Disposition: Update
+- Raw: raw/project/2026-12-20-m5-gate-verb-rule-removed.md
+- Updated: M4 implementation status
