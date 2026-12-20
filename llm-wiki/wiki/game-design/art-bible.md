@@ -1,7 +1,7 @@
 # Art bible
 
 > Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md)
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md)
 > Updated: 2026-12-21
 
 ## Overview
@@ -131,6 +131,11 @@ See [the record](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece
 > Owner: "Kitty is sexy, this cat isn't". The niece is now an adult with Kitty's confident appeal,
 > kept game-appropriate: a slim seated pose with a long neck, her head turned to the viewer,
 > half-closed knowing eyes and a smirk, fuller orange hair. See [the attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md).
+>
+> **Status: Outdated** (2026-12-21)
+> Owner: the hair was not recognizable at low res, and she should be more humanoid like Kitty. She
+> now sits like a person, legs folded to one side, leaning on one arm, chin on her other hand; her
+> long orange hair has pointed locks and strand lines. See [the humanoid pass](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md).
 
 ## See Also
 
