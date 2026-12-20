@@ -2,7 +2,7 @@
 
 > Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15
 > Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md)
-> Updated: 2026-12-15
+> Updated: 2026-12-19
 
 ## Overview
 
@@ -168,7 +168,7 @@ Found on the way: the committed `tests/aros/run_m2.aros` had no r43 line (last g
 `b5fc658`); regenerating it with `gen_run_m2.sh` adds the `--session` line. The spike server's
 `--put-tree` fails on the Dell (`tar: object not found`); single `--put`s work.
 
-## M4d — Window verbs, Marchers disk, level-upgrade cutscenes, L2/L3 rooms (2026-12-19, pending commit)
+## M4d — Window verbs, Marchers disk, level-upgrade cutscenes, L2/L3 rooms (committed `2d505e1`, 2026-12-19)
 
 Owner decision from dispatch `raw/dispatch/2026-12-19-m4d-window-verbs-marchers-prompt.md`.
 
@@ -203,18 +203,26 @@ handler; `RunArgs` gains `pie` and `session` pointers; pie_poll feeds platform k
 `pie_key` and dispatches committed verbs (PIE_FORK → `session_fork_open`, PIE_JOIN → `session_join`,
 PIE_REWIND → `session_rewind`) to the existing M4a session module.
 
+**D199 — Hub v0 (M3's first flowfield reader)**: `src/hub/hub.{h,cpp}` integrated into the engine
+loop via `RunArgs` (`hub`/`hf`/`hd` pointers); `hub_frame` builds UI quads for places (palette 4
+squares) and residents (palette 7 walking / 13 dwelling dots); `menu_poll`/`run_seconds` toggle
+hub open with the `h` key; `hub_tick` drives resident movement when `in_hub` is true. The hub uses
+the flowfield cache built by `hub_fields_build`/`hub_init` from the hub .room file.
+
 **Gates**: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
 72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS (12 `aros-gates`
 lines at `und=0 r12=0`); Vulkan4AROS audit 0 errors.
 
-## Not started
+## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
-- Hub v0 (M3's first flowfield reader) is still M3 work.
+Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.
 
-## See Also
+**D200 — MUTEX physics**: `src/include/sim_types.h` adds `E_MUTEX` entity kind; `src/sim/sim.cpp`
+`tick()` toggles all MUTEX gates when player presses fire on a pedestal cell (`E_MUTEX` entity);
+`gate_open` for `G_MUTEX` returns `g.holders > 0` (gate open when lock held); `r09_mutex` room
+tests mutex semantics. `tests/rooms/r24_mutex.room` added with MUTEX gate at (4,1) and pedestal
+at (2,1).
 
-- [Determinism and snapshots](../engine/determinism-and-snapshots.md)
-- [Splat maps and flowfields](../engine/splat-maps-and-flowfields.md)
-- [M3 implementation status](m3-implementation.md)
-- [M2 implementation status](m2-implementation.md)
-- [Open owner questions](open-questions.md)
+Gates: `make test` (20 suites) PASS; `make test-ubsan` PASS; `build/tools/kitty-lint src` PASS;
+72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
+audit 0 errors.

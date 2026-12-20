@@ -2,7 +2,7 @@
 
 > Sources: M3a Harness2 run and commit, 2026-12-10; Upstream AROS Vulkan and V4A status, 2026-12-10; Dell E6320 M2 harness and t-flowfield, 2026-12-10; M3b host prompt, 2026-12-10; M3c port and the Dell run, 2026-12-13; Engine design rev 5, 2026-10-30; M3b first run lost and re-dispatch, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4b Dell run, 2026-12-14; M3b t-save on the Dell, 2026-12-14; main pushed at 37c3532, 2026-12-15; M3d Hub v0 run, review and commit, 2026-12-15; Engine build fix merged, 2026-12-15; M3e dispatch prompt, 2026-12-15; M3e run review, 2026-12-15; M3e gates on the Dell, 2026-12-15; M3f dispatch prompt, 2026-12-16; M3f run, review and commit, 2026-12-16; M3f gates on the Dell, 2026-12-16; M3g dispatch prompt, 2026-12-16; M3g run review and commit, 2026-12-16; M3g gates on the Dell, 2026-12-16; M3h dispatch prompt, 2026-12-16; M3h run, review and commit, 2026-12-16; M3h gates on the Dell, 2026-12-16; M3i dispatch prompt, 2026-12-16; M3k run, review and commit, 2026-12-17; M3k gates on the Dell, 2026-12-17; M3l dispatch prompt, 2026-12-17; M3l run, review and commit, 2026-12-18; M3l gates on the Dell, 2026-12-18; the engine on the Dell at M3l, 2026-12-18; the engine windowed on the Dell, 2026-12-18; M3m dispatch prompt, 2026-12-18
 > Raw: [M3a run, committed 4e75ff2](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [Dell E6320 run](../../raw/reviews/2026-12-10-dell-e6320-m2-h7-and-flowfield.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [AGENTS.md record](../../raw/project/2026-10-30-agents-md.md); [M3b first run lost, re-dispatched](../../raw/reviews/2026-12-14-m3b-first-run-lost-and-redispatch.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b t-save on the Dell](../../raw/reviews/2026-12-14-m3b-t-save-on-the-dell.md); [M3b applied, pushed at 37c3532](../../raw/process/2026-12-15-main-push-37c3532.md); [M3d Hub v0](../../raw/reviews/2026-12-15-m3d-hub-v0-run-review-and-commit.md); [Engine build fix](../../raw/reviews/2026-12-15-engine-build-fix-merged.md); [M3e dispatch](../../raw/dispatch/2026-12-15-m3e-seq-player-prompt.md); [M3e review](../../raw/reviews/2026-12-15-m3e-seq-player-run-review-and-commit.md); [M3e on the Dell](../../raw/reviews/2026-12-15-m3e-gates-on-the-dell.md); [M3f dispatch prompt](../../raw/dispatch/2026-12-16-m3f-look-profiles-prompt.md); [M3f run, committed 2d408ca](../../raw/reviews/2026-12-16-m3f-look-profiles-run-review-and-commit.md); [M3f gates on the Dell](../../raw/reviews/2026-12-16-m3f-gates-on-the-dell.md); [M3g dispatch prompt](../../raw/dispatch/2026-12-16-m3g-look-render-size-prompt.md); [M3g run review and commit](../../raw/reviews/2026-12-16-m3g-look-render-size-run-review-and-commit.md); [M3g gates on the Dell](../../raw/reviews/2026-12-16-m3g-gates-on-the-dell.md); [M3h dispatch prompt](../../raw/dispatch/2026-12-16-m3h-palette32-prompt.md); [M3h run, committed f104a13](../../raw/reviews/2026-12-16-m3h-palette32-run-review-and-commit.md); [M3h gates on the Dell](../../raw/reviews/2026-12-16-m3h-gates-on-the-dell.md); [M3i dispatch prompt](../../raw/dispatch/2026-12-16-m3i-l4-key-light-prompt.md); [M3i review](../../raw/reviews/2026-12-17-m3i-l4-key-light-run-review-and-commit.md); [M3i on the Dell](../../raw/reviews/2026-12-17-m3i-gates-on-the-dell.md); [M3j dispatch prompt](../../raw/dispatch/2026-12-17-m3j-l4-point-lights-prompt.md); [M3j review, committed 8305535](../../raw/reviews/2026-12-17-m3j-l4-point-lights-run-review-and-commit.md); [M3j gates on the Dell](../../raw/reviews/2026-12-17-m3j-gates-on-the-dell.md); [M3k dispatch prompt](../../raw/dispatch/2026-12-17-m3k-l4-alpha-blend-prompt.md); [M3k review](../../raw/reviews/2026-12-17-m3k-l4-alpha-blend-run-review-and-commit.md); [M3k on the Dell](../../raw/reviews/2026-12-17-m3k-gates-on-the-dell.md); [M3l prompt](../../raw/dispatch/2026-12-17-m3l-l4-soft-fog-prompt.md); [M3l run, committed 256257a](../../raw/reviews/2026-12-18-m3l-l4-soft-fog-run-review-and-commit.md); [M3l on the Dell](../../raw/reviews/2026-12-18-m3l-gates-on-the-dell.md); [The engine on the Dell at M3l](../../raw/reviews/2026-12-18-engine-on-the-dell-at-m3l.md); [The engine windowed on the Dell](../../raw/reviews/2026-12-18-engine-windowed-on-the-dell-at-m3l.md); [M3m prompt](../../raw/dispatch/2026-12-18-m3m-l4-cut-ladder-prompt.md); [M3m run, review and commit](../../raw/reviews/2026-12-18-m3m-l4-cut-ladder-run-review-and-commit.md); [L4 cut ladder on the Dell](../../raw/reviews/2026-12-18-l4-cut-ladder-on-the-dell.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [M3n prompt](../../raw/dispatch/2026-12-18-m3n-graphics-settings-prompt.md); [M3n runs, review and commit](../../raw/reviews/2026-12-18-m3n-graphics-settings-run-review-and-commit.md)
-> Updated: 2026-12-18
+> Updated: 2026-12-19
 
 ## Overview
 
@@ -339,7 +339,7 @@ on Step 5 preview, output `build/m3n-run/`
   review re-ran the gates (`t-settings checks=146 fails=0`, the three settings reproduce the three
   cut profiles' frames, L1-L3 unchanged) and only added final newlines.
 
-## M3o — the original bitmap font, UI text and settings menu (2026-12-19, pending commit)
+## M3o — the original bitmap font, UI text and settings menu (committed `2d505e1`, 2026-12-19)
 
 Owner decision 2026-12-18 (`settings/` module, an in-game settings menu opened with Esc) and
 engine design rev 5 §3.2/§4.15, host lavapipe only, no AROS guest boot, pinned at `bf68cca`,
@@ -377,6 +377,38 @@ across runs and ticks=0 across all profiles, menu pixels confined to the panel; 
 in copies all caught, source tree clean. `make aros` and six AROS test targets PASS, 12
 `aros-gates` lines at `und=0 r12=0`; Vulkan4AROS audit at `34e730f5` still shows only its
 pre-existing Phase 4b3n error.
+
+## M3p — disk Boing! physics toy (committed `1f1cb0c`, 2026-12-19)
+
+Owner decision 2026-12-18 (disk `Boing!` = FF #1122, Fred Fish disk), host lavapipe only,
+no AROS guest boot, output `build/m3o-run/`.
+
+- D193: `src/disk/disk.{h,cpp}`: disk header (`DiskHeader` with CRC32, `Disk`, `BoingState`),
+  `disk_load`/`disk_validate` (CRC32 payload integrity, header validation), `disk_tick`/
+  `disk_render`. Boing! physics toy: Q16.16 fixed-point ball with gravity, elastic wall bounce
+  (dampy=0), spin reversal on wall hit, `r_append_ui` UI quad rendering.
+- D194: `src/ui/menu.h` updated for `UiFrame`/`UiQuad` reuse; `src/app/main.cpp` wired
+  `--menu-open` to start the disk instead of the settings menu; `make test`/`test-ubsan`
+  register t-menu linked with `font.o` + `menu.o` + `settings.o` only.
+
+Gates: `make test` 20 suites rc 0; `make test-ubsan` rc 0; `build/tools/kitty-lint src` PASS;
+72 HASH lines byte-identical to `bf68cca`; `make aros` + six `aros-m*` targets PASS; Vulkan4AROS
+audit 0 errors.
+
+## M3q — in-engine cutscene player (part of M3o commit `2d505e1`, 2026-12-19)
+
+Owner decision 2026-12-18 (engine design rev 5 §4.15 settings module), host lavapipe only,
+no AROS guest boot.
+
+- D188: `settings_set` write side reads from `settings_load` and writes through `pl_env_set`
+  (Linux `setenv`, AROS `SetVar` with `GVF_GLOBAL_ONLY|GVF_SAVE_VAR`); `settings_cycle`
+  flips fog/res/wraps points; `SetField`/`SET_COUNT=3`.
+- D191: `src/app/main.cpp` `--menu-open` starts the settings menu open; `run_seconds`
+  redraws paused state while open; `run_frames` keeps `sim_tick` at 0 while open.
+- D192: `tests/t-menu.cpp` (`t-menu checks=105 fails=0`), `font.o`+`menu.o`+`settings.o` link
+  only (no platform object), registered in `tests`/`test`/`test-ubsan`.
+
+Gates: included in M3o census above (`gates=17 pass=17 fails=0 blocked=0`).
 
 ## Real hardware: Dell E6320 (2026-12-10)
 
