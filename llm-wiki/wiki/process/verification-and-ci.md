@@ -1,8 +1,8 @@
 # Verification and CI plan
 
-> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md)
-> Updated: 2026-12-19
+> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19; Opencode wrong-spool diagnosis, 2026-12-20
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md); [Opencode wrong-spool diagnosis](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md)
+> Updated: 2026-12-20
 
 ## Overview
 
@@ -77,6 +77,26 @@ The server is the systemd **user** service `spike-dell.service` (spike_server.py
 
 What sent the SIGTERM is unknown. See the
 [record](../../raw/process/2026-12-19-dell-agent-no-spike-server.md).
+
+### Dell commands: always full paths (2026-12-20)
+
+The server's spool is `/home/miller/Work/Opencode/build/dellvm/spool`, because
+`spike-dell.service` runs in `/home/miller/Work/Opencode`. A relative
+`--spool build/dellvm/spool` run from another folder (such as `~/Work/Kitty`) queues into a
+folder nothing reads: every submit times out and `status` prints
+`pairs: (none configured — anonymous agents use the default spool)`. On 2026-12-20 this made
+Opencode report no Dell session while the Dell was connected. Use:
+
+```bash
+cd /home/miller/Work/Opencode
+python3 -B build/vm/spike/spike_server.py status --pairs /home/miller/Work/Opencode/build/dellvm/spool/pairs.json
+python3 -B build/vm/spike/spike_server.py submit --spool /home/miller/Work/Opencode/build/dellvm/spool --wait 60 --exec "Version"
+tail -20 /home/miller/Work/Opencode/build/dellvm/spike.log
+```
+
+`status` must list `e6320 ... connected`. Read the live log above, not copies under a run's
+`build/*-run/logs/`. Every dispatch prompt that touches the Dell carries these lines. See the
+[record](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md).
 
 ## See Also
 

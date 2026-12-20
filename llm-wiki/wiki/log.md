@@ -1053,3 +1053,7 @@
 - Raw: raw/process/2026-12-19-dell-agent-no-spike-server.md
 
 ## [2026-12-20] lint | 2 issues found, 2 auto-fixed
+
+## [2026-12-20] ingest | Verification and CI plan
+- Disposition: Update
+- Raw: raw/process/2026-12-20-opencode-dell-wrong-spool.md
