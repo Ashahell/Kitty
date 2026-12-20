@@ -1,8 +1,8 @@
 # Kitty: Core Awakening — project overview
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md)
-> Updated: 2026-12-13
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30; Engine licence decision, 2026-12-20
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md)
+> Updated: 2026-12-20
 
 ## Overview
 
@@ -44,7 +44,8 @@ The repo is now `~/Work/Kitty` itself (no `repo/` subdirectory); dispatch prompt
 
 ## Licence and stack conflicts between AGENTS.md and v2
 
-> **Status: Disputed**
+> **Status: Outdated** (2026-12-20)
+> Decided: the engine stays MIT ([decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md)). Was disputed:
 > AGENTS.md says the top-level MIT licence covers the engine layer. GDD v2 decision D3 says "Engine license | GPL-3.0-or-later (aligns with contributed-content options)". Nobody has reconciled the two.
 
 > **Status: Outdated** (2026-10-28)

@@ -1073,3 +1073,9 @@
 ## [2026-12-20] ingest | Open owner questions
 - Disposition: Update
 - Raw: raw/project/2026-12-20-agents-md-no-longer-exists.md
+
+## [2026-12-20] ingest | Kitty: Core Awakening — project overview
+- Disposition: Update
+- Raw: raw/project/2026-12-20-engine-licence-mit-decision.md
+- Updated: Open owner questions
+- Updated: Game design v2

@@ -1,8 +1,8 @@
 # Game design v2
 
-> Sources: Kitty art bible v2, 2026-10-31; GDD v1, 2026-10-28; Review of GDD v1, 2026-10-28; GDD v2, 2026-10-28
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v1 review](../../raw/game-design/2026-10-28-gdd-v1-review.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md)
-> Updated: 2026-10-31
+> Sources: Kitty art bible v2, 2026-10-31; GDD v1, 2026-10-28; Review of GDD v1, 2026-10-28; GDD v2, 2026-10-28; Engine licence decision, 2026-12-20
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v1 review](../../raw/game-design/2026-10-28-gdd-v1-review.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md)
+> Updated: 2026-12-20
 
 ## Overview
 
@@ -56,7 +56,7 @@ M0 feasibility spike on lavapipe → M1 deterministic core + greybox puzzles (Li
 |---|---|
 | D1 | Ship the Linux build publicly as a secondary platform |
 | D2 | Fred Fish is not shown on-screen |
-| D3 | Engine licence GPL-3.0-or-later (disputed by AGENTS.md; see [overview](../project/kitty-project-overview.md)) |
+| D3 | Engine licence GPL-3.0-or-later (superseded 2026-12-20: the owner kept MIT; see [overview](../project/kitty-project-overview.md)) |
 | D4 | Reference AROS hardware: QEMU/KVM x86-64, 2 vCPU, for the baseline; the RTX 5070 Ti card lane for the enhanced tier |
 | D5 | Art and music owners must be named before M3 starts |
 | D6 | Kitty's in-world pronoun is she |
