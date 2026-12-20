@@ -1,7 +1,7 @@
 # Art bible
 
 > Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md)
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md); [Splash in every era](../../raw/game-design/2026-12-21-splash-every-era.md)
 > Updated: 2026-12-21
 
 ## Overview
@@ -144,6 +144,13 @@ separating thigh from shin; her figure is more feminine (hips, waist, bust, lash
 The rim light is now one pixel on her outer up-left edges only, the forearm is separated by blue
 contours, and her contact shadow is a black-on-blue dither so it reads apart from her body. See
 [the rim and shadow pass](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md).
+
+The owner approved the L1 splash on 2026-12-21. `tools/art/splash_eras.py` now makes it in every
+look level from one drawing: L1 (byte-identical to the approved image), L2 (640x256, 12 colours,
+flat with bevels), L3 (640x512, 19 colours, dithered Gouraud-style light) and L4 (640x512, true
+colour, sky gradient, lamp-light pool, soft shadow). From L2 she has yellow eyes, pink ears and
+dark red contours. The warm character ramps in the L2 and L3 palettes are proposed: the art bible
+lists only the core colours. See [the record](../../raw/game-design/2026-12-21-splash-every-era.md).
 
 ## See Also
 
