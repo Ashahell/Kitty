@@ -21,10 +21,14 @@ look level turns the roles into pixels its own way:
   L4  640x512, true colour inside the Chapter 4 colour script (sky gradient,
       soft greens and greys, warm lamp light), per-pixel light, soft shadow.
 
-Usage: python3 tools/art/splash_eras.py OUTDIR [--check-l1 APPROVED.png]
+Usage: python3 tools/art/splash_eras.py OUTDIR [--check-l1 APPROVED.png] [--pack DIR]
 Writes OUTDIR/splash_l{1,2,3,4}.png and a same-size-on-screen preview of each
-(OUTDIR/preview_l*.png, 960x768).
+(OUTDIR/preview_l*.png, 960x768). With --pack DIR, also writes the engine
+asset DIR/l{1,2,3,4}.ksplash and DIR/manifest.txt (M3r D205): L1-L3 indexed
+with their own palettes, L4 direct RGB, each image PackBits-packed; the
+manifest lists every file's size and the FNV-1a 64 of its decoded RGBA8 image.
 """
+import struct
 import sys
 from pathlib import Path
 
@@ -834,6 +838,114 @@ def render_l4():
     return big.resize((640, 512), Image.LANCZOS)
 
 
+# ------------------------------------------------------------- M3r D205: pack
+
+def packbits(data):
+    """PackBits (IFF ILBM ByteRun1): a control byte 0..127 introduces a literal
+    run of control+1 bytes; 129..255 repeats the next byte 257-control times
+    (2..128); 128 is a no-op. Single bytes stay literal; the stream has no end
+    marker, so the decoder knows the image size from the file header."""
+    out = bytearray()
+    i, n = 0, len(data)
+    while i < n:
+        run = 1
+        while run < 128 and i + run < n and data[i + run] == data[i]:
+            run += 1
+        if run >= 2:
+            out.append(257 - run)
+            out.append(data[i])
+            i += run
+            continue
+        start = i
+        i += 1
+        while i < n and i - start < 128:
+            r = 1
+            while r < 128 and i + r < n and data[i + r] == data[i]:
+                r += 1
+            if r >= 2:
+                break
+            i += 1
+        out.append(i - start - 1)
+        out += data[start:i]
+    return bytes(out)
+
+
+def fnv1a64(data):
+    """FNV-1a 64 (the sim's constants): offset 0xcbf29ce484222325, prime
+    0x100000001b3, over the bytes in order."""
+    h = 0xcbf29ce484222325
+    for b in data:
+        h ^= b
+        h = (h * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def splash_rgba(im, pal):
+    """The decoded image as RGBA8 bytes (alpha 255, row order): the manifest's
+    hashed image, and what src/ui/splash.cpp's decoder writes."""
+    w, h = im.size
+    if im.mode == "RGB":
+        rgb = im.tobytes()
+        out = bytearray(w * h * 4)
+        out[0::4] = rgb[0::3]
+        out[1::4] = rgb[1::3]
+        out[2::4] = rgb[2::3]
+        out[3::4] = b"\xff" * (w * h)
+        return bytes(out)
+    lut = bytearray()
+    for r, g, b in pal_rgb(pal):
+        lut += bytes((r, g, b, 255))
+    out = bytearray()
+    for i in im.tobytes():
+        out += lut[i * 4:i * 4 + 4]
+    return bytes(out)
+
+
+def pal_rgb(pal):
+    """L1 and L2 palettes are RGB tuples; L3's is hex strings, ordered_dither's
+    input. Both become a list of (r, g, b) tuples."""
+    return [hexc(c) if isinstance(c, str) else tuple(c) for c in pal]
+
+
+def ksplash_bytes(level, im, pal):
+    """One .ksplash record (D205), all integers little-endian: magic "KSPL",
+    version 1, the level, width and height, ncolours (0 for direct RGB), the
+    palette (3*n RGB bytes, absent when 0), the packed length and the PackBits
+    stream of the index bytes (indexed) or the RGB bytes (direct)."""
+    w, h = im.size
+    if im.mode == "RGB":
+        ncol, pal_b = 0, b""
+    else:
+        pal = pal_rgb(pal)
+        ncol = len(pal)
+        pal_b = bytes(c for rgb in pal for c in rgb)
+    raw = im.tobytes()
+    stream = packbits(raw)
+    head = struct.pack("<4sBBHHH", b"KSPL", 1, level, w, h, ncol)
+    return head + pal_b + struct.pack("<I", len(stream)) + stream
+
+
+def pack_ksplash(pack_dir, imgs):
+    """Write pack_dir/l{1,2,3,4}.ksplash and pack_dir/manifest.txt: one line
+    per file, `l<N> <width>x<height> ncolours=<n> bytes=<file size>
+    fnv1a64=<16 hex>`, the hash over the decoded RGBA8 image. L1-L3 are
+    indexed with their own palettes, L4 direct RGB."""
+    pals = {"l1": L1_PAL, "l2": L2_PAL, "l3": L3_PAL}
+    lines = []
+    for level in (1, 2, 3, 4):
+        name = "l%d" % level
+        im = imgs[name]
+        pal = pals.get(name, [])
+        blob = ksplash_bytes(level, im, pal)
+        (pack_dir / (name + ".ksplash")).write_bytes(blob)
+        w, h = im.size
+        ncol = 0 if im.mode == "RGB" else len(pal)
+        lines.append("%s %dx%d ncolours=%d bytes=%d fnv1a64=%016x"
+                     % (name, w, h, ncol, len(blob), fnv1a64(splash_rgba(im, pal))))
+        print("packed %s.ksplash: %d bytes" % (name, len(blob)))
+    (pack_dir / "manifest.txt").write_text("\n".join(lines) + "\n")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -853,6 +965,10 @@ def main():
         prev = im.convert("RGB").resize((960, 768), Image.NEAREST if name != "l4" else Image.LANCZOS)
         prev.save(out / f"preview_{name}.png")
         print(f"{name}: {im.size[0]}x{im.size[1]} colours={n}")
+    if "--pack" in sys.argv:
+        pack_dir = Path(sys.argv[sys.argv.index("--pack") + 1])
+        pack_dir.mkdir(parents=True, exist_ok=True)
+        pack_ksplash(pack_dir, imgs)
 
 
 if __name__ == "__main__":
