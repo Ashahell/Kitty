@@ -1,7 +1,7 @@
 # Art bible
 
 > Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md); [Splash in every era](../../raw/game-design/2026-12-21-splash-every-era.md); [Kathy, Kitty's ancestor](../../raw/game-design/2026-12-21-kathy-kittys-ancestor.md)
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md); [Splash in every era](../../raw/game-design/2026-12-21-splash-every-era.md); [Kathy, Kitty's ancestor](../../raw/game-design/2026-12-21-kathy-kittys-ancestor.md); [Kathy's fuller model and bob](../../raw/game-design/2026-12-21-kathy-fuller-model-and-bob.md)
 > Updated: 2026-12-21
 
 ## Overview
@@ -158,6 +158,10 @@ same character. Each later era now draws her in more detail with more colours: L
 palette (lower eye lines, ear tufts, a shaped nose, cheek fur), and L4 true colour (fine hair and
 fur fibres, radial irises, lit inner ears, a knit scarf, the Garden's ridges on the horizon). See
 [the record](../../raw/game-design/2026-12-21-kathy-kittys-ancestor.md).
+
+From L2 on Kathy has a fuller figure (thicker limbs and tail, wider hips, a fuller bust), outlines
+rounded more in each era, and a new hairdo: a jaw-length bob with a side-swept fringe. L1 keeps the
+approved long hair. See [the record](../../raw/game-design/2026-12-21-kathy-fuller-model-and-bob.md).
 
 ## See Also
 

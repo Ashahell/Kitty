@@ -32,7 +32,61 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from splash_l1 import FONT, HEAD, EAR_L, EAR_R, cat_shapes, text_width, thick  # noqa: E402
+from splash_l1 import FONT, HEAD, EAR_L, EAR_R, bezier, cat_shapes, text_width, thick  # noqa: E402
+
+
+def chaikin(pts, n):
+    """Corner-cutting: n rounds make a closed outline smoother and rounder."""
+    for _ in range(n):
+        out = []
+        for i in range(len(pts)):
+            (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % len(pts)]
+            out += [(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1),
+                    (0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1)]
+        pts = out
+    return pts
+
+
+def kathy_shapes(ox, oy, detail):
+    """Kathy's refined model for L2 and later: the approved pose with a fuller
+    figure (thicker limbs and tail, wider hips and thigh, a fuller bust), its
+    outlines rounded more in each era (detail 1, 2, 3)."""
+    P = lambda pts: [(ox + x, oy + y) for x, y in pts]
+    sm = {1: 0, 2: 2, 3: 3}[detail]
+    sh = []
+    curve = bezier([(-16, -10), (-60, -4), (-74, -44), (-60, -64)], 34)
+    curve += bezier([(-60, -64), (-54, -76), (-42, -72), (-48, -64)], 10)[1:]
+    n = len(curve)
+    for i, (x, y) in enumerate(curve):
+        sh.append(("disc", ox + x, oy + y, 5.5 - 3.0 * i / (n - 1)))
+    body = [
+        [(-23, -28), (4, -35), (27, -27), (37, -17), (35, -9), (8, -9), (-21, -10)],     # thigh
+        [(35, -12), (37, -6), (31, -1), (-12, -1), (-24, -4), (-15, -10)],               # shin
+        [(-25, -20), (6, -30), (4, -44), (8, -54), (13, -62), (11, -70), (9, -77),       # torso
+         (-14, -79), (-15, -66), (-13, -52), (-21, -36)],
+        [(-7, -74), (5, -74), (5, -85), (-7, -85)],                                      # neck
+        thick((-14, -72), (-40, -6), 8),                                                  # left arm
+    ]
+    for b in body:
+        sh.append(("poly", P(chaikin(b, sm))))
+    hx, hy = ox - 6, oy - 86
+    HP = lambda pts: [(hx + x, hy + y) for x, y in pts]
+    sh.append(("poly", HP(chaikin(HEAD, min(sm, 1)))))
+    sh.append(("poly", HP(EAR_L)))
+    sh.append(("poly", HP(EAR_R)))
+    sh.append(("poly", P(chaikin(thick((6, -72), (24, -44), 8), sm))))
+    return sh
+
+
+# Kathy's own hairdo from L2 on: a full, jaw-length bob with a side-swept
+# fringe, in head coordinates. BOB_BACK sits behind her head; BOB_FRONT is the
+# crown and the fringe sweeping to her left, ending in a lock past her cheek.
+BOB_BACK = [(-4, -38), (-14, -34), (-21, -26), (-25, -14), (-26, -2), (-30, 7), (-22, 6),
+            (-17, 9), (-12, 3), (-6, 0), (0, -10), (10, -38)]
+BOB_FRONT = [(-15, -26), (-11, -35), (-1, -41), (12, -42), (23, -37), (28, -28), (25, -23),
+             (19, -27), (11, -24), (2, -22), (-5, -21), (-10, -19), (-13, -14), (-15, -6),
+             (-14, 1), (-19, 7), (-20, -4), (-20, -16)]
+
 
 DW, DH = 320, 256  # design space: the L1 splash's own pixels
 
@@ -149,10 +203,12 @@ def draw_roles(k, detail=0):
     back_hair = [(-8, -30), (-16, -24), (-22, -12), (-26, 2), (-30, 14), (-26, 22), (-34, 30),
                  (-28, 36), (-34, 46), (-24, 44), (-20, 54), (-16, 42), (-10, 48), (-10, 30),
                  (-4, 18), (1, 8), (-2, -6)]
+    if detail:
+        back_hair = chaikin(BOB_BACK, {1: 0, 2: 1, 3: 2}[detail])
     R.polygon([(x - 1, y - 1) for x, y in HP(back_hair)], R_HAIR_RIM)
     R.polygon(HP(back_hair), R_HAIR)
 
-    shapes = cat_shapes(ox, oy)
+    shapes = kathy_shapes(ox, oy, detail) if detail else cat_shapes(ox, oy)
     mimg = Image.new("1", R.img.size, 0)
     mR = Roles(k)
     mR.img, mR.d = mimg, ImageDraw.Draw(mimg)
@@ -171,7 +227,7 @@ def draw_roles(k, detail=0):
     R.img = Image.fromarray(roles); R.d = ImageDraw.Draw(R.img)
     for sh in shapes:
         R.shape(sh, R_BODY)
-    fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 5)]
+    fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 7 if detail else 5)]
     R.polygon(fore, R_BODY)
     R.line([fore[0], fore[1]], R_CONTOUR)
     R.line([fore[3], fore[2]], R_CONTOUR)
@@ -180,8 +236,9 @@ def draw_roles(k, detail=0):
                  [(-9, -52), (-10, -44), (-14, -36)], [(-3, -63), (3, -60), (8, -62)],
                  [(-10, -73), (-4, -71), (3, -72)]):
         R.line([(ox + x, oy + y) for x, y in line], R_CONTOUR)
-    for a, b in (((-14, -14), (-22, 30)), ((-10, -6), (-16, 40)), ((-20, 4), (-28, 34))):
-        R.line([HP([a])[0], HP([b])[0]], R_HAIR_STRAND)
+    if not detail:
+        for a, b in (((-14, -14), (-22, 30)), ((-10, -6), (-16, 40)), ((-20, 4), (-28, 34))):
+            R.line([HP([a])[0], HP([b])[0]], R_HAIR_STRAND)
     # Inner ears: drawn only by levels that have a colour for them (L1 maps the
     # role to the body colour, so its pixels are unchanged).
     for ear in (EAR_L, EAR_R):
@@ -208,11 +265,14 @@ def draw_roles(k, detail=0):
     crown = [(-12, -26), (-6, -38), (6, -42), (18, -38), (26, -28), (24, -24), (20, -28),
              (17, -22), (13, -29), (8, -21), (3, -28), (-2, -22), (-5, -29), (-11, -20),
              (-16, -18)]
+    if detail:
+        crown = chaikin(BOB_FRONT, {1: 0, 2: 1, 3: 2}[detail])
     R.polygon([(x + 1, y + 1) for x, y in HP(crown)], R_HAIR_EDGE)
     R.polygon(HP(crown), R_HAIR)
-    for a, b in (((0, -38), (3, -28)), ((10, -39), (13, -29)), ((-6, -33), (-5, -29))):
-        R.line(HP([a, b]), R_HAIR_STRAND)
-    R.line(HP([(-2, -39), (6, -41)]), R_HAIR_SHINE)
+    if not detail:
+        for a, b in (((0, -38), (3, -28)), ((10, -39), (13, -29)), ((-6, -33), (-5, -29))):
+            R.line(HP([a, b]), R_HAIR_STRAND)
+        R.line(HP([(-2, -39), (6, -41)]), R_HAIR_SHINE)
     R.ellipse((ox - 45, oy - 9, ox - 35, oy - 2), R_FUR)
     R.ellipse((ox + 2, oy - 86, ox + 11, oy - 79), R_FUR)
     R.ellipse((ox - 26, oy - 10, ox - 16, oy - 2), R_FUR)
@@ -263,15 +323,14 @@ def add_detail(R, ox, oy, hx, hy, detail):
         R.overlay((R_BODY,), lambda d, g=g: d.line(B(g), fill=R_SHEEN, width=fine))
     R.overlay((R_BODY,), lambda d: d.line(Hd([(2, -30), (12, -31)]), fill=R_SHEEN, width=fine))
 
-    # More hair: strands through the long back hair and the crown, and shine.
-    strands = [[(-6, -22), (-12, 8), (-20, 40)], [(-12, -12), (-22, 18), (-26, 36)],
-               [(-18, 0), (-26, 24), (-30, 42)], [(4, -36), (8, -27)], [(16, -36), (19, -28)]]
-    shine = [[(-10, -24), (-16, -6)], [(12, -40), (18, -37)]]
+    # Hair: strands sweeping with the bob and its fringe, and a band of shine.
+    strands = [[(22, -36), (12, -31), (0, -27), (-10, -22)], [(14, -40), (4, -34), (-8, -27), (-14, -18)],
+               [(-12, -30), (-20, -20), (-23, -6), (-25, 4)], [(-14, -12), (-17, -2), (-18, 5)]]
+    shine = [[(-4, -38), (6, -40), (14, -39)]]
     if detail >= 2:
-        strands += [[(-4, -14), (-8, 14), (-14, 46)], [(-14, -16), (-18, 6), (-22, 28), (-24, 44)],
-                    [(-20, -6), (-28, 16), (-32, 30)], [(-2, -36), (0, -30)], [(8, -38), (10, -30)],
-                    [(20, -33), (22, -27)]]
-        shine += [[(-14, -20), (-22, 4)], [(-6, -40), (0, -41)]]
+        strands += [[(26, -30), (18, -28), (8, -25)], [(6, -41), (-4, -35), (-12, -26)],
+                    [(-8, -34), (-17, -27), (-21, -14), (-21, -2)], [(-18, -22), (-24, -10), (-28, 5)]]
+        shine += [[(-16, -28), (-20, -20)], [(16, -37), (22, -34)]]
     for st in strands:
         R.overlay((R_HAIR,), lambda d, st=st: d.line(Hd(st), fill=R_HAIR_STRAND, width=fine))
     for st in shine:
@@ -292,7 +351,7 @@ def add_detail(R, ox, oy, hx, hy, detail):
             R.overlay((R_INNER_EAR, R_BODY), lambda d, t=t: d.line(Hd(t), fill=R_EAR_TUFT, width=fine))
         R.overlay((R_BODY, R_NOSE, R_SHEEN), lambda d: d.polygon(Hd([(8.5, -9), (12, -9), (10.5, -7)]), fill=R_NOSE))
         R.overlay((R_NOSE,), lambda d: d.line(Hd([(9.5, -9), (10.5, -9)]), fill=R_NOSE_HI, width=fine))
-        for sp in ([(-13, -12), (-19, -9), (-12, -9)], [(-10, -9), (-15, -5), (-7, -7)], [(4, -2), (3, 3), (8, 0)]):
+        for sp in ([(4, -2), (3, 3), (8, 0)], [(10, 0), (11, 4), (14, 0)]):
             R.overlay(FURRY, lambda d, sp=sp: d.polygon(Hd(sp), fill=R_BODY))
 
 
@@ -477,7 +536,7 @@ def shade_scene(roles, shadow, mask, lay, look):
     out[hair] = ramp(0.15 + 0.85 * hl, C["hair"])[hair]
     if look == "l4":
         # Fine strands along the fall of the hair, and a glossy band.
-        tex = streaks(roles.shape, (-0.22, 1.0), 26 * k, seed=3)
+        tex = streaks(roles.shape, (-0.9, 1.0), 18 * k, seed=3)
         out[hair] *= (0.72 + 0.5 * tex)[hair][..., None]
         out[hair] += (np.clip(hl, 0, 1) ** 6 * 90)[hair][..., None] * np.array([1.0, 0.9, 0.7], np.float32)
     out[roles == R_HAIR_STRAND] = C["hair"][0]
