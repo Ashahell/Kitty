@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """The boot splash in every look level (art bible §2.1, §3.3): L1, L2, L3, L4.
 
+The character is Kathy, Kitty's ancestor (owner naming, 2026-12-21). Each era
+draws her in more detail and with more colours: L1 the approved picture, L2
+adds iris rings, catchlights, whiskers, fur gloss, hair strands and shaded
+white fur; L3 adds lower lids, ear tufts, a shaped nose, cheek fur and more
+strands; L4 adds fine fur and hair fibres, radial irises and lit ears.
+
 The approved design is the L1 splash in tools/art/splash_l1.py (owner approval
 2026-12-21). This script redraws that same picture once, at any scale, as a
 map of colour *roles* (background, body, hair, eye, contour, ...), then each
@@ -34,7 +40,9 @@ DW, DH = 320, 256  # design space: the L1 splash's own pixels
 (R_BG, R_BAR, R_BAR_LINE, R_BAR_TEXT, R_GADGET, R_TILE_FACE, R_TILE_LIGHT, R_TILE_DARK,
  R_HAIR_RIM, R_HAIR, R_RIM, R_BODY, R_CONTOUR, R_HAIR_STRAND, R_EYE, R_LID, R_PUPIL, R_CATCH,
  R_LASH, R_NOSE, R_MOUTH, R_HAIR_EDGE, R_HAIR_SHINE, R_FUR, R_SCARF, R_STRIPE, R_TITLE,
- R_TITLE_SHADOW, R_PROMPT, R_INNER_EAR) = range(30)
+ R_TITLE_SHADOW, R_PROMPT, R_INNER_EAR,
+ # Detail roles: drawn only from L2 up (L1 never draws them).
+ R_IRIS, R_WHISKER, R_SHEEN, R_FUR_SHADE, R_NOSE_HI, R_EAR_TUFT) = range(36)
 UNDER_SHADOW = (R_BG, R_TILE_FACE, R_TILE_LIGHT, R_TILE_DARK)
 
 
@@ -83,6 +91,17 @@ class Roles:
             _, x, y, rad = sh
             self.ellipse((x - rad, y - rad, x + rad, y + rad), r)
 
+    def overlay(self, allowed, draw):
+        """Run draw(ImageDraw) on a scratch layer and copy its pixels only onto
+        pixels whose role is in allowed."""
+        tmp = Image.new("L", self.img.size, 255)
+        draw(ImageDraw.Draw(tmp))
+        t, cur = np.array(tmp), np.array(self.img)
+        sel = (t != 255) & np.isin(cur, allowed)
+        cur[sel] = t[sel]
+        self.img = Image.fromarray(cur)
+        self.d = ImageDraw.Draw(self.img)
+
     def text(self, s, x, y, r, scale=1, shadow=None):
         px, k = self.img.load(), self.k
         Wk, Hk = self.img.size
@@ -102,9 +121,11 @@ class Roles:
                 cx += 8 * scale
 
 
-def draw_roles(k):
+def draw_roles(k, detail=0):
     """The approved splash, step for step as in splash_l1.draw(), as roles.
-    Returns (role array, shadow mask, body mask, layout dict)."""
+    detail 0 is the approved L1 picture; 1, 2 and 3 add the finer detail of
+    L2, L3 and L4 (add_detail). Returns (role array, shadow mask, body mask,
+    layout dict)."""
     R = Roles(k)
     R.rect((0, 0, DW - 1, 10), R_BAR)
     R.line([(0, 11), (DW - 1, 11)], R_BAR_LINE)
@@ -197,12 +218,82 @@ def draw_roles(k):
     R.ellipse((ox - 26, oy - 10, ox - 16, oy - 2), R_FUR)
     R.polygon([(ox - 8, oy - 77), (ox + 4, oy - 75), (ox + 4, oy - 73), (ox - 8, oy - 75)], R_SCARF)
     R.line([(ox - 3, oy - 76), (ox - 3, oy - 74)], R_STRIPE, width=2)
+    if detail:
+        add_detail(R, ox, oy, hx, hy, detail)
     title = "CORE AWAKENING"
     R.text(title, (DW - text_width(title, 2)) // 2, 204, R_TITLE, scale=2, shadow=R_TITLE_SHADOW)
     prompt = "PRESS FIRE"
     R.text(prompt, (DW - text_width(prompt)) // 2, 234, R_PROMPT)
     lay = dict(ox=ox, oy=oy, tile=(top, right, bot, left), k=k)
     return np.array(R.img), shadow, mask, lay
+
+
+FURRY = (R_BODY, R_BG, R_HAIR, R_HAIR_STRAND, R_HAIR_EDGE, R_HAIR_SHINE, R_RIM, R_HAIR_RIM,
+         R_SHEEN, R_TILE_FACE)
+
+
+def add_detail(R, ox, oy, hx, hy, detail):
+    """Kathy grows more detailed with each era: 1 = L2, 2 = L3, 3 = L4."""
+    k = R.k
+    B = lambda pts: R.P([(ox + x, oy + y) for x, y in pts])   # body coordinates
+    Hd = lambda pts: R.P([(hx + x, hy + y) for x, y in pts])  # head coordinates
+    fine = k + 1 if detail == 1 else max(1, k // 2)           # a hair-thin line
+    bx = lambda b: R.box((b[0], b[1], b[2], b[3]))
+
+    # Eyes: a darker iris ring around a bright centre, and a catchlight in both.
+    for eye in ([(-8, -17), (-2, -16), (5, -15), (7, -12), (3, -10), (-3, -11)],
+                [(9, -13), (13, -15), (20, -16), (26, -19), (23, -12), (15, -10)]):
+        cx_ = sum(p[0] for p in eye) / len(eye)
+        cy_ = sum(p[1] for p in eye) / len(eye)
+        inner = [(cx_ + (x - cx_) * 0.62, cy_ + (y - cy_) * 0.55 - 0.4) for x, y in eye]
+        R.overlay((R_EYE,), lambda d, e=eye: d.polygon(Hd(e), fill=R_IRIS))
+        R.overlay((R_IRIS,), lambda d, e=inner: d.polygon(Hd(e), fill=R_EYE))
+        if detail >= 2:
+            low = eye[3:] + eye[:1]
+            R.overlay((R_EYE, R_IRIS, R_BODY), lambda d, l=low: d.line(Hd(l), fill=R_LID, width=fine))
+    R.overlay((R_EYE, R_IRIS, R_PUPIL), lambda d: d.rectangle(R.box((hx + 4, hy - 14, hx + 4, hy - 14)), fill=R_CATCH))
+
+    # Whiskers on the near side of her face (she looks to the viewer's right).
+    for w in ([(22, -7), (38, -11)], [(22, -5), (40, -5)], [(21, -3), (37, 1)]):
+        R.overlay(FURRY, lambda d, w=w: d.line(Hd(w), fill=R_WHISKER, width=fine))
+
+    # A gloss on the black fur: head, shoulder, arm, thigh, tail curl.
+    for g in ([(-6, -73), (2, -74)], [(-17, -66), (-35, -18)], [(-12, -26), (4, -30), (18, -26)],
+              [(-58, -62), (-54, -70), (-48, -71)], [(36, -10), (40, -12)]):
+        R.overlay((R_BODY,), lambda d, g=g: d.line(B(g), fill=R_SHEEN, width=fine))
+    R.overlay((R_BODY,), lambda d: d.line(Hd([(2, -30), (12, -31)]), fill=R_SHEEN, width=fine))
+
+    # More hair: strands through the long back hair and the crown, and shine.
+    strands = [[(-6, -22), (-12, 8), (-20, 40)], [(-12, -12), (-22, 18), (-26, 36)],
+               [(-18, 0), (-26, 24), (-30, 42)], [(4, -36), (8, -27)], [(16, -36), (19, -28)]]
+    shine = [[(-10, -24), (-16, -6)], [(12, -40), (18, -37)]]
+    if detail >= 2:
+        strands += [[(-4, -14), (-8, 14), (-14, 46)], [(-14, -16), (-18, 6), (-22, 28), (-24, 44)],
+                    [(-20, -6), (-28, 16), (-32, 30)], [(-2, -36), (0, -30)], [(8, -38), (10, -30)],
+                    [(20, -33), (22, -27)]]
+        shine += [[(-14, -20), (-22, 4)], [(-6, -40), (0, -41)]]
+    for st in strands:
+        R.overlay((R_HAIR,), lambda d, st=st: d.line(Hd(st), fill=R_HAIR_STRAND, width=fine))
+    for st in shine:
+        R.overlay((R_HAIR,), lambda d, st=st: d.line(Hd(st), fill=R_HAIR_SHINE, width=fine))
+
+    # White fur in the bevel style: shade at the bottom right, fingers and toes.
+    for b in ((ox - 45, oy - 9, ox - 35, oy - 2), (ox + 2, oy - 86, ox + 11, oy - 79),
+              (ox - 26, oy - 10, ox - 16, oy - 2)):
+        R.overlay((R_FUR,), lambda d, b=b: d.ellipse(bx(b), fill=R_FUR_SHADE))
+        R.overlay((R_FUR_SHADE,), lambda d, b=b: d.ellipse(bx((b[0] - 1, b[1] - 1, b[2] - 1, b[3] - 1)), fill=R_FUR))
+    for f in ([(-42, -5), (-42, -2)], [(-39, -5), (-39, -2)], [(-22, -6), (-22, -2)], [(-19, -6), (-19, -2)],
+              [(5, -82), (5, -79)], [(8, -82), (8, -79)]):
+        R.overlay((R_FUR, R_FUR_SHADE), lambda d, f=f: d.line(B(f), fill=R_FUR_SHADE, width=fine))
+
+    if detail >= 2:
+        # Ear tufts, a shaped nose with a highlight, cheek fur.
+        for t in ([(-6, -30), (-11, -40)], [(-3, -31), (-7, -38)], [(18, -30), (23, -40)], [(21, -28), (25, -36)]):
+            R.overlay((R_INNER_EAR, R_BODY), lambda d, t=t: d.line(Hd(t), fill=R_EAR_TUFT, width=fine))
+        R.overlay((R_BODY, R_NOSE, R_SHEEN), lambda d: d.polygon(Hd([(8.5, -9), (12, -9), (10.5, -7)]), fill=R_NOSE))
+        R.overlay((R_NOSE,), lambda d: d.line(Hd([(9.5, -9), (10.5, -9)]), fill=R_NOSE_HI, width=fine))
+        for sp in ([(-13, -12), (-19, -9), (-12, -9)], [(-10, -9), (-15, -5), (-7, -7)], [(4, -2), (3, 3), (8, 0)]):
+            R.overlay(FURRY, lambda d, sp=sp: d.polygon(Hd(sp), fill=R_BODY))
 
 
 # ---------------------------------------------------------------- flat levels
@@ -238,26 +329,27 @@ def render_l1():
 
 
 # L2: Workbench 2.x spirit. Core 4 from the art bible (grey, black, white,
-# blue) plus ramps, 13 of the 16 allowed. The warm character ramps (hair,
-# eyes, ears, contours) are proposed: the art bible lists only the core four.
+# blue) plus ramps: all 16 allowed. The warm character ramps (hair, eyes,
+# ears, contours) are proposed: the art bible lists only the core four.
 L2_PAL = [(0xAA, 0xAA, 0xAA), (0x00, 0x00, 0x00), (0xFF, 0xFF, 0xFF), (0x66, 0x88, 0xBB),
           (0xCC, 0xCC, 0xCC), (0x77, 0x77, 0x77), (0xE0, 0x70, 0x20), (0x9A, 0x3A, 0x10),
           (0xFF, 0xB0, 0x60), (0xFF, 0xD8, 0x40), (0xE8, 0x90, 0xA0), (0x8A, 0x20, 0x30),
-          (0x44, 0x55, 0x88)]
-G2, K2, W2, B2, LG2, DG2, HO2, HD2, HL2, YE2, PK2, RD2, DB2 = range(13)
+          (0x44, 0x55, 0x88), (0x3A, 0x38, 0x50), (0xC0, 0x80, 0x18), (0x5A, 0x1C, 0x0C)]
+G2, K2, W2, B2, LG2, DG2, HO2, HD2, HL2, YE2, PK2, RD2, DB2, SH2, AM2, HX2 = range(16)
 L2_MAP = {R_BG: G2, R_BAR: W2, R_BAR_LINE: K2, R_BAR_TEXT: K2, R_GADGET: K2, R_TILE_FACE: LG2,
           R_TILE_LIGHT: W2, R_TILE_DARK: K2, R_HAIR_RIM: W2, R_HAIR: HO2, R_RIM: W2, R_BODY: K2,
           R_CONTOUR: RD2, R_HAIR_STRAND: HD2, R_EYE: YE2, R_LID: K2, R_PUPIL: K2, R_CATCH: W2,
-          R_LASH: RD2, R_NOSE: PK2, R_MOUTH: PK2, R_HAIR_EDGE: HD2, R_HAIR_SHINE: HL2, R_FUR: W2,
-          R_SCARF: W2, R_STRIPE: HO2, R_TITLE: K2, R_TITLE_SHADOW: DG2, R_PROMPT: DB2,
-          R_INNER_EAR: PK2}
+          R_LASH: RD2, R_NOSE: PK2, R_MOUTH: PK2, R_HAIR_EDGE: HX2, R_HAIR_SHINE: HL2, R_FUR: W2,
+          R_SCARF: W2, R_STRIPE: HO2, R_TITLE: K2, R_TITLE_SHADOW: DG2, R_PROMPT: B2,
+          R_INNER_EAR: PK2, R_IRIS: AM2, R_WHISKER: LG2, R_SHEEN: SH2, R_FUR_SHADE: LG2,
+          R_NOSE_HI: W2, R_EAR_TUFT: LG2}
 
 
 def render_l2():
-    roles, shadow, _, _ = draw_roles(2)
+    roles, shadow, _, _ = draw_roles(2, detail=1)
     # Bevels (art bible §3.3): the floor tile keeps its white top-left and
     # black bottom-right edges, like a Workbench 2 panel.
-    img = flat(roles, shadow, L2_PAL, L2_MAP, K2, row_div=2)
+    img = flat(roles, shadow, L2_PAL, L2_MAP, DB2, row_div=2)
     # Non-square pixels: 640x256, each pixel shown 1 wide x 2 tall.
     return img.resize((640, 256), Image.NEAREST)
 
@@ -295,6 +387,21 @@ def hexc(h):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
+def streaks(shape, direction, length, seed=0):
+    """Fine fibres: white noise smeared along a direction; 0..1, mean ~0.5."""
+    rng = np.random.default_rng(seed)
+    n = rng.random(shape, dtype=np.float32)
+    dx, dy = direction
+    m = np.hypot(dx, dy); dx, dy = dx / m, dy / m
+    acc = np.zeros(shape, np.float32)
+    steps = max(2, int(length))
+    for i in range(steps):
+        acc += np.roll(n, (int(round(dy * i)), int(round(dx * i))), axis=(0, 1))
+    acc /= steps
+    acc = (acc - acc.mean()) / (acc.std() + 1e-6)
+    return np.clip(0.5 + 0.18 * acc, 0, 1)
+
+
 def shade_scene(roles, shadow, mask, lay, look):
     """Per-pixel RGB for the character and props; look = 'l3' or 'l4'."""
     k = lay["k"]
@@ -306,12 +413,14 @@ def shade_scene(roles, shadow, mask, lay, look):
         S.update(body=["0E0C14", "15131C", "2B2838", "474360"], hair=["7A2C10", "B8501A", "E8782A", "FFB868"],
                  fur=["959595", "AFAFAF", "FFFFFF"], eye=["B48A14", "FFD23C"], contour="7E2230",
                  pink="E68C9A", bar="AFAFAF", bar_text="000000", title="FFFFFF", title_sh="000000",
-                 prompt="FFA997", tile=["7B7B7B", "959595", "AFAFAF"], rim="FFFFFF")
+                 prompt="FFA997", tile=["7B7B7B", "959595", "AFAFAF"], rim="FFFFFF",
+                 iris="B48A14", whisker="D8D8E0", sheen="5E5A7E", fur_shade="AFAFAF", tuft="F6D2D8")
     else:
         S.update(body=["07060A", "0F0D14", "1E1B28", "3C3850"], hair=["6E240A", "B44A14", "EC7A26", "FFC478"],
                  fur=["C9C4D2", "EDEAF2", "FFFFFF"], eye=["C89A12", "FFE04A"], contour="8C2A22",
                  pink="EE98A6", bar="E8EAF0", bar_text="20242C", title="FFF8EC", title_sh="1A1C24",
-                 prompt="FFB04A", tile=["8E9A84", "B4BCA8", "D8DCCB"], rim="FFE6B8")
+                 prompt="FFB04A", tile=["8E9A84", "B4BCA8", "D8DCCB"], rim="FFE6B8",
+                 iris="9A6A08", whisker="ECE8F2", sheen="6A6690", fur_shade="B8B2C4", tuft="FFE2E8")
     C = {k_: (np.array(hexc(v), dtype=np.float32) if isinstance(v, str)
               else np.array([hexc(c) for c in v], dtype=np.float32))
          for k_, v in S.items()}
@@ -332,6 +441,12 @@ def shade_scene(roles, shadow, mask, lay, look):
         bg = sky * (1 - mix) + ground * mix
         fog = np.exp(-((t - horizon) / 0.10) ** 2)[..., None] * 0.6
         bg = bg * (1 - fog) + np.array(hexc("EEE6D4"), np.float32) * fog
+        # The AROS Garden in the distance: two hazy ridges at the horizon.
+        for amp, freq, ph, base, col, a in ((0.035, 2.1, 0.7, 0.625, "9DB09A", 0.55),
+                                            (0.025, 3.7, 2.1, 0.645, "86A07C", 0.7)):
+            ridge = base - amp * (0.6 + 0.4 * np.sin(xx / Wk * np.pi * freq + ph))
+            hill = np.clip((t - ridge) * Hk / 3.0, 0, 1)[..., None] * (t < horizon + 0.05)[..., None]
+            bg = bg * (1 - a * hill) + np.array(hexc(col), np.float32) * a * hill
     out[:] = bg
 
     # The floor tile: a shaded plate.
@@ -360,6 +475,11 @@ def shade_scene(roles, shadow, mask, lay, look):
     hair = np.isin(roles, (R_HAIR,))
     hl = pillow(hair | (roles == R_HAIR_STRAND), 2.5 * k)
     out[hair] = ramp(0.15 + 0.85 * hl, C["hair"])[hair]
+    if look == "l4":
+        # Fine strands along the fall of the hair, and a glossy band.
+        tex = streaks(roles.shape, (-0.22, 1.0), 26 * k, seed=3)
+        out[hair] *= (0.72 + 0.5 * tex)[hair][..., None]
+        out[hair] += (np.clip(hl, 0, 1) ** 6 * 90)[hair][..., None] * np.array([1.0, 0.9, 0.7], np.float32)
     out[roles == R_HAIR_STRAND] = C["hair"][0]
     out[roles == R_HAIR_EDGE] = C["hair"][0] * 0.6
     out[roles == R_HAIR_SHINE] = C["hair"][3] * 0.5 + 127
@@ -371,6 +491,16 @@ def shade_scene(roles, shadow, mask, lay, look):
     bl = pillow(body_all, 2.0 * k)
     body = roles == R_BODY
     out[body] = ramp(bl, C["body"])[body]
+    if look == "l4":
+        # Short, sleek fur: fine streaks, and a soft gloss where the light falls.
+        tex = streaks(roles.shape, (0.35, 1.0), 8 * k, seed=7)
+        out[body] *= (0.8 + 0.45 * tex)[body][..., None]
+        out[body] += (bl ** 5 * 70)[body][..., None] * np.array([0.85, 0.85, 1.0], np.float32)
+    sheen = roles == R_SHEEN
+    if look == "l4":
+        out[sheen] = ramp(bl, C["body"])[sheen] * 0.45 + C["sheen"] * 0.55
+    else:
+        out[sheen] = C["sheen"]
     out[roles == R_RIM] = C["rim"]
     out[roles == R_CONTOUR] = C["contour"]
     out[roles == R_LASH] = C["contour"]
@@ -379,15 +509,41 @@ def shade_scene(roles, shadow, mask, lay, look):
     out[roles == R_MOUTH] = C["pink"]
     eye = roles == R_EYE
     out[eye] = ramp(1 - (yy - yy[eye].min()) / max(1, np.ptp(yy[eye])) if eye.any() else yy, C["eye"])[eye]
+    iris = roles == R_IRIS
+    out[iris] = C["iris"]
+    if look == "l4" and (eye | iris).any():
+        # Irises with radial fibres, brighter round the pupil.
+        e2 = eye | iris
+        for px_ in (2.5, 17.5):
+            cxp = (lay["ox"] - 6 + px_) * k + (k - 1) / 2
+            cyp = (lay["oy"] - 86 - 12.5) * k
+            near = e2 & (np.abs(xx - cxp) < 9 * k)
+            r_ = np.hypot(xx - cxp, (yy - cyp) * 1.6) / (5 * k)
+            ang = np.arctan2(yy - cyp, xx - cxp)
+            fib = 0.5 + 0.5 * np.sin(ang * 23 + 3 * np.sin(ang * 7))
+            glow = np.clip(1.15 - 0.55 * r_, 0.45, 1.15)[..., None]
+            out[near] = (ramp(np.clip(1.1 - r_, 0, 1), [C["iris"], C["eye"][0], C["eye"][1]])
+                         * glow * (0.9 + 0.18 * fib)[..., None])[near]
     out[np.isin(roles, (R_LID, R_PUPIL))] = (0, 0, 0)
     out[roles == R_CATCH] = (255, 255, 255)
+    out[roles == R_WHISKER] = C["whisker"]
+    out[roles == R_EAR_TUFT] = C["tuft"]
+    out[roles == R_NOSE_HI] = (255, 255, 255) if look == "l4" else C["tuft"]
+    if look == "l4":
+        ear = roles == R_INNER_EAR
+        el = pillow(ear, 1.5 * k)
+        out[ear] = ramp(el, [C["pink"] * 0.6, C["pink"], np.array(hexc("FFD4DC"), np.float32)])[ear]
 
     # White fur (hands, foot) and the scarf: soft white with shading.
+    out[roles == R_FUR_SHADE] = C["fur_shade"]
     for rr in (R_FUR, R_SCARF):
         m = roles == rr
         if m.any():
             fl = pillow(m, 1.5 * k)
             out[m] = ramp(0.3 + 0.7 * fl, C["fur"])[m]
+            if look == "l4" and rr == R_SCARF:
+                # A knit: fine diagonal ribs.
+                out[m] *= (0.92 + 0.08 * np.sin((xx + yy) * np.pi / (1.5 * k)))[m][..., None]
     out[roles == R_STRIPE] = C["hair"][2]
 
     # Title bar and text.
@@ -400,11 +556,11 @@ def shade_scene(roles, shadow, mask, lay, look):
     return np.clip(out, 0, 255)
 
 
-# L3: MagicWB spirit. The art bible's 8 core colours plus ramps, 21 of 24.
+# L3: MagicWB spirit. The art bible's 8 core colours plus ramps: all 24.
 # The warm character ramps are proposed (the art bible lists only the core 8).
 L3_PAL = ["959595", "7B7B7B", "AFAFAF", "000000", "FFFFFF", "3B67A2", "AA907C", "FFA997",
           "15131C", "2B2838", "474360", "7A2C10", "B8501A", "E8782A", "FFB868", "FFD23C",
-          "B48A14", "E68C9A", "7E2230", "5A5A5A", "6A92CA"]
+          "B48A14", "E68C9A", "7E2230", "5A5A5A", "6A92CA", "5E5A7E", "D8D8E0", "F6D2D8"]
 BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) / 16 - 0.47
 
 
@@ -422,13 +578,13 @@ def ordered_dither(rgb, pal_hex, spread=40.0):
 
 
 def render_l3():
-    roles, shadow, mask, lay = draw_roles(2)
+    roles, shadow, mask, lay = draw_roles(2, detail=2)
     rgb = shade_scene(roles, shadow, mask, lay, "l3")
     return ordered_dither(rgb, L3_PAL)
 
 
 def render_l4():
-    roles, shadow, mask, lay = draw_roles(4)
+    roles, shadow, mask, lay = draw_roles(4, detail=3)
     rgb = shade_scene(roles, shadow, mask, lay, "l4")
     big = Image.fromarray(rgb.astype(np.uint8), "RGB")
     # Pre-rendered at 2x and filtered down: a splash is a still image, so it is
