@@ -10,6 +10,7 @@
 #include "audio_internal.h"
 #include "bench_internal.h"
 #include "m0_scene.h"
+#include "splash.h"
 #include "look.h"
 #include "settings.h"
 #include "menu.h"
@@ -53,6 +54,7 @@ struct Opts {
     float plant_alpha;     // D173 (debug-only): PIPE_DITHER alpha override in 0..1; <0 = unset
     bool menu_open;        // M3o D191: start with the settings menu open (render/test hook)
     const char* seq;         // M3q: play a .kseq cutscene (demo/test hook)
+    const char* splash;      // M3r D208: a .ksplash boot splash to show before the game, or 0
 };
 
 static void usage(void) {
@@ -60,7 +62,7 @@ static void usage(void) {
                   "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] "
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
-                  "[--plant-loader-fail] [--menu-open]");
+                  "[--plant-loader-fail] [--menu-open] [--splash FILE]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -173,6 +175,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             strcmp(a, "--overdraw") == 0 || strcmp(a, "--dump") == 0 ||
             strcmp(a, "--out") == 0 || strcmp(a, "--spv") == 0 || strcmp(a, "--music") == 0 ||
             strcmp(a, "--look") == 0 || strcmp(a, "--palette") == 0 ||
+            strcmp(a, "--splash") == 0 ||   // M3r D208
             strcmp(a, "--plant-pal-shift") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             const char* v = argv[++i];
@@ -184,6 +187,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             else if (strcmp(a, "--spv") == 0) o.spv = v;
             else if (strcmp(a, "--look") == 0) o.look = v;
             else if (strcmp(a, "--palette") == 0) o.palette = v;
+            else if (strcmp(a, "--splash") == 0) o.splash = v;   // M3r D208
             else o.pal_shift = atoi(v);
             continue;
         }
@@ -197,7 +201,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
          * profile sizes: refuse --look here rather than ignore it silently.
          * D157: the probe fills its own uniform with the built-in palette
          * too, so --palette goes the same way. */
-        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette || o.menu_open || o.seq) { usage(); return 2; }
+        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette || o.menu_open || o.seq || o.splash) { usage(); return 2; }
     } else {
         if ((!o.headless && !o.windowed) || (o.headless && o.windowed)) { usage(); return 2; }
     }
@@ -263,6 +267,8 @@ struct RunArgs {
     const char* out;
     bool plant_present;
     int present_dump;
+    bool splash_on;       // M3r D208: the --splash file decoded and uploaded
+    bool splash_windowed; // M3r D208: the run is windowed (key/10 s end) or not (120-frame head)
     MenuState* menu;          // M3o D191: the settings menu state
     Settings* set;       // M3o D191: the settings it edits (written via settings_set)
     EventSink* sink;     // M3o D191: drained into the menu in run_seconds
@@ -327,8 +333,51 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
     }
 }
 
+// M3r D208: the boot splash. A headless run shows it for the first
+// SPLASH_HEAD frames, so frame i >= SPLASH_HEAD equals frame i - SPLASH_HEAD
+// of the same run without --splash and the game starts at tick 0. A windowed
+// run shows it until any key press (Return included; Linux carries non-menu
+// keys as PLK_NONE presses, AROS pushes only the menu keys), a mouse press
+// (kind 2), fire down (PEV_FIRE), or SPLASH_US wall-clock microseconds. `ev`/`count` are the frame's polled events; `frame_i` the frame
+// index; `t0_us` the run's start clock.
+static const u32 SPLASH_HEAD = 120;
+static const u64 SPLASH_US = 10000000ull;
+
+static bool splash_over(Plat& plat, const PlatEvent* ev, u32 count, u32 frame_i, u64 t0_us, bool windowed) {
+    if (!windowed) return frame_i >= SPLASH_HEAD;
+    for (u32 k = 0; k < count; k++) {
+        // Any key press (Return included), a mouse press, or fire down ends it.
+        if (ev[k].kind == PEV_KEY && ev[k].b == 1) return true;
+        if (ev[k].kind == 2 && ev[k].b == 1) return true;
+        if (ev[k].kind == PEV_FIRE && ev[k].a == 1) return true;
+    }
+    return (pl_now_us(plat) - t0_us) >= SPLASH_US;
+}
+
+// M3r D208: true while the splash still shows this frame. The end latches
+// (splash_on goes false), so a press ends the splash for good, not for one
+// frame; while it shows, the caller drops the frame's events so no key opens
+// the menu or the hub behind it, and the key that ends it is consumed too.
+static bool splash_showing(bool& on, Plat& plat, const PlatEvent* ev, u32& count,
+                           u32 frame_i, u64 t0_us, bool windowed) {
+    if (!on) return false;
+    bool over = splash_over(plat, ev, count, frame_i, t0_us, windowed);
+    count = 0;
+    if (over) on = false;
+    return !over;
+}
+
+// M3r D208: one splash-only frame — the splash over the whole target, no scene,
+// no menu; the sim does not tick around it, like the menu's paused redraw.
+static void render_splash(RendCtx& r, u32 frame_i) {
+    r_begin(r, 0, frame_i);
+    r_splash_draw(r);
+    r_present(r);
+}
+
 [[gnu::noinline]] static void run_frames(RunArgs& a, u32 n, u64& ticks, u64& frames) {
     u32 sim_tick = 0;
+    u64 t0_us = pl_now_us(*a.plat);
     for (u32 i = 0; i < n; i++) {
         // Poll events once per frame; every consumer sees every event so no
         // consumer eats another's keys (M3o D191 / M4d).
@@ -339,6 +388,8 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
             ev_copy[k] = a.sink->ev[(a.sink->tail + k) % 64u];
         }
         a.sink->tail = a.sink->head;
+        bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, i,
+                                         t0_us, a.splash_windowed);
 
         // Hub toggle
         for (u32 k = 0; k < ev_count; k++) {
@@ -354,23 +405,30 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
         if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);
 
         bool advance = false;
-        // M3q: if a sequence is playing, tick it instead of the normal sim
-        if (a.seq && a.seq_def && a.seq_tick < a.seq_def->len) {
-            SeqFrame sf = {};
-            // The sequence drives its own World; we tick it for side effects (cues)
-            seq_tick(*a.seq, *a.seq_def, a.seq_world, &sf);
-            a.seq_tick++;
-            if (a.seq->done) {
-                LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
+        // M3r D208: while the boot splash shows, the frame is the splash alone
+        // and the sim does not tick, like an open menu; the sequence and the
+        // hub wait for it, so the game starts at tick 0 after the splash.
+        if (splash_now) {
+            render_splash(*a.r, i);
+        } else {
+            // M3q: if a sequence is playing, tick it instead of the normal sim
+            if (a.seq && a.seq_def && a.seq_tick < a.seq_def->len) {
+                SeqFrame sf = {};
+                // The sequence drives its own World; we tick it for side effects (cues)
+                seq_tick(*a.seq, *a.seq_def, a.seq_world, &sf);
+                a.seq_tick++;
+                if (a.seq->done) {
+                    LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
+                }
+            } else if (a.in_hub) {
+                hub_tick(*a.hub, *a.hf);
+            } else if (!a.menu || !a.menu->open) {
+                advance = true;
             }
-        } else if (a.in_hub) {
-            hub_tick(*a.hub, *a.hf);
-        } else if (!a.menu || !a.menu->open) {
-            advance = true;
+            // Frame i shows tick i, as before M3o (render first, then advance);
+            // an open menu pauses the sim (M3o D191), so the tick does not move.
+            render_frame(*a.r, *a.scene, sim_tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
         }
-        // Frame i shows tick i, as before M3o (render first, then advance);
-        // an open menu pauses the sim (M3o D191), so the tick does not move.
-        render_frame(*a.r, *a.scene, sim_tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
         if (advance) sim_tick++;
         frames++;
         if (listed(a.dump_list, a.dump_n, i)) write_frame(*a.plat, *a.r, a.out, i, r_pixels(*a.r));
@@ -381,6 +439,7 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
 
 [[gnu::noinline]] static void run_seconds(RunArgs& a, u64 target, u64& ticks, u64& dropped, u64& frames) {
     if (a.plant_present) plat_exit_watchdog_ms(*a.plat, 2000, r_validation_counter(*a.r));
+    u64 t0_us = pl_now_us(*a.plat);
     while (ticks + dropped < target && !a.plat->quit) {
         // Poll events once per frame; every consumer sees every event so no
         // consumer eats another's keys (M3o D191 / M4d).
@@ -391,6 +450,8 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
             ev_copy[k] = a.sink->ev[(a.sink->tail + k) % 64u];
         }
         a.sink->tail = a.sink->head;
+        bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, (u32)frames,
+                                         t0_us, a.splash_windowed);
 
         // Hub toggle
         for (u32 k = 0; k < ev_count; k++) {
@@ -407,6 +468,16 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
 
         u64 due = 0;
         pl_step(*a.plat, due);
+        // M3r D208: the boot splash pauses the sim like an open menu — draw it,
+        // drop the due ticks so the wall time spent showing it does not burst
+        // through afterwards, and end it on its condition (120 frames headless,
+        // a key or 10 seconds windowed).
+        if (splash_now) {
+            render_splash(*a.r, (u32)frames);
+            frames++;
+            plat_sleep_us(16000);
+            continue;
+        }
         if (a.menu && a.menu->open) {
             // M3o D191: the menu pauses the simulation. Redraw the paused
             // state at ~60 Hz and drop the due ticks so closing the menu does
@@ -495,6 +566,12 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
     pl_shutdown(plat, 0);
     return 0;
 }
+
+// M3r D208: the decoded splash's RGBA8 buffer, the largest image the decoder
+// accepts (640x512). It is far above the AROS stack's 256 KiB, so it is static
+// like the font atlas and the renderer's readback; zero-initialised, no
+// non-trivial init (kitty-lint L5).
+static u8 g_splash_rgba[640 * 512 * 4];
 
 // D152: a compiled profile, read and validated before Vulkan starts. The
 // baseline target of LOOK_BASE is the RenderLook; the window size does not
@@ -659,6 +736,24 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     if (o.plant_alpha_off) r_set_alpha_off(*r, true);      // D173 (debug)
     if (o.plant_alpha >= 0.0f) r_set_alpha_override(*r, o.plant_alpha);   // D173 (debug)
 
+    // M3r D208: --splash FILE: read it, decode it into the static RGBA buffer
+    // and upload it; the loops show it before the game with the sim paused. A
+    // read or decode failure, or a refused upload, logs one splash_bad line and
+    // the run goes on without a splash (rc unchanged).
+    bool have_splash = false;
+    if (o.splash) {
+        Buf sbuf;
+        SplashInfo si;
+        if (!pl_read_file(plat, o.splash, &sbuf) ||
+            !splash_decode((const u8*)sbuf.data, sbuf.n, &si, g_splash_rgba, sizeof g_splash_rgba) ||
+            !r_splash_upload(*r, g_splash_rgba, si.w, si.h)) {
+            LOGF(plat, "splash_bad path=%s", o.splash);
+        } else {
+            have_splash = true;
+            LOGF(plat, "splash level=%u size=%ux%u", (unsigned)si.level, (unsigned)si.w, (unsigned)si.h);
+        }
+    }
+
     RScene scene;
     m0_scene_build(plat_alloc_fn(plat), &scene);
     m0_scene_animate(&scene, 0);
@@ -767,6 +862,8 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     ra.out = o.out;
     ra.plant_present = o.plant_present;
     ra.present_dump = o.present_dump;
+    ra.splash_on = have_splash;             // M3r D208
+    ra.splash_windowed = o.windowed;        // M3r D208
     EventSink sink;
     memset(&sink, 0, sizeof sink);
     ra.menu = &menu;
