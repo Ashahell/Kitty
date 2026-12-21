@@ -1,0 +1,4 @@
+l1 320x256 ncolours=4 bytes=6889 fnv1a64=159160ea5f00662b
+l2 640x256 ncolours=16 bytes=9368 fnv1a64=a64e090358b3732a
+l3 640x512 ncolours=24 bytes=283660 fnv1a64=4d1a2d2af63a5ae7
+l4 640x512 ncolours=0 bytes=994496 fnv1a64=20e8b2b9ad856913

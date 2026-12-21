@@ -856,6 +856,77 @@ static void upload_font(RendCtx& r) {
     rv_destroy_buffer(r, st, stm);
 }
 
+// M3r D207: the boot splash. The image is R8G8B8A8_UNORM so the decoder's RGBA
+// bytes land in FS_tex's .rgb order — the internal target is B8G8R8A8_UNORM and
+// the readback hands its bytes back unchanged, so a splash as large as the
+// target comes out pixel for pixel (texel centres on pixel centres). It is
+// uploaded through a host-visible staging buffer like the font atlas, the source
+// (up to 640*512*4 bytes) being far too large for the AROS 256 KiB stack.
+static void splash_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
+    VkBuffer st = (VkBuffer)(size_t)user;
+    rv_barrier(r, cb, r.splash_img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+               VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy region;
+    memset(&region, 0, sizeof region);
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent.width = r.splash_w;
+    region.imageExtent.height = r.splash_h;
+    region.imageExtent.depth = 1;
+    r.api.CmdCopyBufferToImage(cb, st, r.splash_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    rv_barrier(r, cb, r.splash_img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+               VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+}
+
+void rv_splash_binding(RendCtx& r, VkImageView view) {
+    VkDescriptorImageInfo ii;
+    memset(&ii, 0, sizeof ii);
+    ii.sampler = r.samp;
+    ii.imageView = view;
+    ii.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet w;
+    memset(&w, 0, sizeof w);
+    w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    w.dstSet = r.dset;
+    w.dstBinding = 1;
+    w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w.pImageInfo = &ii;
+    r.api.UpdateDescriptorSets(r.dev, 1, &w, 0, 0);
+}
+
+bool r_splash_upload(RendCtx& r, const u8* rgba, u32 w, u32 h) {
+    if (!rgba || w == 0 || h == 0 || w > 640u || h > 512u) return false;
+    if (r.splash_img) return false;   // one splash per run
+    r.splash_w = w;
+    r.splash_h = h;
+    rv_image(r, VK_FORMAT_R8G8B8A8_UNORM, w, h,
+             VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+             &r.splash_img, &r.splash_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    VkImageViewCreateInfo vi;
+    memset(&vi, 0, sizeof vi);
+    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    vi.format = VK_FORMAT_R8G8B8A8_UNORM;
+    vi.image = r.splash_img;
+    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    vi.subresourceRange.levelCount = 1;
+    vi.subresourceRange.layerCount = 1;
+    rv_chk(r, "vkCreateImageView", r.api.CreateImageView(r.dev, &vi, 0, &r.splash_view));
+    VkBuffer st = 0;
+    VkDeviceMemory stm = 0;
+    rv_buffer(r, (VkDeviceSize)w * h * 4u, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &st, &stm,
+              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    void* map = 0;
+    rv_chk(r, "vkMapMemory", r.api.MapMemory(r.dev, stm, 0, VK_WHOLE_SIZE, 0, &map));
+    if (map) memcpy(map, rgba, (size_t)w * h * 4u);
+    r.api.UnmapMemory(r.dev, stm);
+    rv_one_shot(r, splash_upload_fn, (void*)(size_t)st);
+    rv_destroy_buffer(r, st, stm);
+    return true;
+}
+
 static void write_descriptors(RendCtx& r) {
     VkDescriptorBufferInfo bi;
     memset(&bi, 0, sizeof bi);
@@ -1649,6 +1720,10 @@ void r_shutdown(RendCtx& r) {
     rv_destroy_image(r, r.tex, r.tex_mem);
     if (r.font_view) r.api.DestroyImageView(r.dev, r.font_view, 0);
     rv_destroy_image(r, r.font, r.font_mem);
+    // M3r D207: the splash image and its view, destroyed with the rest (both 0
+    // in a run that never uploaded a splash, and the guards keep it a no-op).
+    if (r.splash_view) r.api.DestroyImageView(r.dev, r.splash_view, 0);
+    rv_destroy_image(r, r.splash_img, r.splash_mem);
     if (r.dpool) r.api.DestroyDescriptorPool(r.dev, r.dpool, 0);
     if (r.dsl) r.api.DestroyDescriptorSetLayout(r.dev, r.dsl, 0);
     // M3k D171: pip[7]/pip[8] are PIPE_ALPHA and PIPE_ALPHA_Z, built only when

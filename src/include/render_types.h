@@ -17,4 +17,16 @@ void r_begin(RendCtx&, const RenderState*, u32 frame_index);
 void r_draw(RendCtx&, const DrawList&, size_t n);
 void r_overlay(RendCtx&, const UIRects&, size_t n);
 VkResult r_present(RendCtx&);
+// M3r D207: the boot splash (the .ksplash asset of D205, decoded by splash.cpp).
+// r_splash_upload uploads an RGBA8 image (w x h, at most 640x512) as the one
+// splash texture; false on a null image, a zero or oversized dimension, or a
+// second upload. It creates the splash image, its memory, its view and nothing
+// else — a run that never calls it creates no splash object and no frame moves.
+// r_splash_draw draws the uploaded splash over the whole render target in the
+// current frame, through PIPE_TEX (FS_tex, the nearest-filtered texture x
+// vertex-colour pipeline): no shader and no pipeline of its own, and FS_tex
+// has no light or fog term, so the splash is unlit and fog-free whatever the
+// look.
+bool r_splash_upload(RendCtx&, const u8* rgba, u32 w, u32 h);
+void r_splash_draw(RendCtx&);
 void r_tier_probe(Alloc, GoldenImg*, MatchResult*);

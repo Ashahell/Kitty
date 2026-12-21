@@ -182,6 +182,14 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
 void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
     (void)n;
     if (r.skip_frame || !r.scene) return;
+    // M3r D207: the first scene frame after the splash gives descriptor binding
+    // 1 back to the 8x8 checker, so the scene's PIPE_TEX draw samples exactly
+    // what it did without --splash. Splash frames never reach here (main draws
+    // the splash alone), and a run without --splash never sets splash_bound.
+    if (r.splash_bound) {
+        rv_splash_binding(r, r.tex_view);
+        r.splash_bound = false;
+    }
     const RScene* s = r.scene;
     if (!r.uploaded) {
         if (s->nv > r.vcap || s->ni > r.icap) {
@@ -304,6 +312,67 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
         d.alpha = 1.0f;
     }
     return true;
+}
+
+// M3r D207: draw the uploaded splash over the whole render target. It goes
+// through PIPE_TEX (FS_tex, the nearest-filtered texture x vertex-colour path):
+// no shader and no pipeline of its own, and FS_tex has no light or fog term,
+// so the splash is unlit and fog-free whatever the look. FS_tex multiplies by the
+// palette entry and the tint, so the quad takes palette entry 31 with shade 255
+// and this writes that entry white into the UBO for the frame — the next
+// frame's update_ubo rewrites every entry from r.pal, so no ordinary frame ever
+// sees it. The quad covers NDC in full with uv 0..1, so a splash as large as
+// the target lands texel centre on pixel centre and comes out pixel for pixel;
+// a differently sized one scales with nearest filtering over the whole target.
+void r_splash_draw(RendCtx& r) {
+    if (r.skip_frame || !r.splash_view) return;
+    if (!r.splash_bound) {
+        rv_splash_binding(r, r.splash_view);
+        r.splash_bound = true;
+    }
+    if (r.umap) {
+        UboData* u = (UboData*)r.umap;
+        for (u32 c = 0; c < 4u; c++) u->pal[31][c] = 1.0f;
+    }
+    if (!r.vmap || !r.imap) return;
+    // The quad: clip space (pc.params.z = 1 takes the VS's clip path), NDC
+    // corner order like m0_scene's quad_tex, y down the image the way the UI
+    // grid is (NDC y = -1 is the image's first row).
+    const float ux[4] = { -1.0f, 1.0f, 1.0f, -1.0f };
+    const float uy[4] = { -1.0f, -1.0f, 1.0f, 1.0f };
+    const float uu[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+    const float uv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    for (u32 c = 0; c < 4u; c++) {
+        RVert& w = r.vmap[c];
+        w.p[0] = ux[c]; w.p[1] = uy[c]; w.p[2] = 0.0f;
+        w.q[0] = ux[c]; w.q[1] = uy[c]; w.q[2] = 0.0f;
+        w.c[0] = 31; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
+        w.uv[0] = uu[c]; w.uv[1] = uv[c];
+    }
+    // Winding: PIPE_TEX culls back faces (frontFace counter-clockwise, evaluated
+    // in the framebuffer's y-down space after the viewport transform), so the
+    // clip-space quad takes the reverse index order of the scene's world-space
+    // quads to face the viewer.
+    u16* ix = r.imap;
+    ix[0] = 0; ix[1] = 2; ix[2] = 1;
+    ix[3] = 0; ix[4] = 3; ix[5] = 2;
+    VkPipeline p = r.pip[PIPE_TEX];
+    if (!p) return;   // the base set is always built outside the probe
+    if (p != r.cur_pipe) {
+        r.api.CmdBindPipeline(r.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p);
+        r.cur_pipe = p;
+    }
+    PushData pc;
+    memset(&pc, 0, sizeof pc);
+    identity(pc.model);
+    pc.tint[0] = 1.0f;
+    pc.tint[1] = 1.0f;
+    pc.tint[2] = 1.0f;
+    pc.tint[3] = 1.0f;
+    pc.params[2] = 1.0f;   // the clip-space path
+    r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                           0, (u32)sizeof pc, &pc);
+    r.api.CmdDrawIndexed(r.cb, 6, 1, 0, 0, 0);
 }
 
 void r_overlay(RendCtx& r, const UIRects& u, size_t n) {

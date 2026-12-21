@@ -153,6 +153,18 @@ struct RendCtx {
     VkImage font;
     VkDeviceMemory font_mem;
     VkImageView font_view;
+    // M3r D207: the boot splash image, created only by r_splash_upload (0
+    // until then, so a run without --splash creates nothing and draws nothing
+    // different). splash_w/h are the uploaded image's size. splash_bound says
+    // descriptor binding 1 currently samples the splash image instead of the
+    // 8x8 checker; r_splash_draw sets it and r_draw gives the checker back
+    // before the first scene frame after the splash, so the scene samples
+    // exactly what it did without --splash.
+    VkImage splash_img;
+    VkDeviceMemory splash_mem;
+    VkImageView splash_view;
+    u32 splash_w, splash_h;
+    bool splash_bound;
 
     VkShaderModule vs;
     // M3i D162: fs[0..3] are the five base textures (FS_flat, FS_tex, FS_dither,
@@ -229,6 +241,11 @@ struct RendCtx {
 };
 
 void r_set_scene(RendCtx&, const RScene*);
+// M3r D207 (internal): point descriptor binding 1 at `view` (the splash image
+// or the 8x8 checker, r.tex_view). The two callers are r_splash_draw (bind the
+// splash) and r_draw (give the checker back after the splash); defined in
+// render_init.cpp next to write_descriptors.
+void rv_splash_binding(RendCtx&, VkImageView);
 // M3o D190: append a UI frame's rects and glyphs after the scene geometry in
 // the mapped vertex/index buffers and remember their draws for r_overlay.
 // Requires r_draw's upload for this frame; returns false (appending nothing)

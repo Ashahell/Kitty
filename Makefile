@@ -59,6 +59,9 @@ TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o bui
 # M3q: tools objects needed by the engine on AROS
 AROS_TOOLS_ENGINE_OBJ := build/aros/obj/tools/seq_parse.o build/aros/obj/tools/room_parse.o build/aros/obj/tools/solve.o build/aros/obj/tools/goalfield.o build/aros/obj/tools/hub_parse.o
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings build/tests/t-menu
+# M3r (D209): the splash test joins the suite list (additive; the test target's
+# loop below carries it the same way).
+TESTS += build/tests/t-splash
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -635,6 +638,20 @@ build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M3r (D209): the splash test links splash.o — no platform object, no Vulkan:
+# the .ksplash decoder is pure data.
+build/tests/obj/splash.o: src/ui/splash.cpp src/include/splash.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-splash.o: tests/t-splash.cpp src/include/splash.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
+
+build/tests/t-splash: build/tests/t-splash.o build/tests/obj/splash.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3h (D156): the .kpal grammar object and the kitty-pal tool, in
 # kitty-look's shape (pl_write_file through the platform object, the parser,
 # and the look module the record and its checks live in).
@@ -774,7 +791,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1388,6 +1405,15 @@ test-ubsan:
 	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3r (D209): the splash decoder under UBSan — pure data, so it links with
+	# no platform object and no Vulkan.
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/splash.cpp \
+	    -o build/tests-ubsan/obj/splash.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-splash.cpp -o build/tests-ubsan/t-splash.o
+	g++ build/tests-ubsan/t-splash.o build/tests-ubsan/obj/splash.o -o build/tests-ubsan/t-splash \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield
@@ -1397,6 +1423,7 @@ test-ubsan:
 	build/tests-ubsan/t-look
 	build/tests-ubsan/t-settings
 	build/tests-ubsan/t-menu
+	build/tests-ubsan/t-splash
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 
