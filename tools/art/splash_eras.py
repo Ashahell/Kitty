@@ -573,7 +573,8 @@ L2_MAP = {R_BG: G2, R_BAR: W2, R_BAR_LINE: K2, R_BAR_TEXT: K2, R_GADGET: K2, R_T
 
 
 def render_l2():
-    roles, shadow, _, _ = draw_roles(2, detail=1)
+    roles, shadow, mask, _ = draw_roles(2, detail=1)
+    roles = cel_roles(roles, mask, 2)
     # Bevels (art bible §3.3): the floor tile keeps its white top-left and
     # black bottom-right edges, like a Workbench 2 panel.
     img = flat(roles, shadow, L2_PAL, L2_MAP, DB2, row_div=2)
@@ -614,7 +615,8 @@ def hexc(h):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
-def streaks(shape, direction, length, seed=0):
+def streaks(  # unused since the cel-shading pass; kept for later fur work
+        shape, direction, length, seed=0):
     """Fine fibres: white noise smeared along a direction; 0..1, mean ~0.5."""
     rng = np.random.default_rng(seed)
     n = rng.random(shape, dtype=np.float32)
@@ -629,6 +631,29 @@ def streaks(shape, direction, length, seed=0):
     return np.clip(0.5 + 0.18 * acc, 0, 1)
 
 
+def cel(t, cuts, cols):
+    """Hard-edged tones: cols[0] below cuts[0], cols[1] up to cuts[1], then cols[2]."""
+    cols = [np.asarray(c, np.float32) for c in cols]
+    out = np.where((t < cuts[0])[..., None], cols[0], cols[1])
+    return np.where((t >= cuts[1])[..., None], cols[2], out)
+
+
+def cel_roles(roles, mask, k):
+    """The same cel shading for the flat L2 palette: lit black fur becomes the
+    gloss colour, hair gets a shadow and a light tone, white fur a shadow."""
+    roles = roles.copy()
+    body_all = mask | np.isin(roles, (R_BODY, R_CONTOUR, R_LID, R_PUPIL, R_INNER_EAR, R_EYE))
+    bl = pillow(body_all, 2.0 * k)
+    roles[(roles == R_BODY) & (bl >= 0.64)] = R_SHEEN
+    hair = roles == R_HAIR
+    hl = pillow(hair | (roles == R_HAIR_STRAND), 2.5 * k)
+    roles[hair & (hl < 0.42)] = R_HAIR_STRAND
+    roles[hair & (hl >= 0.76)] = R_HAIR_SHINE
+    fur = roles == R_FUR
+    roles[fur & (pillow(fur, 1.5 * k) < 0.45)] = R_FUR_SHADE
+    return roles
+
+
 def shade_scene(roles, shadow, mask, lay, look):
     """Per-pixel RGB for the character and props; look = 'l3' or 'l4'."""
     k = lay["k"]
@@ -641,13 +666,15 @@ def shade_scene(roles, shadow, mask, lay, look):
                  fur=["959595", "AFAFAF", "FFFFFF"], eye=["B48A14", "FFD23C"], contour="7E2230",
                  pink="E68C9A", bar="AFAFAF", bar_text="000000", title="FFFFFF", title_sh="000000",
                  prompt="FFA997", tile=["7B7B7B", "959595", "AFAFAF"], rim="FFFFFF",
-                 iris="B48A14", whisker="D8D8E0", sheen="5E5A7E", fur_shade="AFAFAF", tuft="F6D2D8")
+                 iris="B48A14", whisker="D8D8E0", sheen="5E5A7E", fur_shade="AFAFAF", tuft="F6D2D8",
+                 gloss="6A92CA")
     else:
         S.update(body=["07060A", "0F0D14", "1E1B28", "3C3850"], hair=["6E240A", "B44A14", "EC7A26", "FFC478"],
                  fur=["C9C4D2", "EDEAF2", "FFFFFF"], eye=["C89A12", "FFE04A"], contour="8C2A22",
                  pink="EE98A6", bar="E8EAF0", bar_text="20242C", title="FFF8EC", title_sh="1A1C24",
                  prompt="FFB04A", tile=["8E9A84", "B4BCA8", "D8DCCB"], rim="FFE6B8",
-                 iris="9A6A08", whisker="ECE8F2", sheen="6A6690", fur_shade="B8B2C4", tuft="FFE2E8")
+                 iris="9A6A08", whisker="ECE8F2", sheen="6A6690", fur_shade="B8B2C4", tuft="FFE2E8",
+                 gloss="9AA8E8")
     C = {k_: (np.array(hexc(v), dtype=np.float32) if isinstance(v, str)
               else np.array([hexc(c) for c in v], dtype=np.float32))
          for k_, v in S.items()}
@@ -701,33 +728,23 @@ def shade_scene(roles, shadow, mask, lay, look):
     # Hair: back hair and crown, one lit material.
     hair = np.isin(roles, (R_HAIR,))
     hl = pillow(hair | (roles == R_HAIR_STRAND), 2.5 * k)
-    out[hair] = ramp(0.15 + 0.85 * hl, C["hair"])[hair]
-    if look == "l4":
-        # Fine strands along the fall of the hair, and a glossy band.
-        tex = streaks(roles.shape, (-0.9, 1.0), 18 * k, seed=3)
-        out[hair] *= (0.72 + 0.5 * tex)[hair][..., None]
-        out[hair] += (np.clip(hl, 0, 1) ** 6 * 90)[hair][..., None] * np.array([1.0, 0.9, 0.7], np.float32)
+    # Cel shading, as in classic animation: hard-edged tones, not gradients.
+    out[hair] = cel(hl, (0.42, 0.76), [C["hair"][1], C["hair"][2], C["hair"][3]])[hair]
     out[roles == R_HAIR_STRAND] = C["hair"][0]
-    out[roles == R_HAIR_EDGE] = C["hair"][0] * 0.6
-    out[roles == R_HAIR_SHINE] = C["hair"][3] * 0.5 + 127
-    out[roles == R_HAIR_RIM] = C["rim"]
+    out[roles == R_HAIR_EDGE] = C["hair"][0] * 0.45
+    out[roles == R_HAIR_SHINE] = C["hair"][3] * 0.4 + 150
+    out[roles == R_HAIR_RIM] = C["hair"][0] * 0.45
 
     # Body: black fur with soft highlights, lit from the top left.
     body_all = mask | np.isin(roles, (R_BODY, R_CONTOUR, R_LID, R_PUPIL, R_LASH, R_INNER_EAR,
                                       R_EYE, R_CATCH, R_NOSE, R_MOUTH))
     bl = pillow(body_all, 2.0 * k)
     body = roles == R_BODY
-    out[body] = ramp(bl, C["body"])[body]
-    if look == "l4":
-        # Short, sleek fur: fine streaks, and a soft gloss where the light falls.
-        tex = streaks(roles.shape, (0.35, 1.0), 8 * k, seed=7)
-        out[body] *= (0.8 + 0.45 * tex)[body][..., None]
-        out[body] += (bl ** 5 * 70)[body][..., None] * np.array([0.85, 0.85, 1.0], np.float32)
+    # Black fur, cel style: black, a hard-edged blue-violet highlight on the lit
+    # side, and a small bright gloss at the very edge.
+    out[body] = cel(bl, (0.64, 0.86), [C["body"][1], C["body"][3], C["gloss"]])[body]
     sheen = roles == R_SHEEN
-    if look == "l4":
-        out[sheen] = ramp(bl, C["body"])[sheen] * 0.45 + C["sheen"] * 0.55
-    else:
-        out[sheen] = C["sheen"]
+    out[sheen] = C["body"][3]
     out[roles == R_RIM] = C["rim"]
     out[roles == R_CONTOUR] = C["contour"]
     out[roles == R_LASH] = C["contour"]
@@ -767,10 +784,7 @@ def shade_scene(roles, shadow, mask, lay, look):
         m = roles == rr
         if m.any():
             fl = pillow(m, 1.5 * k)
-            out[m] = ramp(0.3 + 0.7 * fl, C["fur"])[m]
-            if look == "l4" and rr == R_SCARF:
-                # A knit: fine diagonal ribs.
-                out[m] *= (0.92 + 0.08 * np.sin((xx + yy) * np.pi / (1.5 * k)))[m][..., None]
+            out[m] = cel(fl, (0.45, 2.0), [C["fur"][0], C["fur"][2], C["fur"][2]])[m]
     out[roles == R_STRIPE] = C["hair"][2]
 
     # Title bar and text.
