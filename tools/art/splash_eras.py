@@ -47,35 +47,112 @@ def chaikin(pts, n):
     return pts
 
 
-def kathy_shapes(ox, oy, detail):
-    """Kathy's refined model for L2 and later: the approved pose with a fuller
-    figure (thicker limbs and tail, wider hips and thigh, a fuller bust), its
-    outlines rounded more in each era (detail 1, 2, 3)."""
+def cubic(p0, p1, p2, p3, n):
+    return [((1 - t) ** 3 * p0[0] + 3 * (1 - t) ** 2 * t * p1[0] + 3 * (1 - t) * t * t * p2[0] + t ** 3 * p3[0],
+             (1 - t) ** 3 * p0[1] + 3 * (1 - t) ** 2 * t * p1[1] + 3 * (1 - t) * t * t * p2[1] + t ** 3 * p3[1])
+            for t in (i / n for i in range(n + 1))]
+
+
+def path(start, segs, n):
+    """A closed outline from cubic segments (c1, c2, end), n samples each."""
+    pts, cur = [start], start
+    for c1, c2, end in segs:
+        pts += cubic(cur, c1, c2, end, n)[1:]
+        cur = end
+    return pts
+
+
+def limb(c0, c1, c2, c3, w0, w1, n):
+    """A tapered limb along a cubic centre line, w0 wide at c0 and w1 at c3.
+    Returns (outline, one edge, the other edge)."""
+    ctr = cubic(c0, c1, c2, c3, max(n, 2) * 2)
+    a, b = [], []
+    for i, (x, y) in enumerate(ctr):
+        j0, j1 = max(i - 1, 0), min(i + 1, len(ctr) - 1)
+        dx, dy = ctr[j1][0] - ctr[j0][0], ctr[j1][1] - ctr[j0][1]
+        m = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+        t = i / (len(ctr) - 1)
+        w = (w0 + (w1 - w0) * t) / 2
+        a.append((x - dy / m * w, y + dx / m * w))
+        b.append((x + dy / m * w, y - dx / m * w))
+    return a + b[::-1], a, b
+
+
+def brush(pts, w):
+    """A tapered ink stroke along a polyline: thin at both ends, w at the middle."""
+    import math
+    n = len(pts)
+    a, b = [], []
+    for i, (x, y) in enumerate(pts):
+        j0, j1 = max(i - 1, 0), min(i + 1, n - 1)
+        dx, dy = pts[j1][0] - pts[j0][0], pts[j1][1] - pts[j0][1]
+        m = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+        hw = max(0.18, w * math.sin(math.pi * (0.08 + 0.84 * i / max(1, n - 1))) ** 0.8) / 2
+        a.append((x - dy / m * hw, y + dx / m * hw))
+        b.append((x + dy / m * hw, y - dx / m * hw))
+    return a + b[::-1]
+
+
+def kathy_model(ox, oy, detail):
+    """Kathy's model for L2 and later, drawn as smooth curves like an
+    illustrator's: an hourglass figure (arched back, narrow waist, round hip, a
+    bust line), long tapered legs and arms with slim wrists and ankles, in the
+    approved pose. Each era samples the curves more finely (L2 angular like
+    period pixel art, L4 smooth). Returns (shapes, forearm outline, its two
+    edges, contour curves), all in screen design coordinates."""
+    n = {1: 3, 2: 8, 3: 20}[detail]
     P = lambda pts: [(ox + x, oy + y) for x, y in pts]
-    sm = {1: 0, 2: 2, 3: 3}[detail]
     sh = []
     curve = bezier([(-16, -10), (-60, -4), (-74, -44), (-60, -64)], 34)
     curve += bezier([(-60, -64), (-54, -76), (-42, -72), (-48, -64)], 10)[1:]
-    n = len(curve)
     for i, (x, y) in enumerate(curve):
-        sh.append(("disc", ox + x, oy + y, 5.5 - 3.0 * i / (n - 1)))
-    body = [
-        [(-23, -28), (4, -35), (27, -27), (37, -17), (35, -9), (8, -9), (-21, -10)],     # thigh
-        [(35, -12), (37, -6), (31, -1), (-12, -1), (-24, -4), (-15, -10)],               # shin
-        [(-25, -20), (6, -30), (4, -44), (8, -54), (13, -62), (11, -70), (9, -77),       # torso
-         (-14, -79), (-15, -66), (-13, -52), (-21, -36)],
-        [(-7, -74), (5, -74), (5, -85), (-7, -85)],                                      # neck
-        thick((-14, -72), (-40, -6), 8),                                                  # left arm
-    ]
-    for b in body:
-        sh.append(("poly", P(chaikin(b, sm))))
+        sh.append(("disc", ox + x, oy + y, 4.2 - 2.4 * i / (len(curve) - 1)))
+    torso = path((-6, -86), [
+        ((-8, -80), (-13, -79), (-14, -74)),     # nape to shoulder
+        ((-15, -66), (-10, -60), (-10, -52)),    # back, arched in to the waist
+        ((-10, -44), (-25, -40), (-27, -28)),    # out to a round hip
+        ((-28, -18), (-22, -11), (-14, -10)),    # seat
+        ((-4, -10), (8, -20), (10, -30)),
+        ((11, -38), (6, -44), (6, -50)),         # belly up to the narrow waist
+        ((6, -54), (10, -56), (13, -60)),        # under the bust
+        ((18, -64), (15, -72), (8, -74)),        # bust line
+        ((5, -76), (4, -80), (4, -86)),          # chest to throat
+    ], n)
+    thigh = path((-20, -31), [
+        ((-6, -37), (20, -35), (34, -25)),       # top of the thigh to the knee
+        ((41, -20), (41, -12), (35, -10)),       # round knee
+        ((20, -8), (0, -8), (-18, -10)),
+        ((-26, -14), (-27, -26), (-20, -31)),
+    ], n)
+    shin = path((36, -14), [
+        ((38, -8), (34, -2), (26, -1)),          # knee down the shin
+        ((10, -1), (-6, -1), (-14, -2)),         # to a slim ankle
+        ((-20, -2), (-27, -3), (-29, -5)),       # pointed foot
+        ((-24, -7), (-18, -7), (-12, -6)),
+        ((4, -6), (24, -8), (36, -14)),          # calf back to the knee
+    ], n)
+    for o in (torso, thigh, shin):
+        sh.append(("poly", P(o)))
+    sh.append(("poly", P([(-6, -74), (4, -74), (4, -88), (-6, -88)])))           # neck
+    arm_l, _, _ = limb((-11, -72), (-20, -52), (-30, -30), (-40, -6), 7.5, 3.8, n)
+    sh.append(("poly", P(arm_l)))
     hx, hy = ox - 6, oy - 86
     HP = lambda pts: [(hx + x, hy + y) for x, y in pts]
-    sh.append(("poly", HP(chaikin(HEAD, min(sm, 1)))))
+    sh.append(("poly", HP(chaikin(HEAD, 1 if detail >= 2 else 0))))
     sh.append(("poly", HP(EAR_L)))
     sh.append(("poly", HP(EAR_R)))
-    sh.append(("poly", P(chaikin(thick((6, -72), (24, -44), 8), sm))))
-    return sh
+    upper, _, _ = limb((6, -72), (12, -64), (20, -54), (24, -45), 7.5, 5.5, n)
+    sh.append(("poly", P(upper)))
+    fore, ea, eb = limb((24, -44), (20, -58), (14, -72), (9, -81), 5.2, 3.4, n)
+    contours = [
+        cubic((-15, -31), (-4, -35), (18, -33), (33, -23), n * 2),   # hip into the thigh
+        cubic((34, -11), (20, -9), (2, -8), (-14, -9), n * 2),       # thigh over the shin
+        cubic((3, -60), (6, -57), (10, -57), (13, -60), n),          # under the bust
+        cubic((-11, -50), (-12, -44), (-18, -38), (-23, -31), n * 2),  # waist to hip
+        cubic((-9, -75), (-6, -73), (0, -72), (4, -74), n),          # collarbone
+        cubic((-25, -24), (-22, -17), (-16, -14), (-10, -14), n),    # seat
+    ]
+    return sh, P(fore), P(ea), P(eb), [P(c) for c in contours]
 
 
 # Kathy's own hairdo from L2 on: a full, jaw-length bob with a side-swept
@@ -208,7 +285,10 @@ def draw_roles(k, detail=0):
     R.polygon([(x - 1, y - 1) for x, y in HP(back_hair)], R_HAIR_RIM)
     R.polygon(HP(back_hair), R_HAIR)
 
-    shapes = kathy_shapes(ox, oy, detail) if detail else cat_shapes(ox, oy)
+    if detail:
+        shapes, fore_m, fore_a, fore_b, contours = kathy_model(ox, oy, detail)
+    else:
+        shapes = cat_shapes(ox, oy)
     mimg = Image.new("1", R.img.size, 0)
     mR = Roles(k)
     mR.img, mR.d = mimg, ImageDraw.Draw(mimg)
@@ -227,14 +307,20 @@ def draw_roles(k, detail=0):
     R.img = Image.fromarray(roles); R.d = ImageDraw.Draw(R.img)
     for sh in shapes:
         R.shape(sh, R_BODY)
-    fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 7 if detail else 5)]
-    R.polygon(fore, R_BODY)
-    R.line([fore[0], fore[1]], R_CONTOUR)
-    R.line([fore[3], fore[2]], R_CONTOUR)
-    for line in ([(3, -31), (18, -26), (30, -19)], [(33, -11), (20, -10), (4, -9), (-12, -9)],
+    if detail:
+        R.polygon(fore_m, R_BODY)
+        w = {1: 1.0, 2: 0.9, 3: 0.8}[detail]
+        for c in [fore_a, fore_b] + contours:
+            R.polygon(brush(c, w), R_CONTOUR)
+    else:
+        fore = [(ox + x, oy + y) for x, y in thick((24, -44), (8, -82), 5)]
+        R.polygon(fore, R_BODY)
+        R.line([fore[0], fore[1]], R_CONTOUR)
+        R.line([fore[3], fore[2]], R_CONTOUR)
+    for line in (() if detail else ([(3, -31), (18, -26), (30, -19)], [(33, -11), (20, -10), (4, -9), (-12, -9)],
                  [(31, -18), (34, -14), (32, -11)], [(-20, -24), (-12, -28), (-2, -31)],
                  [(-9, -52), (-10, -44), (-14, -36)], [(-3, -63), (3, -60), (8, -62)],
-                 [(-10, -73), (-4, -71), (3, -72)]):
+                 [(-10, -73), (-4, -71), (3, -72)])):
         R.line([(ox + x, oy + y) for x, y in line], R_CONTOUR)
     if not detail:
         for a, b in (((-14, -14), (-22, 30)), ((-10, -6), (-16, 40)), ((-20, 4), (-28, 34))):
@@ -253,15 +339,35 @@ def draw_roles(k, detail=0):
          [(8, -14), (15, -16), (27, -20)], (17, -15, -11)),
     ):
         R.polygon(HP(eye), R_EYE)
-        R.line(HP(lid), R_LID, width=2)
+        if detail:
+            # A heavy, curved upper lid that sweeps out into an eyeliner wing.
+            far = lid[0] if lid[0][0] < lid[-1][0] else lid[-1]
+            near = lid[-1] if far is lid[0] else lid[0]
+            c = cubic(lid[0], lid[1], lid[1], lid[2], 12)
+            R.polygon(brush(HP(c), 2.6), R_LID)
+            wing = (far[0] - 4, far[1] - 2.5) if far[0] < 0 else (far[0] + 4, far[1] - 2.5)
+            R.polygon(brush(HP(cubic(far, far, wing, wing, 6)), 1.6), R_LID)
+        else:
+            R.line(HP(lid), R_LID, width=2)
         x, y0, y1 = pupil
         R.rect((hx + x, hy + y0, hx + x + 1, hy + y1), R_PUPIL)
     R.point((hx + 19, hy - 13), R_CATCH)
-    for line in ([(-9, -18), (-12, -21)], [(-8, -16), (-12, -17)],
-                 [(27, -20), (30, -23)], [(26, -18), (30, -19)]):
-        R.line(HP(line), R_LASH)
-    R.point((hx + 10, hy - 8), R_NOSE)
-    R.line(HP([(6, -4), (10, -3), (14, -4), (16, -6)]), R_MOUTH)
+    if detail:
+        # Long, curled lashes at the outer corners.
+        for a, c, b in (((-10, -18), (-14, -20), (-15, -24)), ((-10, -17), (-15, -17), (-17, -20)),
+                        ((28, -20), (31, -22), (31, -26)), ((28, -19), (32, -19), (34, -22)),
+                        ((25, -20), (27, -23), (26, -26))):
+            R.polygon(brush(HP(cubic(a, c, c, b, 8)), 1.1), R_LID)
+        R.point((hx + 10, hy - 8), R_NOSE)
+        # A small, knowing smile with a hint of a lower lip.
+        R.polygon(brush(HP(cubic((7, -4.5), (10, -3.2), (13, -3.2), (16, -6), 10)), 0.9), R_MOUTH)
+        R.polygon(brush(HP(cubic((10.5, -2.6), (11.5, -2.1), (12.5, -2.1), (13.5, -2.6), 4)), 0.6), R_NOSE)
+    else:
+        for line in ([(-9, -18), (-12, -21)], [(-8, -16), (-12, -17)],
+                     [(27, -20), (30, -23)], [(26, -18), (30, -19)]):
+            R.line(HP(line), R_LASH)
+        R.point((hx + 10, hy - 8), R_NOSE)
+        R.line(HP([(6, -4), (10, -3), (14, -4), (16, -6)]), R_MOUTH)
     crown = [(-12, -26), (-6, -38), (6, -42), (18, -38), (26, -28), (24, -24), (20, -28),
              (17, -22), (13, -29), (8, -21), (3, -28), (-2, -22), (-5, -29), (-11, -20),
              (-16, -18)]
@@ -318,8 +424,8 @@ def add_detail(R, ox, oy, hx, hy, detail):
         R.overlay(FURRY, lambda d, w=w: d.line(Hd(w), fill=R_WHISKER, width=fine))
 
     # A gloss on the black fur: head, shoulder, arm, thigh, tail curl.
-    for g in ([(-6, -73), (2, -74)], [(-17, -66), (-35, -18)], [(-12, -26), (4, -30), (18, -26)],
-              [(-58, -62), (-54, -70), (-48, -71)], [(36, -10), (40, -12)]):
+    for g in ([(-6, -73), (2, -74)], [(-15, -64), (-24, -42), (-33, -20)], [(-10, -32), (6, -34), (22, -30)],
+              [(-58, -62), (-54, -70), (-48, -71)], [(37, -21), (39, -16)], [(-22, -36), (-25, -28)]):
         R.overlay((R_BODY,), lambda d, g=g: d.line(B(g), fill=R_SHEEN, width=fine))
     R.overlay((R_BODY,), lambda d: d.line(Hd([(2, -30), (12, -31)]), fill=R_SHEEN, width=fine))
 
