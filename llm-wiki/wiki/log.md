@@ -1146,3 +1146,7 @@
 ## [2026-12-21] ingest | Art bible
 - Disposition: Update
 - Raw: raw/game-design/2026-12-21-kathy-illustrated-model.md
+
+## [2026-12-21] ingest | Art bible
+- Disposition: Update
+- Raw: raw/game-design/2026-12-21-kathy-limbs-and-paws.md

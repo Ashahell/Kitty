@@ -63,8 +63,10 @@ def path(start, segs, n):
 
 
 def limb(c0, c1, c2, c3, w0, w1, n):
-    """A tapered limb along a cubic centre line, w0 wide at c0 and w1 at c3.
-    Returns (outline, one edge, the other edge)."""
+    """A limb along a cubic centre line. w0, w1: widths at the two ends, or w0
+    a list of widths spread evenly along it (shoulder, upper arm, elbow, ...),
+    with w1 None. Returns (outline, one edge, the other edge)."""
+    prof = list(w0) if w1 is None else [w0, w1]
     ctr = cubic(c0, c1, c2, c3, max(n, 2) * 2)
     a, b = [], []
     for i, (x, y) in enumerate(ctr):
@@ -72,7 +74,9 @@ def limb(c0, c1, c2, c3, w0, w1, n):
         dx, dy = ctr[j1][0] - ctr[j0][0], ctr[j1][1] - ctr[j0][1]
         m = max(1e-6, (dx * dx + dy * dy) ** 0.5)
         t = i / (len(ctr) - 1)
-        w = (w0 + (w1 - w0) * t) / 2
+        f = t * (len(prof) - 1)
+        i0 = min(int(f), len(prof) - 2)
+        w = (prof[i0] + (prof[i0 + 1] - prof[i0]) * (f - i0)) / 2
         a.append((x - dy / m * w, y + dx / m * w))
         b.append((x + dy / m * w, y - dx / m * w))
     return a + b[::-1], a, b
@@ -134,16 +138,19 @@ def kathy_model(ox, oy, detail):
     for o in (torso, thigh, shin):
         sh.append(("poly", P(o)))
     sh.append(("poly", P([(-6, -74), (4, -74), (4, -88), (-6, -88)])))           # neck
-    arm_l, _, _ = limb((-11, -72), (-20, -52), (-30, -30), (-40, -6), 7.5, 3.8, n)
+    # Arms with a shoulder, a slimmer upper arm, a narrow elbow, a forearm that
+    # swells a little below it, and a slim wrist.
+    arm_l, _, _ = limb((-11, -72), (-21, -58), (-33, -32), (-39, -7),
+                       [8.0, 6.4, 5.2, 4.4, 5.0, 4.4, 3.4], None, n)
     sh.append(("poly", P(arm_l)))
     hx, hy = ox - 6, oy - 86
     HP = lambda pts: [(hx + x, hy + y) for x, y in pts]
     sh.append(("poly", HP(chaikin(HEAD, 1 if detail >= 2 else 0))))
     sh.append(("poly", HP(EAR_L)))
     sh.append(("poly", HP(EAR_R)))
-    upper, _, _ = limb((6, -72), (12, -64), (20, -54), (24, -45), 7.5, 5.5, n)
+    upper, _, _ = limb((6, -72), (12, -64), (20, -54), (24, -45), [8.0, 6.6, 5.8, 5.0], None, n)
     sh.append(("poly", P(upper)))
-    fore, ea, eb = limb((24, -44), (20, -58), (14, -72), (9, -81), 5.2, 3.4, n)
+    fore, ea, eb = limb((24, -44), (20, -58), (14, -72), (9, -81), [5.0, 5.4, 4.6, 3.8, 3.2], None, n)
     contours = [
         cubic((-15, -31), (-4, -35), (18, -33), (33, -23), n * 2),   # hip into the thigh
         cubic((34, -11), (20, -9), (2, -8), (-14, -9), n * 2),       # thigh over the shin
@@ -153,6 +160,66 @@ def kathy_model(ox, oy, detail):
         cubic((-25, -24), (-22, -17), (-16, -14), (-10, -14), n),    # seat
     ]
     return sh, P(fore), P(ea), P(eb), [P(c) for c in contours]
+
+
+# Kathy's white paws, in body coordinates: (palm ellipses, toe discs, lines
+# between the toes, the wrist where the white fur meets the black).
+PAWS = (
+    # Left hand, flat on the floor, fingers forward to the viewer's left.
+    ([(-44.5, -8.0, -36.0, -1.2)], [(-45.6, -2.4, 2.2), (-46.4, -5.0, 2.1), (-45.0, -7.4, 1.9)],
+     [[(-44.0, -3.7), (-42.4, -3.8)], [(-43.8, -6.1), (-42.2, -5.8)]], [(-39.5, -8.5), (-36.5, -5.5)]),
+    # Foot, lying on the floor, toes to the left.
+    ([(-27.5, -7.0, -16.5, -1.0)], [(-28.4, -2.4, 2.2), (-29.0, -5.0, 2.1)],
+     [[(-27.0, -3.7), (-25.2, -3.8)]], [(-17.5, -7.2), (-15.5, -1.5)]),
+    # Right hand, curled under her chin, knuckles up.
+    ([(3.0, -85.2, 10.6, -79.6)], [(3.4, -84.6, 1.7), (5.2, -86.0, 1.7), (7.4, -86.6, 1.6), (9.6, -86.0, 1.5)],
+     [[(4.4, -84.0), (4.8, -82.4)], [(6.3, -84.6), (6.5, -83.0)], [(8.5, -84.6), (8.4, -83.0)]],
+     [(7.5, -79.5), (11.0, -81.5)]),
+)
+
+
+def draw_paws(R, ox, oy, detail):
+    """White paws with toes, a bevel shade at the bottom right, lines between
+    the toes and a tufted edge at the wrist."""
+    B = lambda pts: [(ox + x, oy + y) for x, y in pts]
+    for palms, toes, seps, cuff in PAWS:
+        def shape(dx, dy, r):
+            for x0, y0, x1, y1 in palms:
+                R.ellipse((ox + x0 + dx, oy + y0 + dy, ox + x1 + dx, oy + y1 + dy), r)
+            for x, y, rad in toes:
+                R.shape(("disc", ox + x + dx, oy + y + dy, rad), r)
+        # A thin dark outline, so the white paw reads against a light floor.
+        e = 1.0 if detail == 1 else 0.6
+        for x0, y0, x1, y1 in palms:
+            R.ellipse((ox + x0 - e, oy + y0 - e, ox + x1 + e, oy + y1 + e), R_LID)
+        for x, y, rad in toes:
+            R.shape(("disc", ox + x, oy + y, rad + e), R_LID)
+        shape(0, 0, R_FUR_SHADE)
+        sh = 0.8 if detail >= 2 else 1.0
+        tmp = Roles(R.k)
+        tmp.img, tmp.d = Image.new("L", R.img.size, 255), None
+        tmp.d = ImageDraw.Draw(tmp.img)
+        for x0, y0, x1, y1 in palms:
+            tmp.ellipse((ox + x0 - sh, oy + y0 - sh, ox + x1 - sh, oy + y1 - sh), R_FUR)
+        for x, y, rad in toes:
+            tmp.shape(("disc", ox + x - sh, oy + y - sh, rad), R_FUR)
+        t, cur = np.array(tmp.img), np.array(R.img)
+        sel = (t != 255) & (cur == R_FUR_SHADE)
+        cur[sel] = t[sel]
+        R.img = Image.fromarray(cur); R.d = ImageDraw.Draw(R.img)
+        for sp in seps:
+            R.polygon(brush(B(cubic(sp[0], sp[0], sp[1], sp[1], 4)), 0.7 if detail >= 2 else 0.9),
+                      R_FUR_SHADE)
+        # Tufts where the white meets the black: small points into the arm.
+        (ax, ay), (bx_, by_) = cuff
+        for i in range(3 if detail >= 2 else 2):
+            f = (i + 0.5) / (3 if detail >= 2 else 2)
+            px, py = ax + (bx_ - ax) * f, ay + (by_ - ay) * f
+            nx, ny = (by_ - ay), -(bx_ - ax)
+            m = max(1e-6, (nx * nx + ny * ny) ** 0.5)
+            nx, ny = nx / m, ny / m
+            tx, ty = (bx_ - ax) / m * 0.9, (by_ - ay) / m * 0.9
+            R.polygon(B([(px - tx, py - ty), (px + nx * 1.6, py + ny * 1.6), (px + tx, py + ty)]), R_FUR)
 
 
 # Kathy's own hairdo from L2 on: a full, jaw-length bob with a side-swept
@@ -379,9 +446,12 @@ def draw_roles(k, detail=0):
         for a, b in (((0, -38), (3, -28)), ((10, -39), (13, -29)), ((-6, -33), (-5, -29))):
             R.line(HP([a, b]), R_HAIR_STRAND)
         R.line(HP([(-2, -39), (6, -41)]), R_HAIR_SHINE)
-    R.ellipse((ox - 45, oy - 9, ox - 35, oy - 2), R_FUR)
-    R.ellipse((ox + 2, oy - 86, ox + 11, oy - 79), R_FUR)
-    R.ellipse((ox - 26, oy - 10, ox - 16, oy - 2), R_FUR)
+    if detail:
+        draw_paws(R, ox, oy, detail)
+    else:
+        R.ellipse((ox - 45, oy - 9, ox - 35, oy - 2), R_FUR)
+        R.ellipse((ox + 2, oy - 86, ox + 11, oy - 79), R_FUR)
+        R.ellipse((ox - 26, oy - 10, ox - 16, oy - 2), R_FUR)
     R.polygon([(ox - 8, oy - 77), (ox + 4, oy - 75), (ox + 4, oy - 73), (ox - 8, oy - 75)], R_SCARF)
     R.line([(ox - 3, oy - 76), (ox - 3, oy - 74)], R_STRIPE, width=2)
     if detail:
@@ -442,14 +512,6 @@ def add_detail(R, ox, oy, hx, hy, detail):
     for st in shine:
         R.overlay((R_HAIR,), lambda d, st=st: d.line(Hd(st), fill=R_HAIR_SHINE, width=fine))
 
-    # White fur in the bevel style: shade at the bottom right, fingers and toes.
-    for b in ((ox - 45, oy - 9, ox - 35, oy - 2), (ox + 2, oy - 86, ox + 11, oy - 79),
-              (ox - 26, oy - 10, ox - 16, oy - 2)):
-        R.overlay((R_FUR,), lambda d, b=b: d.ellipse(bx(b), fill=R_FUR_SHADE))
-        R.overlay((R_FUR_SHADE,), lambda d, b=b: d.ellipse(bx((b[0] - 1, b[1] - 1, b[2] - 1, b[3] - 1)), fill=R_FUR))
-    for f in ([(-42, -5), (-42, -2)], [(-39, -5), (-39, -2)], [(-22, -6), (-22, -2)], [(-19, -6), (-19, -2)],
-              [(5, -82), (5, -79)], [(8, -82), (8, -79)]):
-        R.overlay((R_FUR, R_FUR_SHADE), lambda d, f=f: d.line(B(f), fill=R_FUR_SHADE, width=fine))
 
     if detail >= 2:
         # Ear tufts, a shaped nose with a highlight, cheek fur.
