@@ -1,8 +1,8 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md)
-> Updated: 2026-12-20
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md)
+> Updated: 2026-12-22
 
 ## Overview
 
@@ -281,3 +281,9 @@ The owner removed Opencode's MUTEX/SEMAPHORE gate-verb rule and its pedestal ent
 matches `bf68cca` again, all 72 HASH lines match `bf68cca`, and `r24_mutex`, `r25_mutex_two` and
 `r35_sema` moved to `tests/rooms-pending/` until a MUTEX round builds the GDD's Lock Pedestals.
 See [the decision](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md).
+
+> **Status: Outdated** (2026-12-22)
+> The MUTEX round is dispatched as M3u with the owner's rules "Fire takes, fire returns" and
+> "Linked door opens"; r24 and r25 come back as r24_lock and r25_two_locks, r35_sema stays
+> pending. See [M3 implementation status](m3-implementation.md) and the
+> [prompt](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md).
