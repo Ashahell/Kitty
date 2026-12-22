@@ -25,7 +25,7 @@
 set -eu
 K=$(cd "$(dirname "$0")/../.." && pwd)
 H2DISPATCH=${H2DISPATCH:-$HOME/Work/Opencode/tools/h2/h2dispatch.sh}
-SKILLS=${H2_SKILLS:-aros-development aros-audit karpathy-guidelines karpathy-llm-wiki}
+SKILLS=${H2_SKILLS:-aros-development aros-architecture aros-audit karpathy-guidelines karpathy-llm-wiki}
 task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 dry=0
 die() { echo "h2_dispatch_launch: $*" >&2; exit 2; }
 while [ $# -gt 0 ]; do
@@ -65,6 +65,14 @@ for s in $SKILLS; do
     [ -d "$HOME/.claude/skills/$s" ] || die "no skill $s in ~/.claude/skills"
     cp -r "$HOME/.claude/skills/$s" "$T/skills/"
 done
+# The AROS architecture guardrails are never optional, even with a custom H2_SKILLS (2026-12-22,
+# after AROS PR #2868; Vulkan4AROS tools/archguard). h2dispatch.sh refuses an AROS run without a
+# current copy.
+if [ ! -d "$T/skills/aros-architecture" ]; then
+    [ -d "$HOME/.claude/skills/aros-architecture" ] \
+        || die "no aros-architecture skill in ~/.claude/skills (run Vulkan4AROS tools/archguard/install.sh)"
+    cp -r "$HOME/.claude/skills/aros-architecture" "$T/skills/"
+fi
 
 cmd=("$H2DISPATCH" --repo "$K" --ref "$ref" --tree "$T" --task "$task" --out "$out" --copy Docs)
 if [ "$dry" = 1 ]; then
