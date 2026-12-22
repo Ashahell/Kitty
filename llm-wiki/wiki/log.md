@@ -1238,3 +1238,7 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md
 - Updated: M4 implementation status
+
+## [2026-12-23] ingest | opencode dispatch lessons
+- Disposition: Update
+- Raw: raw/process/2026-12-23-gates-script-and-dispatch-gates.md

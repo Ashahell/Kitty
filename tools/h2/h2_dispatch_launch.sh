@@ -3,7 +3,7 @@
 # Kitty's copy of Vulkan4AROS scripts/h2_dispatch_launch.sh (5089788d), with Kitty's harness tree.
 #
 #   tools/h2/h2_dispatch_launch.sh --task FILE --out DIR [--ref REV] [--model PROVIDER/MODEL]
-#                                  [--secs N] [--dry-run] [-- extra h2dispatch.sh options]
+#                                  [--secs N] [--no-gates] [--dry-run] [-- extra h2dispatch.sh options]
 #
 # Takes: a dispatch brief (Docs/Development/dispatch/*_opencode_prompt.md) and an output
 #   directory, which must sit under this repo's git-ignored build/ (a session scratch folder can
@@ -19,6 +19,10 @@
 #   3. runs ~/Work/Opencode/tools/h2/h2dispatch.sh (override with $H2DISPATCH) with
 #      --repo <this repo> --ref REV --tree <tree> --task FILE --out DIR --copy Docs, plus
 #      --harvest build/<round> when the extra options do not name one.
+#   4. runs tools/gates.sh on the run's changes.patch, in the same sandbox, also after a timeout:
+#      the model writes code, this script checks it, and no tokens go into gates. A script
+#      <round>_gates.sh beside the brief <round>_opencode_prompt.md runs as this round's own
+#      gate. Results: DIR/gates/census.txt. --no-gates leaves this out.
 #   --dry-run does step 1, prints the h2dispatch command, and stops (no key is read).
 # Writes: DIR/ (changes.patch, status.txt, trajectory.txt, h2run.log, ...), as h2dispatch does.
 # Defaults: --ref HEAD, --model nvidia/stepfun-ai/step-5-preview, --secs 10800.
@@ -26,7 +30,7 @@ set -eu
 K=$(cd "$(dirname "$0")/../.." && pwd)
 H2DISPATCH=${H2DISPATCH:-$HOME/Work/Opencode/tools/h2/h2dispatch.sh}
 SKILLS=${H2_SKILLS:-aros-development aros-architecture aros-audit karpathy-guidelines karpathy-llm-wiki}
-task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 dry=0
+task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 dry=0 gates=1
 die() { echo "h2_dispatch_launch: $*" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
@@ -35,6 +39,7 @@ while [ $# -gt 0 ]; do
         --ref)     ref=$2;   shift 2 ;;
         --model)   model=$2; shift 2 ;;
         --secs)    secs=$2;  shift 2 ;;
+        --no-gates) gates=0; shift ;;
         --dry-run) dry=1;    shift ;;
         --) shift; break ;;
         *) die "unknown option $1 (see the header)" ;;
@@ -104,4 +109,13 @@ esac
 
 echo "h2_dispatch_launch: ref $ref, model $model, tree $T, out $out"
 cd "$(dirname "$H2DISPATCH")/../.."
-exec "${cmd[@]}" "${envargs[@]}" "${extra[@]}" -- "model=$model" "secs=$secs"
+rc=0
+"${cmd[@]}" "${envargs[@]}" "${extra[@]}" -- "model=$model" "secs=$secs" || rc=$?
+unset NVIDIA_API_KEY
+if [ $gates = 1 ] && [ -s "$out/changes.patch" ]; then
+    own=${task%_opencode_prompt.md}_gates.sh
+    [ -f "$own" ] && own=(--extra "$own") || own=()
+    H2DISPATCH=$H2DISPATCH "$K/tools/gates.sh" --ref "$ref" --patch "$out/changes.patch" --out "$out/gates" "${own[@]}" \
+        || echo "h2_dispatch_launch: gates did not all pass; see $out/gates/"
+fi
+exit $rc
