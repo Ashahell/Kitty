@@ -66,6 +66,8 @@ TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/t
 TESTS += build/tests/t-splash
 # M3s (D215): the assets test joins the suite list the same way.
 TESTS += build/tests/t-assets
+# M3t (D219): the off-palette test joins the suite list the same way.
+TESTS += build/tests/t-palcheck
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -80,7 +82,7 @@ TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/s
 UBSAN_ENGINE := build/tests-ubsan/obj/modplay.o build/tests-ubsan/obj/audio.o \
                 build/tests-ubsan/obj/guru.o build/tests-ubsan/obj/plat.o build/tests-ubsan/obj/rt_fmt.o
 
-.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays aros-m2 aros-m3a aros-m4a aros-m3d aros-m3e aros-m3f clean
+.PHONY: all linux linux-debug aros aros-debug aros-pkg aros-precheck shaders tools tests test test-ubsan m1-crosscheck replays palcheck aros-m2 aros-m3a aros-m4a aros-m3d aros-m3e aros-m3f clean
 
 all: linux tests tools
 
@@ -678,6 +680,16 @@ build/tests/t-splash: build/tests/t-splash.o build/tests/obj/splash.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M3t (D219): the off-palette test links the checker, the .ksplash decoder it
+# calls, the look module (pal_encode for the record hash) and the .kpal parser
+# — no platform object, no Vulkan: the checker is pure host code (t-look's
+# link line's shape).
+build/tests/t-palcheck: build/tests/t-palcheck.o build/tools/obj/pal_check.o \
+                        build/tests/obj/splash.o build/tests/obj/look.o \
+                        build/tools/obj/pal_parse.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3s (D215): the assets test links assets.o and placeholder.o — no platform
 # object, no Vulkan: the .kskin loader and the placeholder are pure data.
 build/tests/obj/assets.o: src/assets/assets.cpp src/include/assets.h
@@ -700,6 +712,13 @@ build/tests/t-assets: build/tests/t-assets.o build/tests/obj/assets.o build/test
 # kitty-look's shape (pl_write_file through the platform object, the parser,
 # and the look module the record and its checks live in).
 build/tools/obj/pal_parse.o: tools/pal_parse.cpp tools/pal_parse.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+# M3t (D217): the off-palette checker, a host object beside the .kpal grammar
+# (additive; kitty-pal --check and t-palcheck link it, with splash.o for the
+# .ksplash decoder pal_check_splash calls).
+build/tools/obj/pal_check.o: tools/pal_check.cpp tools/pal_check.h src/include/look.h src/include/splash.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
 
@@ -835,7 +854,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1305,9 +1324,13 @@ build/tools/kitty-look: build/tools/obj/kitty-look.o build/tools/obj/look_parse.
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
 # M3h (D156): kitty-pal compiles data/pal/*.kpal to the .palbin records the
-# engine loads, like kitty-look above.
+# engine loads, like kitty-look above. M3t (D218) adds the --check form, so it
+# links the off-palette checker, the .ksplash decoder it calls, and the .klook
+# parser it reads the profile with (additive; the compile form is unchanged).
 build/tools/kitty-pal: build/tools/obj/kitty-pal.o build/tools/obj/pal_parse.o \
-                       build/tests/obj/look.o build/tests/obj/rt_fmt.o build/tools/obj/plat.o
+                       build/tools/obj/pal_check.o build/tools/obj/look_parse.o \
+                       build/tests/obj/look.o build/tests/obj/splash.o \
+                       build/tests/obj/rt_fmt.o build/tools/obj/plat.o
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
@@ -1333,6 +1356,16 @@ build/look/%.lookbin: data/look/%.klook build/tools/kitty-look
 build/pal/%.palbin: data/pal/%.kpal build/tools/kitty-pal
 	@mkdir -p $(dir $@)
 	build/tools/kitty-pal $< $@
+
+# M3t (D218): the palette gate. Builds kitty-pal and the three era palbins,
+# then checks the committed splash art against each era palette and the three
+# palettes against each other's System slots (art bible v2a §10, engine rev 5
+# §4.13). Make stops at the first non-zero rc.
+palcheck: build/tools/kitty-pal build/pal/ch1.palbin build/pal/ch2.palbin build/pal/ch3.palbin
+	@build/tools/kitty-pal --check data/look/l1.klook data/pal/ch1.kpal data/splash/l1.ksplash
+	@build/tools/kitty-pal --check data/look/l2.klook data/pal/ch2.kpal data/splash/l2.ksplash
+	@build/tools/kitty-pal --check data/look/l3.klook data/pal/ch3.kpal data/splash/l3.ksplash
+	@build/tools/kitty-pal --system data/pal/ch1.kpal data/pal/ch2.kpal data/pal/ch3.kpal
 
 shaders: build/tools/kitty-shaders
 	@mkdir -p build/spv
@@ -1483,6 +1516,17 @@ test-ubsan:
 	g++ build/tests-ubsan/t-assets.o build/tests-ubsan/obj/assets.o build/tests-ubsan/obj/placeholder.o \
 	    -o build/tests-ubsan/t-assets \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3t (D219): the off-palette checker and its test under UBSan — pure host
+	# code, so they link with no platform object and no Vulkan (the look, .kpal
+	# and .ksplash objects the t-look and t-splash blocks above already built).
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_SIM) \
+	    -c tools/pal_check.cpp -o build/tests-ubsan/obj/pal_check.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-palcheck.cpp -o build/tests-ubsan/t-palcheck.o
+	g++ build/tests-ubsan/t-palcheck.o build/tests-ubsan/obj/pal_check.o \
+	    build/tests-ubsan/obj/splash.o build/tests-ubsan/obj/look.o \
+	    build/tests-ubsan/obj/pal_parse.o -o build/tests-ubsan/t-palcheck \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-assets
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
@@ -1494,6 +1538,7 @@ test-ubsan:
 	build/tests-ubsan/t-settings
 	build/tests-ubsan/t-menu
 	build/tests-ubsan/t-splash
+	build/tests-ubsan/t-palcheck
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

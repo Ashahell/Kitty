@@ -1,0 +1,40 @@
+; ch2.kpal — the Ch2 (L2 Bevel) era palette, as data (art bible v2a §3.2/§3.3).
+; Slots 0..15 are the approved splash art's own palette (data/splash/l2.ksplash),
+; in its file order; slots 16..23 are unused (zero); slots 24..31 are the
+; System's colours (Guru red/black, the five clone stripes, UI focus), the only
+; colours allowed outside an era (§3.2). Compiled by kitty-pal to
+; build/pal/ch2.palbin and checked by `kitty-pal --check` against l2.ksplash.
+PAL ch2
+N 32
+C 0 170 170 170
+C 1 0 0 0
+C 2 255 255 255
+C 3 102 136 187
+C 4 204 204 204
+C 5 119 119 119
+C 6 224 112 32
+C 7 154 58 16
+C 8 255 176 96
+C 9 255 216 64
+C 10 232 144 160
+C 11 138 32 48
+C 12 68 85 136
+C 13 58 56 80
+C 14 192 128 24
+C 15 90 28 12
+C 16 0 0 0
+C 17 0 0 0
+C 18 0 0 0
+C 19 0 0 0
+C 20 0 0 0
+C 21 0 0 0
+C 22 0 0 0
+C 23 0 0 0
+C 24 221 17 17
+C 25 0 0 0
+C 26 0 204 204
+C 27 221 68 221
+C 28 238 221 0
+C 29 34 187 68
+C 30 255 102 0
+C 31 255 238 136
