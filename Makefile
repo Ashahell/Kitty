@@ -32,12 +32,11 @@ ARO_ALL_REL := $(filter-out platform/linux/%,$(ENGINE_REL)) platform/aros/fs.cpp
 ARO_REL := $(ARO_ALL_REL:.cpp=.o)
 ARO_OBJ := $(addprefix build/aros/obj/,$(ARO_REL)) build/aros/obj/platform/aros/aros_wsi.o
 ARO_DEBUG_OBJ := $(addprefix build/aros-debug/obj/,$(ARO_REL)) build/aros-debug/obj/platform/aros/aros_wsi.o
-# devices/ahi.h is missing from the v1 SDK but present in the core-pc include
-# tree; -idirafter keeps every SDK header authoritative and only fills the gap.
-# (2026-12-13: both the v1 lane SDK and the aros-up SDK now ship devices/ahi.h,
-# so the gap the comment names is closed; the path stays as a harmless extra.)
-ARO_CORE_INC := $(VK4A)/src/abi/v1/core-pc-x86_64/bin/pc-x86_64/AROS/Developer/include
-INC_AROS := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -idirafter $(ARO_CORE_INC)
+# Every AROS header comes from the v1 SDK via --sysroot. (Until 2026-12-22 an
+# -idirafter fallback to the core-pc-x86_64 include tree filled in
+# devices/ahi.h; the v1 SDK has shipped it since 2026-12-13, and the core-pc
+# tree, rebuilt core-only on 2026-12-10, no longer has it.)
+INC_AROS := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/aros
 # M3c (D117/D119): the AROS WSI TU takes nothing from the Vulkan4AROS tree —
 # its old-lane helper header (aros_window_surface.h, at
 # -I$(VK4A)/src/vulkan/loader) and the loader it rode are retired on their side

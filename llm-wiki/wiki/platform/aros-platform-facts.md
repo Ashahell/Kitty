@@ -145,8 +145,8 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
   (`lane_iso sha256=221c0fc2…`, `ISO-MANIFEST.txt`).
 - **Kitty builds on it.** `aros-env.sh` picks the tree with `AROS_TREE`; `aros-precheck` follows it
   since `8dd6a85` (SDK and compiler must come from that tree). `make aros-m2`: five times `r12=0`,
-  `AROS-M2 PASS`; `make aros` passes. Still stale: `plat.cpp`'s `-idirafter` into the deleted
-  `core-pc-x86_64` build.
+  `AROS-M2 PASS`; `make aros` passes. The stale `-idirafter` into the `core-pc-x86_64` build
+  was removed on 2026-12-22; `make aros` and `make aros-debug` still pass (gates r12=0, ABI 1).
 
 ## The kernel's undefined `__cli`; the lane CD boots (2026-12-10)
 
