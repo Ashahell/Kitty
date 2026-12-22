@@ -1,0 +1,27 @@
+; r26_clone_lock — a clone takes the lock Kitty cannot reach
+;
+; M3v (D231). The pedestal at (3,1) lies behind the forkjoin gate at (2,1),
+; which only a clone may cross while the thread is out. GDD v3 §5.1's MUTEX row
+; and §5.2's FORK: record a thread that walks two cells east and taps the
+; pedestal, end the recording with a half-second hold (D227), and walk to the
+; mutex door at (3,3) while the clone opens it.
+;
+; PAR 126 3 1 — the solver's minimum (kitty-solve: min_ticks=126 min_verbs=3
+; min_forks=1). The fork is 70 ticks: a 25-tick hold, the 19-line record (one
+; idle line, two cells, the tap), a 25-tick hold and its release. The walk is 7
+; cells, 56 ticks. The verbs are FORK, JOIN and the clone's tap. With the
+; pedestal removed the room cannot be solved.
+ROOM r26_clone_lock 8 5 ch4
+SEED 0x26
+PAR 126 3 1
+GRID
+########
+#...####
+#.######
+#......#
+########
+ENDGRID
+SPAWN 1,1
+GATE f1 forkjoin pos=2,1
+GATE m1 mutex pos=3,3 pedestal=3,1
+WIN exit pos=6,3

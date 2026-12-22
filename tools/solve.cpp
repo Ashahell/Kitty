@@ -41,15 +41,30 @@ constexpr u32 FORK_VERB_COMMITS = 2;     // V_FORK_COMMIT + V_JOIN_WAIT
 // thread's suffix from the cursor is what still matters.
 struct ThreadSpec {
     u8 n;                          // macro moves in this thread (0 = none live)
-    u8 mv[FORK_THREAD_MACROS];     // 0 = wait, 1..4 = hold N/E/S/W
+    u8 mv[FORK_THREAD_MACROS];     // 0 = wait, 1..4 = hold N/E/S/W, 5 = tap (D229)
 };
 
-// mv 1..4 maps onto the direction bits N/E/S/W in order.
-static u8 thread_dir(u8 mv) { return mv == 0 ? 0 : (u8)(1u << (mv - 1)); }
+// M3v (D229): the room has both a pedestal and a forkjoin gate (set in search).
+// Its recordings follow D227: a thread may tap a pedestal, a 25-line hold ends
+// the recording, and every edge ends with fire up, so no edge depends on the
+// fire state the one before it left. In any other room this stays false and the
+// search is exactly as before.
+static bool g_lock_room = false;
+constexpr u8 TMV_TAP = 5;                // a thread's pedestal tap: fire down, fire up
 
+// mv 1..4 maps onto the direction bits N/E/S/W in order.
+static u8 thread_dir(u8 mv) {
+    return (mv == 0 || mv == TMV_TAP) ? 0 : (u8)(1u << (mv - 1));
+}
+static u32 thread_mv_lines(u8 mv) {
+    return mv == 0 ? 1u : mv == TMV_TAP ? 2u : TICKS_PER_CELL;
+}
+static u8 thread_fire(u8 mv, u32 line) { return (mv == TMV_TAP && line == 0) ? 1 : 0; }
+
+// A lock room's record starts with one idle line: the release of the fork hold.
 static u32 thread_lines(const ThreadSpec& t) {
-    u32 n = 0;
-    for (u32 i = 0; i < t.n; i++) n += (t.mv[i] == 0) ? 1u : TICKS_PER_CELL;
+    u32 n = g_lock_room ? 1u : 0u;
+    for (u32 i = 0; i < t.n; i++) n += thread_mv_lines(t.mv[i]);
     return n;
 }
 
@@ -68,6 +83,11 @@ static void session_seed(const World& w, const ThreadSpec* thr) {
     g_sess.fork_slot = SESSION_NO_SLOT;
     g_sess.rec_len = 0;
     std::memset(g_sess.fed, 0, sizeof g_sess.fed);
+    if (g_lock_room) {                                // every edge starts with fire up
+        std::memset(&g_sess.in, 0, sizeof g_sess.in);
+        g_sess.prev_fire = 0;
+        g_sess.fire_spent = 0;
+    }
     for (u32 i = 0; i < MAX_CLONES; i++) {
         const CloneRec& c = w.clone[i];
         g_sess.ring.fork_live[i] = 0;                 // no recording is open
@@ -77,12 +97,17 @@ static void session_seed(const World& w, const ThreadSpec* thr) {
         // fork chose (the World's cursor picks the line Step 3 reads).
         g_sess.fed[i] = 1;
         u32 k = 0;
+        if (g_lock_room) {                            // the leading idle line
+            g_sess.store.fork[i].input[0][0] = 0;
+            g_sess.store.fork[i].input[0][1] = 0;
+            k = 1;
+        }
         for (u32 m = 0; m < thr[i].n && k < FORK_TICKS; m++) {
             u8 d = thread_dir(thr[i].mv[m]);
-            u32 lines = thr[i].mv[m] == 0 ? 1u : TICKS_PER_CELL;
+            u32 lines = thread_mv_lines(thr[i].mv[m]);
             for (u32 t = 0; t < lines && k < FORK_TICKS; t++) {
                 g_sess.store.fork[i].input[k][0] = d;
-                g_sess.store.fork[i].input[k][1] = 0;
+                g_sess.store.fork[i].input[k][1] = thread_fire(thr[i].mv[m], t);
                 k++;
             }
         }
@@ -145,7 +170,7 @@ struct Ctx {
     // The live recorded threads by path depth: a clone spawned by a fork at
     // depth d keeps replaying its record, and the record lives in the session,
     // so the next edges rebuild it from here (the World holds the cursor).
-    ThreadSpec thr[4096][MAX_CLONES];
+    ThreadSpec thr[4096 + 1][MAX_CLONES];   // walk writes the child's level, cur_len + 1
 };
 
 // macro kinds
@@ -224,6 +249,8 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
             cl[4] = c.cursor;
             cl[5] = c.length;
             fnv1a_bytes(&h, cl, sizeof cl);
+            // the clone's wait and its last fire bit decide its next tick (D222)
+            if (g_lock_room) fnv1a_bytes(&h, &c.flags, sizeof c.flags);
             if (!c.active || c.length == 0 || c.cursor >= c.length) continue;
             for (u32 m = 0; m < thr[i].n; m++) {
                 u32 mv = thr[i].mv[m];
@@ -242,7 +269,9 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
 // clone at the fork-moment cell and feeds it from the fork moment, exactly as
 // the live session does. The cost is the player's time: the hold, the paused
 // recording's ticks and the commit press (the world pauses, the player's clock
-// runs). The two verb commits are V_FORK_COMMIT and V_JOIN_WAIT.
+// runs). The two verb commits are V_FORK_COMMIT and V_JOIN_WAIT. In a lock room
+// (D229) the fork hold is released first, the thread's taps count as verbs, and
+// a second 25-tick hold plus its release commits.
 bool apply_fork(const World& in, World& out, const ThreadSpec* thr,
                 const ThreadSpec& thread, u32* slot_out, u32* cost, u32* verbs) {
     session_seed(in, thr);
@@ -251,27 +280,36 @@ bool apply_fork(const World& in, World& out, const ThreadSpec* thr,
     hold.fire = 1;
     for (u32 t = 0; t < PIE_HOLD_TICKS; t++) session_line(hold);
     if (!session_recording(g_sess)) return false;        // no forkjoin pad: no edge
+    u32 slot = g_sess.fork_slot;
     u32 lines = thread_lines(thread);
+    u32 taps = 0;
+    InputLine up;
+    up.dir = 0;
+    up.fire = 0;
+    if (g_lock_room) session_line(up);
     for (u32 m = 0; m < thread.n; m++) {
         InputLine l;
         l.dir = thread_dir(thread.mv[m]);
-        l.fire = 0;
-        u32 n = thread.mv[m] == 0 ? 1u : TICKS_PER_CELL;
-        for (u32 t = 0; t < n; t++) session_line(l);
+        u32 n = thread_mv_lines(thread.mv[m]);
+        if (thread.mv[m] == TMV_TAP) taps++;
+        for (u32 t = 0; t < n; t++) {
+            l.fire = thread_fire(thread.mv[m], t);
+            session_line(l);
+        }
     }
     InputLine press;                                    // the commit's press edge
     press.dir = 0;
     press.fire = 1;
-    session_line(press);
+    u32 press_lines = g_lock_room ? PIE_HOLD_TICKS : 1u;
+    for (u32 t = 0; t < press_lines; t++) session_line(press);
     if (session_recording(g_sess)) return false;        // the press did not commit
+    if (g_lock_room) session_line(up);
     out = g_sess.world;
-    *cost = PIE_HOLD_TICKS + lines + 1;
-    *verbs = FORK_VERB_COMMITS;
-    // The slot the recording took: the lowest whose recording was closed, the
-    // session's own rule (a second fork replaces the first clone, as the
-    // session does, since a join closes its recording).
-    u32 slot = SESSION_NO_SLOT;
-    for (u32 i = 0; i < MAX_CLONES; i++) if (!g_sess.ring.fork_live[i]) { slot = i; break; }
+    *cost = PIE_HOLD_TICKS + lines + press_lines + (g_lock_room ? 1u : 0u);
+    *verbs = FORK_VERB_COMMITS + taps;
+    // The slot the recording took, read from the session while it was open: in a
+    // lock room a second fork takes its own slot (D228); in any other room it
+    // replaces the first clone, since a join closes its recording.
     if (slot_out) *slot_out = slot;
     return !out.player.lose;
 }
@@ -295,14 +333,17 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
             return !out.player.lose;
         }
         // M3u (D224): the pedestal tap works through the session too — one
-        // fire line ticks the World, and the press lands in the tick itself.
+        // fire line ticks the World, and the press lands in the tick itself; the
+        // release line ends the edge with fire up (D229).
         if (kind == M_TAP) {
             InputLine l;
             l.dir = 0;
             l.fire = 1;
             session_line(l);
+            l.fire = 0;
+            session_line(l);
             out = g_sess.world;
-            *cost = 1;
+            *cost = 2;
             *verbs = 1;
             return !out.player.lose;
         }
@@ -491,7 +532,7 @@ static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
         c.cur_len--;
         return;
     }
-    for (u32 mv = 0; mv <= 4; mv++) {
+    for (u32 mv = 0; mv <= (g_lock_room ? (u32)TMV_TAP : 4u); mv++) {
         t.mv[depth] = (u8)mv;
         fork_thread(c, w, cost, verbs, gate, t, depth + 1);
         if (c.expansions >= c.budget) return;
@@ -558,6 +599,10 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
         c.cur[c.cur_len].kind = kinds[i];
         c.cur[c.cur_len].dir = dirs[i];
         c.cur[c.cur_len].arg = args[i];
+        // D229: a macro records nothing, so the child keeps this level's threads.
+        // Without the copy it would read whatever a sibling fork edge left there.
+        // Lock rooms only: the same fix elsewhere moves r22's minimum (M3v).
+        if (g_lock_room) std::memcpy(c.thr[c.cur_len + 1], c.thr[c.cur_len], sizeof c.thr[0]);
         c.cur_len++;
         walk(c, next, cost + mcost, verbs + mverbs);
         c.cur_len--;
@@ -589,16 +634,23 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
                 if (t == PIE_HOLD_TICKS - 1) { rec[2] = V_FORK_COMMIT; rec[3] = 0; }
                 std::fwrite(rec, 1, 4, f);
             }
+            const u8 up[4] = { 0, 0, 0, 0 };
+            const u8 down[4] = { 0, 1, 0, 0 };
+            if (g_lock_room) std::fwrite(up, 1, 4, f);  // the fork hold's release
             for (u32 m = 0; m < st.tn; m++) {
                 u8 d = thread_dir(st.tmv[m]);
-                u32 n = st.tmv[m] == 0 ? 1u : TICKS_PER_CELL;
+                u32 n = thread_mv_lines(st.tmv[m]);
                 for (u32 t = 0; t < n; t++) {
-                    u8 rec[4] = { d, 0, 0, 0 };
+                    u8 rec[4] = { d, thread_fire(st.tmv[m], t), 0, 0 };
                     std::fwrite(rec, 1, 4, f);
                 }
             }
+            if (g_lock_room) {                         // the commit is a hold (D227)
+                for (u32 t = 0; t + 1 < PIE_HOLD_TICKS; t++) std::fwrite(down, 1, 4, f);
+            }
             u8 rec[4] = { 0, 1, V_JOIN_WAIT, 0 };      // the commit's press edge
             std::fwrite(rec, 1, 4, f);
+            if (g_lock_room) std::fwrite(up, 1, 4, f);
             ThreadSpec t;
             std::memset(&t, 0, sizeof t);
             t.n = st.tn;
@@ -610,7 +662,17 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
         u8 fire = 0;
         u8 verb = 0;
         if (st.kind == M_WAIT || st.kind == M_UNFORBID) ticks = 1;
-        else if (st.kind == M_TAP) { ticks = 1; fire = 1; }   // M3u (D224): the pedestal tap
+        else if (st.kind == M_TAP) {
+            // M3u (D224): the pedestal tap. Through the session it is two lines,
+            // fire down then up (D229); on the plain path the one press line.
+            ticks = 1;
+            fire = 1;
+            if (g_session_mode) {
+                const u8 down[4] = { 0, 1, 0, 0 };
+                std::fwrite(down, 1, 4, f);
+                fire = 0;
+            }
+        }
         else if (st.kind == M_HOLD) ticks = TICKS_PER_CELL;
         else if (st.kind == M_FHOLD) { ticks = TICKS_PER_CELL; fire = 1; }
         else if (st.kind == M_JUMP) {
@@ -672,6 +734,7 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     g_sess_ready = false;
     World w;
     lv_world_from_room(w, rb);
+    g_lock_room = g_session_mode && (w.head.flags & WF_LOCKS) != 0;
     goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
     walk(*c, w, 0, 0);
     std::memset(out, 0, sizeof *out);

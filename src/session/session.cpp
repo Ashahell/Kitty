@@ -67,6 +67,9 @@ void session_load_room(Session& s, const RoomBin& r) {
     s.joins = 0;
     std::memset(s.fed, 0, sizeof s.fed);
     s.prev_fire = 0;
+    s.rec_armed = 0;
+    s.rec_hold = 0;
+    s.fire_spent = 0;
 }
 
 bool session_poll(Session& s, PlatEvents* pe) {
@@ -84,18 +87,29 @@ u32 session_fork_len(const Session& s) {
 
 // The FORK gesture: the recording opens on the fork-moment World, which
 // snap_fork_begin itself stashes into fork_base (one keyframe outside the
-// ring, §5.3). The lowest free slot is used; 1.0 keeps one open at a time.
+// ring, §5.3). The lowest free slot is used; one recording is open at a
+// time. M3v (D228): in a lock room a slot is free only when it holds no
+// open recording AND no active clone — a joined clone keeps its slot, so a
+// second fork lands beside the first instead of overwriting it. With no
+// such slot the fork is refused, as at the 16-slot cap. In any other room
+// the rule is the one it has always been (a join closes its recording, so
+// the next fork reuses that slot).
 bool session_fork_open(Session& s) {
     if (s.fork_slot != SESSION_NO_SLOT) return false;         // one at a time
     if (!s.has_world || s.world.player.win || s.world.player.lose) return false;
+    bool locks = (s.world.head.flags & WF_LOCKS) != 0;
     u32 slot = SESSION_NO_SLOT;
     for (u32 i = 0; i < MAX_CLONES; i++) {
-        if (!s.ring.fork_live[i]) { slot = i; break; }
+        if (s.ring.fork_live[i]) continue;
+        if (locks && s.world.clone[i].active) continue;       // D228
+        slot = i; break;
     }
     if (slot == SESSION_NO_SLOT) return false;                // the 16-slot cap
     snap_fork_begin(s.ring, slot, s.world, s.world.head.tick);
     s.fork_slot = slot;
     s.rec_len = 0;
+    s.rec_armed = 0;                                          // D227: the fork
+    s.rec_hold = 0;                                           // hold is still down
     s.forks++;
     return true;
 }
@@ -174,19 +188,64 @@ void session_tick(Session& s) {
     in_next(s.in, &line);
     u32 fire_now = s.in.fire & FIRE_BIT;
 
+    // D227 rule 5: the first fire-up line, in every state, releases the hold
+    // that ended a recording. While it is set the FORK gesture below does not
+    // open a recording, so the hold that ends one never starts the next.
+    if (s.fire_spent && !fire_now) s.fire_spent = 0;
+
     if (s.fork_slot != SESSION_NO_SLOT) {
         // RECORDING (the pause): the line programs the thread; the World does
         // not advance. The commit edge's own tick is not recorded — the thread
         // is what the player held before confirming.
-        if (fire_now && !s.prev_fire) {
+        if (!(s.world.head.flags & WF_LOCKS)) {
+            // The commit gesture of every room but a lock room: a fire press
+            // edge while a recording is open (D123, unchanged).
+            if (fire_now && !s.prev_fire) {
+                s.prev_fire = fire_now;
+                session_join(s);
+                return;
+            }
             s.prev_fire = fire_now;
-            session_join(s);
+            snap_fork_put(s.ring, s.fork_slot, line);
+            s.rec_len++;
+            if (s.rec_len >= FORK_TICKS) session_join(s);     // the 10 s cap
             return;
         }
+        // M3v (D227): the lock-room recording. A fire press is a tap the clone
+        // replays (the pedestal rule, GDD v3 §5.2: "Tap fire = jump"), not a
+        // commit; the recording ends on a half-second hold — the hold itself
+        // is cut from the record — or on the cap. The fork hold is still down
+        // when the recording opens, so its lines are recorded with fire = 0
+        // until the first release: the opening hold is never a press in the
+        // clone's thread.
+        InputLine rec = line;
+        if (!s.rec_armed && fire_now) {
+            rec.fire = 0;
+        } else if (fire_now) {
+            s.rec_hold++;
+            if (s.rec_hold >= PIE_HOLD_TICKS) {
+                // The 25th fire line: not recorded, and the 24 fire lines
+                // before it are cut from the record and from the ring's count
+                // (directions held during the hold go with them). The hold
+                // that ends the recording commits it.
+                s.rec_len -= s.rec_hold - 1;
+                s.ring.fork_len[s.fork_slot] -= s.rec_hold - 1;
+                s.fire_spent = 1;
+                s.prev_fire = fire_now;
+                session_join(s);
+                return;
+            }
+        } else {
+            s.rec_armed = 1;
+            s.rec_hold = 0;
+        }
         s.prev_fire = fire_now;
-        snap_fork_put(s.ring, s.fork_slot, line);
+        snap_fork_put(s.ring, s.fork_slot, rec);
         s.rec_len++;
-        if (s.rec_len >= FORK_TICKS) session_join(s);         // the 10 s cap
+        if (s.rec_len >= FORK_TICKS) {
+            if (fire_now) s.fire_spent = 1;                   // D227 rule 4
+            session_join(s);                                  // the 10 s cap
+        }
         return;
     }
 
@@ -202,8 +261,10 @@ void session_tick(Session& s) {
     s.prev_fire = fire_now;
 
     // The fork gesture's boundary: the hold's 25th tick has ticked, the verb
-    // commits here and the recording opens.
-    if (s.in.fire_hold >= PIE_HOLD_TICKS && room_has_forkjoin(s.world)) {
+    // commits here and the recording opens. D227 rule 5: not while the hold
+    // that ended a recording is still down (fire_spent).
+    if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent &&
+        room_has_forkjoin(s.world)) {
         if (verb_commit(s.world, V_FORK_COMMIT, 0) == OK) session_fork_open(s);
     }
 }

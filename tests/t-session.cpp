@@ -159,6 +159,59 @@ static void load_patrol_room(Session& s, RoomBin* bin) {
     session_load_room(s, *bin);
 }
 
+// --- M3v (D230): the lock-room test bed, built in memory like the patrol
+// room above so the suite runs from a clean checkout -----------------------
+// A 12x5 room with two mutex pedestals — A at (4,1) linked to the door at
+// (7,2), B at (4,3) linked to the door at (8,2) — and a forkjoin gate at
+// (9,2). The session offers the FORK gesture in any forkjoin room (the
+// adjacency rule is the solver's), so the clones fork from the spawn cell
+// (1,2); the pedestals sit three cells east and one cell north/south of it.
+static void load_lock_room(Session& s, RoomBin* bin) {
+    RoomSource src;
+    std::memset(&src, 0, sizeof src);
+    std::strncpy(src.name, "t_lockroom", sizeof src.name - 1);
+    src.w = 12;
+    src.h = 5;
+    src.seed = 0x26;
+    src.par_ticks = 130;
+    src.par_verbs = 3;
+    src.par_clones = 2;
+    src.spawn_x = 1;
+    src.spawn_y = 2;
+    src.goal_x = 10;
+    src.goal_y = 2;
+    src.has_win = true;
+    for (u32 y = 0; y < 5; y++) {
+        for (u32 x = 0; x < 12; x++) {
+            bool floor = (y == 2 && x >= 1 && x <= 10) ||
+                         ((y == 1 || y == 3) && x >= 1 && x <= 6);
+            if (floor) set_wall(src.grid, x, y, false);
+            else set_wall(src.grid, x, y, true);
+        }
+    }
+    src.gate_count = 3;
+    std::strncpy(src.gate[0].name, "m1", sizeof src.gate[0].name - 1);
+    src.gate[0].kind = G_MUTEX;
+    src.gate[0].x = 7;
+    src.gate[0].y = 2;
+    src.gate[0].retry = 1;                 // the pedestal rides in the seal pair
+    src.gate[0].seal_x = 4;
+    src.gate[0].seal_y = 1;
+    std::strncpy(src.gate[1].name, "m2", sizeof src.gate[1].name - 1);
+    src.gate[1].kind = G_MUTEX;
+    src.gate[1].x = 8;
+    src.gate[1].y = 2;
+    src.gate[1].retry = 1;
+    src.gate[1].seal_x = 4;
+    src.gate[1].seal_y = 3;
+    std::strncpy(src.gate[2].name, "f1", sizeof src.gate[2].name - 1);
+    src.gate[2].kind = G_FORKJOIN;
+    src.gate[2].x = 9;
+    src.gate[2].y = 2;
+    room_compile(src, bin, 26);
+    session_load_room(s, *bin);
+}
+
 int main() {
     // --- the arena is wired and zeroed --------------------------------------
     {
@@ -451,6 +504,319 @@ int main() {
               "the player is still blocked after the clone's death");
         check(s.world.player.win == 0, "the room is not won with a dead clone");
         hash_case("forkjoin_dead_clone", s.world);
+    }
+
+    // --- M3v (D230): the lock-room recording ---------------------------------
+    // In a lock room a fire press is a tap the clone replays, not a commit;
+    // the recording ends on a half-second hold (the hold itself cut from the
+    // record) or on the cap, and the fork hold still down at the opening is
+    // recorded with fire = 0 (D227).
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        check((s.world.head.flags & WF_LOCKS) != 0, "the lock room carries WF_LOCKS");
+        check(s.world.gate[0].kind == G_MUTEX && s.world.pad[2].kind == K_PEDESTAL,
+              "m1 is linked to pedestal A");
+        // the tap is recorded and leaves the recording open
+        hold_fire(s, d, 25);                            // the recording opens
+        check(session_recording(s), "the hold opens the recording in a lock room");
+        hold_dir(s, d, DIR_E, 3 * TICKS_PER_CELL);      // (1,2) -> (4,2)
+        hold_dir(s, d, DIR_N, TICKS_PER_CELL);          // (4,2) -> (4,1) = A
+        tap_fire(s, d);                                // the pedestal tap
+        check(session_recording(s), "the pedestal tap leaves the recording open");
+        u32 len = session_fork_len(s);
+        u32 fires = 0;
+        for (u32 k = 0; k < len; k++) {
+            if (s.store.fork[0].input[k][1] & 1u) fires++;
+        }
+        check(fires == 1, "the tap's fire line is in the record, and nothing else");
+        hold_fire(s, d, 25);                            // the closing hold commits
+        check(!session_recording(s), "the closing hold commits the recording");
+        check(s.world.clone[0].active == 1, "the clone spawned from the record");
+        check(s.world.clone[0].length == len, "the clone carries the record's length");
+        // the clone replays the thread, takes pedestal A, and the door opens
+        for (u32 i = 0; i < 40; i++) step(s, d);
+        check(s.world.pad[2].state == 2, "the clone takes pedestal A");
+        check(s.world.gate[0].holders == 1, "the clone's lock opens its door");
+        hash_case("lock_record", s.world);
+    }
+
+    // --- the hold ends the recording (D227 rules 3 and 5) --------------------
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        hold_fire(s, d, 25);
+        check(session_recording(s), "the recording is open");
+        hold_dir(s, d, DIR_E, TICKS_PER_CELL);          // one cell of thread
+        u32 before = session_fork_len(s);
+        drv_fire(d, true);
+        for (u32 i = 0; i < 24; i++) step(s, d);
+        check(session_recording(s), "24 fire lines leave the recording open");
+        check(session_fork_len(s) == before + 24, "the hold's lines are recorded so far");
+        step(s, d);                                    // the 25th closes it
+        check(!session_recording(s), "the 25th fire line closes the recording");
+        check(s.joins == 1, "the hold committed exactly one join");
+        check(s.world.clone[0].length == before,
+              "the record's length is the length before the hold");
+        check(s.ring.fork_len[0] == before, "the ring's count is cut with it");
+        for (u32 i = 0; i < 40; i++) step(s, d);       // fire still down
+        check(!session_recording(s),
+              "the hold that ended a recording opens no next one");
+        check(s.fire_spent == 1, "fire_spent is set while the hold is down");
+        drv_fire(d, false);
+        step(s, d);
+        check(s.fire_spent == 0, "the first release clears fire_spent");
+        hold_fire(s, d, 25);
+        check(session_recording(s), "after a release a 25-tick hold does open one");
+        check(s.fork_slot == 1, "the second recording takes the next free slot");
+    }
+
+    // --- the opening hold is not a press (D227 rule 2) -----------------------
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        // fork while standing on nothing: the spawn cell carries no pedestal.
+        // The fire stays down through the opening — the hold that opened the
+        // recording is still down when it opens.
+        drv_fire(d, true);
+        for (u32 i = 0; i < 25; i++) step(s, d);       // the hold: opens on the 25th
+        check(session_recording(s), "the recording is open");
+        for (u32 i = 0; i < 10; i++) step(s, d);       // fire kept down
+        bool clean = session_fork_len(s) == 10;
+        for (u32 k = 0; k < session_fork_len(s); k++) {
+            if (s.store.fork[0].input[k][1] & 1u) clean = false;
+        }
+        check(clean, "the opening hold's lines are recorded with fire 0");
+        drv_fire(d, false);
+        step(s, d);                                    // the release line
+        hold_fire(s, d, 25);                           // the closing hold commits
+        check(!session_recording(s), "the recording closed");
+        for (u32 i = 0; i < 15; i++) step(s, d);       // the clone replays
+        check(s.world.clone[0].cursor == s.world.clone[0].length,
+              "the clone replayed its whole record");
+        check(s.world.pad[2].state == 0 && s.world.pad[3].state == 0,
+              "the clone presses nothing");
+    }
+
+    // --- the limits (one test at each) ---------------------------------------
+    {
+        // the 500-line cap still commits by itself in a lock room, also when
+        // fire is down at the cap
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        hold_fire(s, d, 25);                           // opens; the release line
+        check(session_recording(s), "the recording is open");
+        for (u32 i = 0; i < 249; i++) tap_fire(s, d);  // 498 lines, no run of 25
+        check(session_fork_len(s) == 499, "499 lines so far");
+        drv_fire(d, true);
+        step(s, d);                                    // the 500th, fire down
+        check(!session_recording(s), "the 500-line cap commits by itself in a lock room");
+        check(s.joins == 1, "the cap produced exactly one join");
+        check(s.fire_spent == 1, "fire is down at the cap: fire_spent is set");
+        check(s.world.clone[0].length == FORK_TICKS, "the clone carries the full record");
+    }
+    {
+        // with 16 active clones a further fork is refused and no clone's
+        // record or cell changes
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            hold_fire(s, d, 25);                       // opens; the release line is all of it
+            hold_fire(s, d, 25);                       // the closing hold commits
+        }
+        check(s.joins == 16, "16 one-line clones joined");
+        for (u32 i = 0; i < 3; i++) step(s, d);        // the last clone settles
+        u32 active = 0;
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            if (s.world.clone[i].active) active++;
+        }
+        check(active == 16, "16 clones are alive");
+        struct Cap { u32 active, state, cursor, length, cx, cy, flen; };
+        Cap cap[MAX_CLONES];
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            const CloneRec& c = s.world.clone[i];
+            cap[i] = { c.active, c.state, c.cursor, c.length, c.cur_x, c.cur_y,
+                       s.ring.fork_len[i] };
+        }
+        hold_fire(s, d, 25);                           // the 17th fork gesture
+        check(!session_recording(s), "a further fork is refused with 16 active clones");
+        bool same = true;
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            const CloneRec& c = s.world.clone[i];
+            if (c.active != cap[i].active || c.state != cap[i].state ||
+                c.cursor != cap[i].cursor || c.length != cap[i].length ||
+                c.cur_x != cap[i].cx || c.cur_y != cap[i].cy ||
+                s.ring.fork_len[i] != cap[i].flen) same = false;
+        }
+        check(same, "no clone's record or cell changes");
+    }
+
+    // --- a rewind before the fork discards the lock-room recording -----------
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        for (u32 i = 0; i < 30; i++) step(s, d);       // a keyframe at tick 25
+        TickId target = s.world.head.tick;             // before the fork gesture
+        hold_fire(s, d, 25);
+        check(session_recording(s), "the recording is open");
+        hold_dir(s, d, DIR_E, TICKS_PER_CELL);         // some recorded content
+        check(session_rewind(s, target), "the rewind before the fork succeeds");
+        check(!session_recording(s), "the rewind discards the lock-room recording");
+        check(s.ring.fork_live[0] == 0, "the ring's recording flag is closed too");
+        drv_fire(d, true);
+        for (u32 i = 0; i < 25; i++) step(s, d);       // the fresh hold opens
+        check(session_recording(s), "a fresh recording opens after the rewind");
+        check(s.rec_armed == 0, "the fresh recording starts unarmed");
+        check(s.rec_hold == 0, "the fresh recording starts with no fire run");
+    }
+
+    // --- a played two-clone deadlock (D228 + D222) ---------------------------
+    // Clone 0 is recorded to take A (4,1), wait, walk to B (4,3) and tap;
+    // clone 1 to take B, wait, walk to A and tap. Both clones are alive in
+    // slots 0 and 1 at once; the waits close the cycle.
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        // clone 0: take A, wait, walk to B, tap
+        hold_fire(s, d, 25);
+        check(session_recording(s), "the first fork opens");
+        hold_dir(s, d, DIR_E, 3 * TICKS_PER_CELL);     // (1,2) -> (4,2)
+        hold_dir(s, d, DIR_N, TICKS_PER_CELL);         // (4,2) -> (4,1) = A
+        tap_fire(s, d);                                // take A
+        for (u32 i = 0; i < 40; i++) step(s, d);       // wait: clone 1 takes B
+        hold_dir(s, d, DIR_S, 2 * TICKS_PER_CELL);     // (4,1) -> (4,3) = B
+        tap_fire(s, d);                                // tap B: clone 1 holds it
+        hold_fire(s, d, 25);                           // the closing hold commits
+        check(!session_recording(s), "the first clone committed");
+        check(s.fork_slot == SESSION_NO_SLOT, "no recording is open");
+        // clone 1: take B, wait, walk to A, tap
+        hold_fire(s, d, 25);
+        check(session_recording(s), "the second fork opens beside the first");
+        check(s.fork_slot == 1, "the second clone takes slot 1 (D228)");
+        hold_dir(s, d, DIR_E, 3 * TICKS_PER_CELL);     // (1,2) -> (4,2)
+        hold_dir(s, d, DIR_S, TICKS_PER_CELL);         // (4,2) -> (4,3) = B
+        tap_fire(s, d);                                // take B
+        for (u32 i = 0; i < 40; i++) step(s, d);       // wait: clone 0 holds A
+        hold_dir(s, d, DIR_N, 2 * TICKS_PER_CELL);     // (4,3) -> (4,1) = A
+        tap_fire(s, d);                                // tap A: clone 0 holds it
+        hold_fire(s, d, 25);                           // the closing hold commits
+        check(s.world.clone[0].active && s.world.clone[1].active,
+              "both clones are alive at once");
+        bool dead = false;
+        for (u32 i = 0; i < 200 && !dead; i++) {
+            step(s, d);
+            dead = lock_deadlock(s.world) != 0;
+        }
+        check(dead, "the two clones deadlock within 200 idle ticks");
+        check(s.world.clone[0].active && s.world.clone[1].active,
+              "both clones are still alive in the deadlock");
+        LockWait w[4];
+        u32 n = lock_waits(s.world, w, 4);
+        check(n == 2, "two waiters");
+        check(n == 2 && w[0].waiter == 2 && w[0].gate == 1 && w[0].holder == 3 &&
+                      w[1].waiter == 3 && w[1].gate == 0 && w[1].holder == 2,
+              "lock_waits returns {2,1,3} and {3,0,2}");
+        u32 cur0 = s.world.clone[0].cursor;
+        u32 cur1 = s.world.clone[1].cursor;
+        for (u32 i = 0; i < 100; i++) step(s, d);
+        check(s.world.clone[0].cursor == cur0 && s.world.clone[1].cursor == cur1,
+              "100 more ticks change neither cursor");
+        hash_case("lock_deadlock", s.world);
+    }
+
+    // --- lock order avoids the deadlock --------------------------------------
+    // The same two clones, both taking A before B and both returning B then
+    // A (a tap only reaches the pedestal the clone stands on, so each thread
+    // walks back to A to return it): only one clone can ever be waiting, and
+    // its holder never waits, so the wait-for graph has no cycle on any tick.
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_lock_room(s, &bin);
+        // clone 0: take A, take B, return B, walk back, return A
+        hold_fire(s, d, 25);
+        hold_dir(s, d, DIR_E, 3 * TICKS_PER_CELL);     // (1,2) -> (4,2)
+        hold_dir(s, d, DIR_N, TICKS_PER_CELL);         // (4,2) -> (4,1) = A
+        tap_fire(s, d);                                // take A
+        hold_dir(s, d, DIR_S, 2 * TICKS_PER_CELL);     // (4,1) -> (4,3) = B
+        tap_fire(s, d);                                // take B
+        tap_fire(s, d);                                // return B
+        hold_dir(s, d, DIR_N, 2 * TICKS_PER_CELL);     // (4,3) -> (4,1) = A
+        tap_fire(s, d);                                // return A
+        hold_fire(s, d, 25);                           // the closing hold commits
+        check(s.world.clone[0].active == 1, "clone 0 spawned");
+        // clone 1: the same order; its tap on A waits for clone 0's return
+        hold_fire(s, d, 25);
+        check(s.fork_slot == 1, "clone 1 takes slot 1");
+        hold_dir(s, d, DIR_E, 3 * TICKS_PER_CELL);     // (1,2) -> (4,2)
+        hold_dir(s, d, DIR_N, TICKS_PER_CELL);         // (4,2) -> (4,1) = A
+        tap_fire(s, d);                                // A: clone 0's, or free
+        hold_dir(s, d, DIR_S, 2 * TICKS_PER_CELL);     // (4,1) -> (4,3) = B
+        tap_fire(s, d);                                // take B
+        tap_fire(s, d);                                // return B
+        hold_dir(s, d, DIR_N, 2 * TICKS_PER_CELL);     // (4,3) -> (4,1) = A
+        tap_fire(s, d);                                // return A
+        hold_fire(s, d, 25);                           // the closing hold commits
+        check(s.world.clone[1].active == 1, "clone 1 spawned");
+        bool ever_dead = false;
+        for (u32 i = 0; i < 400; i++) {
+            step(s, d);
+            if (lock_deadlock(s.world)) { ever_dead = true; break; }
+        }
+        check(!ever_dead, "the ordered clones never deadlock");
+        check(s.world.pad[2].state == 0 && s.world.pad[3].state == 0,
+              "both locks are free at the end");
+        hash_case("lock_order", s.world);
+    }
+
+    // --- other rooms are unchanged: in r43 a fire press still commits --------
+    {
+        Session s;
+        Drv d;
+        session_init(s);
+        drv_init(d);
+        RoomBin bin;
+        load_room(s, R43, &bin);
+        walk_to_fork_spot(s, d);
+        hold_fire(s, d, 25);
+        check(session_recording(s), "the recording opens in r43");
+        record_cell(s, d, DIR_E);
+        tap_fire(s, d);                                // the press edge
+        check(!session_recording(s),
+              "in r43 a fire press during a recording still commits on that press");
+        check(s.joins == 1, "the press produced the join");
+        check(s.world.clone[0].active == 1, "the clone spawned");
     }
 
     std::printf("t-session checks=%d fails=%d\n", g_checks, g_fail);

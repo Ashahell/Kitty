@@ -25,6 +25,11 @@ struct Session {
     u32       joins;                  // commits this room (diagnostics)
     u32       fed[MAX_CLONES];        // 1 = this clone slot replays store.fork[slot]
     u32       prev_fire;              // the fire edge the commit gesture reads
+    // M3v (D227): the lock-room recording bookkeeping. All three are cleared
+    // by session_load_room; the first two also by session_fork_open.
+    u32       rec_armed;              // fire was up since the recording opened
+    u32       rec_hold;               // the record's trailing run of fire lines
+    u32       fire_spent;             // the hold that ended a recording is still down
 };
 
 void session_init(Session& s);
