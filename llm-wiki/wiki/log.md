@@ -1233,3 +1233,8 @@
 ## [2026-12-22] ingest | M3 implementation status
 - Disposition: Update
 - Raw: raw/dispatch/2026-12-22-m3w-engine-room-prompt.md
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md
+- Updated: M4 implementation status
