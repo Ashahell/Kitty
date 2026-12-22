@@ -612,6 +612,236 @@ int main() {
         hash_case("sim", "lim.gates_8", r.w);
     }
 
+    // ---------------------------------------------------------------------------
+    // M3u (D225): the Lock Pedestal rules — fire takes, fire returns, waiting
+    // clones, the linked door and the two-lock deadlock (GDD v3 §5.1's MUTEX
+    // row). The Worlds are built in code, one linked mutex gate or two, with
+    // WF_LOCKS set as the loader would.
+    // ---------------------------------------------------------------------------
+
+    // --- lock_toggle: take, return, one press per hold, the linked door -------
+    {
+        Room r;
+        room_init(r, 8, 3);                          // spawn (1,1), goal (6,1)
+        r.w.gate[0].kind = G_MUTEX;
+        r.w.gate[0].pos = 3 | (1 << 16);             // the linked door
+        r.w.pad[2].kind = K_PEDESTAL;                // gate 0's pedestal
+        r.w.pad[2].x = 2;
+        r.w.pad[2].y = 1;
+        r.w.gate[1].kind = G_MUTEX;                  // an unlinked mutex gate
+        r.w.gate[1].pos = 5 | (1 << 16);
+        r.w.head.flags |= WF_LOCKS;
+        run(r.w, line(DIR_E, 0), 8);                 // onto the pedestal
+        check(r.w.player.cell_x == 2, "lock: Kitty stands on the pedestal");
+        tick(r.w, line(0, 1));
+        tick(r.w, line(0, 0));                       // one press: take
+        check(r.w.pad[2].state == 1, "lock: a press on a free pedestal takes it");
+        check(r.w.gate[0].holders == 1, "lock: the held pedestal opens its door");
+        run(r.w, line(DIR_E, 0), 16);                // through the open door cell
+        check(r.w.player.cell_x == 4, "lock: the held lock's door lets her through");
+        run(r.w, line(DIR_W, 0), 16);                // back onto the pedestal
+        check(r.w.player.cell_x == 2, "lock: the open door carries her back");
+        tick(r.w, line(0, 1));
+        tick(r.w, line(0, 0));                       // one press: return
+        check(r.w.pad[2].state == 0, "lock: a second press returns it");
+        check(r.w.gate[0].holders == 0, "lock: the returned lock closes its door");
+        run(r.w, line(DIR_E, 0), 8);                 // the closed door blocks
+        check(r.w.player.cell_x == 2, "lock: the returned lock's door blocks her");
+        for (u32 i = 0; i < 30; i++) tick(r.w, line(0, 1));   // held: one press
+        check(r.w.pad[2].state == 1, "lock: a 30-tick hold is one press");
+        tick(r.w, line(0, 0));
+        tick(r.w, line(0, 1));
+        tick(r.w, line(0, 0));                       // press: return it again
+        check(r.w.pad[2].state == 0, "lock: the hold's press returns cleanly");
+        run(r.w, line(DIR_W, 0), 8);                 // off the pedestal
+        check(r.w.player.cell_x == 1, "lock: Kitty steps off the pedestal");
+        tick(r.w, line(0, 1));
+        tick(r.w, line(0, 0));                       // a tap elsewhere: nothing
+        check(r.w.pad[2].state == 0 && r.w.gate[0].holders == 0,
+              "lock: a tap away from a pedestal changes nothing");
+        // a pedestal held by a clone answers no press
+        sim_clone_spawn(r.w, 0, 0, 100, (i32)(2 << 16), (i32)(1 << 16));
+        sim_clone_feed(r.w, 0, line(0, 1));
+        tick(r.w, line(0, 0));
+        check(r.w.pad[2].state == 2, "lock: a clone's press takes a free pedestal");
+        check(r.w.gate[0].holders == 1, "lock: the clone's lock opens its door");
+        run(r.w, line(DIR_E, 0), 8);                 // onto the clone's lock
+        check(r.w.player.cell_x == 2, "lock: Kitty stands on the clone-held pedestal");
+        tick(r.w, line(0, 1));
+        tick(r.w, line(0, 0));
+        check(r.w.pad[2].state == 2, "lock: Kitty's press on a clone's lock changes nothing");
+        check(r.w.gate[0].holders == 1, "lock: the clone's lock keeps its door open");
+        // the verb: a linked gate refuses it, an unlinked gate keeps the old rule
+        check(verb_commit(r.w, V_MUTEX_CLAIM, 0) == E_SCHEMA,
+              "lock: V_MUTEX_CLAIM on a linked gate is refused");
+        check(verb_commit(r.w, V_MUTEX_CLAIM, 1) == OK,
+              "lock: V_MUTEX_CLAIM on an unlinked gate still works");
+        check(verb_commit(r.w, V_MUTEX_CLAIM, 1) == E_SCHEMA,
+              "lock: the unlinked gate refuses a second claim");
+        hash_case("sim", "lock_toggle", r.w);
+
+        // without WF_LOCKS a pedestal-like pad is a plain pad: no rule runs
+        {
+            Room nr;
+            room_init(nr, 8, 3);
+            nr.w.gate[0].kind = G_MUTEX;
+            nr.w.gate[0].pos = 3 | (1 << 16);
+            nr.w.pad[2].kind = K_PEDESTAL;
+            nr.w.pad[2].x = 2;
+            nr.w.pad[2].y = 1;
+            run(nr.w, line(DIR_E, 0), 8);
+            tick(nr.w, line(0, 1));
+            tick(nr.w, line(0, 0));
+            check(nr.w.pad[2].state == 0, "lock: without WF_LOCKS a press changes no pedestal");
+            check(nr.w.gate[0].holders == 0, "lock: without WF_LOCKS no door follows a pedestal");
+            sim_clone_spawn(nr.w, 0, 0, 10, (i32)(2 << 16), (i32)(1 << 16));
+            sim_clone_feed(nr.w, 0, line(0, 1));
+            tick(nr.w, line(0, 0));
+            check(nr.w.clone[0].flags == 0, "lock: without WF_LOCKS a clone's flags stay 0");
+            check(nr.w.pad[2].state == 0, "lock: without WF_LOCKS a clone's press changes no pedestal");
+        }
+    }
+
+    // --- lock_wait: waiting consumes nothing; a freed lock is the waiter's -----
+    {
+        Room r;
+        room_init(r, 8, 3);
+        r.w.gate[0].kind = G_MUTEX;
+        r.w.gate[0].pos = 3 | (1 << 16);
+        r.w.pad[2].kind = K_PEDESTAL;
+        r.w.pad[2].x = 2;
+        r.w.pad[2].y = 1;
+        r.w.head.flags |= WF_LOCKS;
+        sim_clone_spawn(r.w, 0, 0, 20, (i32)(2 << 16), (i32)(1 << 16));
+        sim_clone_feed(r.w, 0, line(0, 1));          // clone 0 takes the lock
+        tick(r.w, line(0, 0));
+        check(r.w.pad[2].state == 2, "lock: clone 0 holds the pedestal");
+        sim_clone_spawn(r.w, 1, 0, 20, (i32)(2 << 16), (i32)(1 << 16));
+        sim_clone_feed(r.w, 1, line(0, 1));          // clone 1 presses on it
+        tick(r.w, line(0, 0));
+        check((r.w.clone[1].flags & 0xFF00u) != 0, "lock: a press on a held pedestal waits");
+        u32 frozen = r.w.clone[1].cursor;
+        for (u32 i = 0; i < 8; i++) {                // the wait: no line consumed
+            sim_clone_feed(r.w, 1, line(DIR_E, 0));
+            tick(r.w, line(0, 0));
+        }
+        check(r.w.clone[1].cursor == frozen, "lock: a waiting clone consumes nothing");
+        check(r.w.clone[1].cur_x == 2, "lock: a waiting clone moves nowhere");
+        sim_clone_feed(r.w, 0, line(0, 0));          // clone 0's fire bit down ...
+        tick(r.w, line(0, 0));
+        sim_clone_feed(r.w, 0, line(0, 1));          // ... then a fresh press: return
+        tick(r.w, line(0, 0));                       // the return and the takeover, one tick
+        check(r.w.pad[2].state == 3, "lock: the waiter takes a freed pedestal the same tick");
+        check((r.w.clone[1].flags & 0xFF00u) == 0, "lock: the waiter stops waiting");
+        sim_clone_feed(r.w, 1, line(DIR_E, 0));
+        tick(r.w, line(0, 0));
+        check(r.w.clone[1].cursor == frozen + 1, "lock: the waiter resumes the next tick");
+        hash_case("sim", "lock_wait", r.w);
+
+        // a held lock stays held when its holder idles as a zombie
+        {
+            Room z;
+            room_init(z, 8, 3);
+            z.w.gate[0].kind = G_MUTEX;
+            z.w.gate[0].pos = 3 | (1 << 16);
+            z.w.pad[2].kind = K_PEDESTAL;
+            z.w.pad[2].x = 2;
+            z.w.pad[2].y = 1;
+            z.w.head.flags |= WF_LOCKS;
+            sim_clone_spawn(z.w, 0, 0, 2, (i32)(2 << 16), (i32)(1 << 16));
+            sim_clone_feed(z.w, 0, line(0, 1));      // takes the lock
+            tick(z.w, line(0, 0));
+            sim_clone_feed(z.w, 0, line(0, 0));      // the recording's last line
+            tick(z.w, line(0, 0));
+            tick(z.w, line(0, 0));                   // the finished clone idles
+            check(z.w.clone[0].state == 2, "lock: the finished clone idles as a zombie");
+            tick(z.w, line(0, 0));
+            check(z.w.pad[2].state == 2, "lock: a zombie keeps its lock");
+        }
+        // a held lock stays held when its holder dies on a patrol
+        {
+            Room d;
+            room_init(d, 12, 3);
+            d.w.gate[0].kind = G_MUTEX;
+            d.w.gate[0].pos = 7 | (1 << 16);
+            d.w.pad[2].kind = K_PEDESTAL;
+            d.w.pad[2].x = 2;
+            d.w.pad[2].y = 1;
+            d.w.head.flags |= WF_LOCKS;
+            Entity& e = d.w.ent[0];                  // patrols (5,1)->(2,1), reaches the
+            e.id = 1;                                // clone's cell at tick 50
+            e.kind = E_PATROL;
+            e.ax = 5 << 16; e.ay = 1 << 16;
+            e.bx = 2 << 16; e.by = 1 << 16;
+            e.x = e.ax; e.y = e.ay;
+            e.period = 100;
+            e.phase = 0;
+            sim_clone_spawn(d.w, 0, 0, 200, (i32)(2 << 16), (i32)(1 << 16));
+            sim_clone_feed(d.w, 0, line(0, 1));      // takes the lock at (2,1)
+            tick(d.w, line(0, 0));
+            check(d.w.pad[2].state == 2, "lock: the clone holds before it dies");
+            for (u32 i = 0; i < 60; i++) {           // idles until the patrol reaches it
+                tick(d.w, line(0, 0));
+            }
+            check(d.w.clone[0].active == 0 && d.w.clone[0].state == 3,
+                  "lock: the clone died on the patrol");
+            check(d.w.pad[2].state == 2, "lock: a dead clone keeps its lock");
+        }
+    }
+
+    // --- lock_deadlock: opposite order deadlocks visibly (§5.1's MUTEX row) ----
+    {
+        Room r;
+        room_init(r, 12, 3);
+        r.w.gate[0].kind = G_MUTEX;                  // gate A
+        r.w.gate[0].pos = 7 | (1 << 16);
+        r.w.pad[2].kind = K_PEDESTAL;                // pedestal A
+        r.w.pad[2].x = 2;
+        r.w.pad[2].y = 1;
+        r.w.gate[1].kind = G_MUTEX;                  // gate B
+        r.w.gate[1].pos = 9 | (1 << 16);
+        r.w.pad[3].kind = K_PEDESTAL;                // pedestal B
+        r.w.pad[3].x = 4;
+        r.w.pad[3].y = 1;
+        r.w.head.flags |= WF_LOCKS;
+        sim_clone_spawn(r.w, 0, 0, 130, (i32)(2 << 16), (i32)(1 << 16));  // A then B
+        sim_clone_spawn(r.w, 1, 0, 130, (i32)(4 << 16), (i32)(1 << 16));  // B then A
+        for (u32 t = 1; t <= 19; t++) {
+            InputLine l0, l1;
+            if (t == 1) { l0 = line(0, 1); l1 = line(0, 1); }             // take A / take B
+            else if (t == 2) { l0 = line(0, 0); l1 = line(0, 0); }        // fire down
+            else if (t <= 18) { l0 = line(DIR_E, 0); l1 = line(DIR_W, 0); } // cross over
+            else { l0 = line(0, 1); l1 = line(0, 1); }                    // press on the other's
+            sim_clone_feed(r.w, 0, l0);
+            sim_clone_feed(r.w, 1, l1);
+            tick(r.w, line(0, 0));
+        }
+        check(r.w.pad[2].state == 2, "lock: clone 0 still holds A");
+        check(r.w.pad[3].state == 3, "lock: clone 1 still holds B");
+        check((r.w.clone[0].flags & 0xFF00u) != 0 && (r.w.clone[1].flags & 0xFF00u) != 0,
+              "lock: both clones wait");
+        check(lock_deadlock(r.w), "lock: opposite order deadlocks");
+        LockWait lw[4];
+        u32 nw = lock_waits(r.w, lw, 4);
+        check(nw == 2, "lock: lock_waits reports two edges");
+        check(nw == 2 && lw[0].waiter == 2 && lw[0].gate == 1 && lw[0].holder == 3 &&
+              lw[1].waiter == 3 && lw[1].gate == 0 && lw[1].holder == 2,
+              "lock: the wait-for edges are {2,gB,3} and {3,gA,2}");
+        u32 c0 = r.w.clone[0].cursor, c1 = r.w.clone[1].cursor;
+        for (u32 i = 0; i < 100; i++) tick(r.w, line(0, 0));
+        check(r.w.clone[0].cursor == c0 && r.w.clone[1].cursor == c1,
+              "lock: 100 ticks change neither waiting clone's cursor");
+        check(lock_deadlock(r.w), "lock: the deadlock persists");
+        hash_case("sim", "lock_deadlock", r.w);
+        // A clone that dies while waiting waits for nothing: it leaves the
+        // wait-for graph, so the cycle is gone (its held lock stays held).
+        World d = r.w;
+        d.clone[1].active = 0;
+        check(!lock_deadlock(d), "lock: a dead waiter breaks the cycle");
+        check(lock_waits(d, lw, 4) == 1, "lock: a dead waiter is not listed");
+        check(d.pad[3].state == 3, "lock: the dead clone keeps its lock");
+    }
+
     std::printf("t-sim checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-sim\n" : "PASS t-sim\n");
     return g_fail ? 1 : 0;

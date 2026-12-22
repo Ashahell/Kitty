@@ -251,7 +251,9 @@ bool room_parse_file(const char* path, RoomSource* out) {
             else if (std::strcmp(tok[2], "requester") == 0) k = G_REQUESTER;
             else { ok = fail("unknown gate type '%s'", tok[2]); break; }
             u32 gx = 0, gy = 0, n = 0, retry = 0, sx = 0, sy = 0;
+            u32 px = 0, py = 0;
             bool have_pos = false;
+            bool have_ped = false;
             for (int i = 3; i < nt; i++) {
                 if (std::strncmp(tok[i], "pos=", 4) == 0) {
                     if (!parse_pos(tok[i] + 4, &gx, &gy)) { ok = fail("GATE pos must be x,y"); break; }
@@ -259,9 +261,21 @@ bool room_parse_file(const char* path, RoomSource* out) {
                 } else if (std::strncmp(tok[i], "n=", 2) == 0) {
                     if (!is_uint(tok[i] + 2, &n)) { ok = fail("GATE n= must be a uint"); break; }
                 } else if (std::strcmp(tok[i], "retry") == 0) {
+                    // M3u: on a mutex gate the retry flag marks its pedestal
+                    // (see below), so a bare retry there is refused.
+                    if (k == G_MUTEX) { ok = fail("retry not on a mutex gate"); break; }
                     retry = 1;
                 } else if (std::strncmp(tok[i], "cancel-seals=", 13) == 0) {
                     if (!parse_pos(tok[i] + 13, &sx, &sy)) { ok = fail("cancel-seals must be x,y"); break; }
+                } else if (std::strncmp(tok[i], "pedestal=", 9) == 0) {
+                    // M3u (D221): the Lock Pedestal of a mutex gate (GDD v3
+                    // §5.1's MUTEX row) — the cell its lock is claimed and
+                    // released from by standing on it and pressing fire.
+                    if (k != G_MUTEX) { ok = fail("pedestal= only on a mutex gate"); break; }
+                    if (!parse_pos(tok[i] + 9, &px, &py)) { ok = fail("GATE pedestal must be x,y"); break; }
+                    have_ped = true;
+                    if (px >= r.w || py >= r.h) { ok = fail("pedestal out of bounds"); break; }
+                    if (!floor_at(r, px, py)) { ok = fail("pedestal not on floor"); break; }
                 } else {
                     ok = fail("unknown GATE field '%s'", tok[i]);
                     break;
@@ -291,7 +305,46 @@ bool room_parse_file(const char* path, RoomSource* out) {
                 g.kind = k;
                 g.x = gx; g.y = gy; g.n = n; g.retry = retry;
                 g.seal_x = sx; g.seal_y = sy;
+                // M3u (D221): the pedestal rides in the gate's seal pair,
+                // marked by retry — RoomSrcGate has no pedestal field of its
+                // own, and the seal pair is parsed-but-never-compiled on a
+                // non-requester gate. A pedestal wins over a cancel-seals on
+                // the same gate (cancel-seals is inert there anyway). No
+                // existing room puts retry on a mutex gate, so rooms without
+                // pedestal= keep compiling byte-identically.
+                if (have_ped) { g.retry = 1; g.seal_x = px; g.seal_y = py; }
                 r.gate_count++;
+                // The pedestal cell may carry nothing: not any gate (this one
+                // included), requester, window or spawn, nor another gate's
+                // pedestal. The goal is checked when WIN is parsed — the exit
+                // line comes after the object list.
+                if (have_ped) {
+                    bool taken = false;
+                    for (u32 j = 0; j < r.gate_count; j++) {
+                        if (r.gate[j].x == px && r.gate[j].y == py) { taken = true; break; }
+                    }
+                    if (!taken) {
+                        for (u32 j = 0; j < r.req_count; j++) {
+                            if (r.req[j].x == px && r.req[j].y == py) { taken = true; break; }
+                        }
+                    }
+                    if (!taken) {
+                        for (u32 j = 0; j < r.win_count; j++) {
+                            if (r.win[j].x == px && r.win[j].y == py) { taken = true; break; }
+                        }
+                    }
+                    if (!taken && r.spawn_x == px && r.spawn_y == py) taken = true;
+                    if (!taken) {
+                        for (u32 j = 0; j + 1 < r.gate_count; j++) {
+                            if (r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
+                                r.gate[j].seal_x == px && r.gate[j].seal_y == py) {
+                                taken = true; break;
+                            }
+                        }
+                    }
+                    if (taken) ok = fail("pedestal cell taken");
+                    if (!ok) break;
+                }
             }
         } else if (std::strcmp(tok[0], "PANE") == 0) {
             if (sec != S_OBJECTS) { ok = fail("PANE before SPAWN"); break; }
@@ -324,6 +377,16 @@ bool room_parse_file(const char* path, RoomSource* out) {
             if (!parse_pos(tok[2] + 4, &r.goal_x, &r.goal_y)) { ok = fail("WIN pos must be x,y"); break; }
             if (r.goal_x >= r.w || r.goal_y >= r.h) { ok = fail("WIN pos out of bounds"); break; }
             if (!floor_at(r, r.goal_x, r.goal_y)) { ok = fail("WIN pos not on floor"); break; }
+            // M3u (D221): a pedestal may not sit on the goal — the goal is
+            // known only now, after the object list.
+            for (u32 j = 0; j < r.gate_count; j++) {
+                if (r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
+                    r.gate[j].seal_x == r.goal_x && r.gate[j].seal_y == r.goal_y) {
+                    ok = fail("pedestal cell taken");
+                    break;
+                }
+            }
+            if (!ok) break;
             r.has_win = true;
             sec = S_NONE;                     // exit ends the object list
         } else {
@@ -334,6 +397,23 @@ bool room_parse_file(const char* path, RoomSource* out) {
     std::fclose(f);
     if (!ok) return false;
     if (!r.has_win) return fail("missing WIN exit");
+    // M3u (D221): the checks at each GATE line see only the objects declared
+    // before it; this pass also catches a gate, requester or pane declared
+    // after the pedestal on its cell.
+    for (u32 i = 0; i < r.gate_count; i++) {
+        const RoomSrcGate& pg = r.gate[i];
+        if (pg.kind != G_MUTEX || !pg.retry) continue;
+        u32 px = pg.seal_x, py = pg.seal_y;
+        for (u32 j = 0; j < r.gate_count; j++) {
+            if (r.gate[j].x == px && r.gate[j].y == py) return fail("pedestal cell taken");
+            if (j != i && r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
+                r.gate[j].seal_x == px && r.gate[j].seal_y == py) return fail("pedestal cell taken");
+        }
+        for (u32 j = 0; j < r.req_count; j++)
+            if (r.req[j].x == px && r.req[j].y == py) return fail("pedestal cell taken");
+        for (u32 j = 0; j < r.win_count; j++)
+            if (r.win[j].x == px && r.win[j].y == py) return fail("pedestal cell taken");
+    }
     if (!floor_at(r, r.goal_x, r.goal_y)) return fail("WIN pos not on floor");
     *out = r;
     return true;
@@ -376,6 +456,14 @@ void room_compile(const RoomSource& src, RoomBin* out, u16 room_id) {
         rb.gate[i].x = (u16)src.gate[i].x;
         rb.gate[i].y = (u16)src.gate[i].y;
         rb.gate[i].n = (u16)src.gate[i].n;
+        // M3u (D221): a mutex gate with a pedestal carries it in the gate's
+        // pad fields (pad0 = x, pad1 = y, pad2 = 1). Rooms without pedestal=
+        // keep pad0..pad3 = 0 and compile byte-identically.
+        if (src.gate[i].kind == G_MUTEX && src.gate[i].retry) {
+            rb.gate[i].pad0 = (u16)src.gate[i].seal_x;
+            rb.gate[i].pad1 = (u16)src.gate[i].seal_y;
+            rb.gate[i].pad2 = 1;
+        }
     }
     rb.win_count = (u16)src.win_count;
     for (u32 i = 0; i < src.win_count; i++) {

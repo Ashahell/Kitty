@@ -13,7 +13,8 @@
 #   H2.replay         a solved room's log replays to the solver's hash
 #   H2.known-bad      one flipped bit in the final log record fails the hash
 #   CC.negative       the design's three bad rooms fail with the exact Guru lines,
-#                     and a PAR below the goal-distance bound (F4) is refused
+#                     a PAR below the goal-distance bound (F4) is refused, and (M3u) a bare
+#                     retry on a mutex gate and a later gate on a pedestal cell are refused
 #   CC.self-load      every compiled room loads with a valid CRC-32C
 set -u
 
@@ -125,6 +126,8 @@ check_neg() { # file expected
 check_neg "$HERE/../rooms-bad/bad_row_width.room" "6: row width 3 != declared 4"
 check_neg "$HERE/../rooms-bad/bad_row_count.room" "7: row count 3 != declared 2"
 check_neg "$HERE/../rooms-bad/bad_tile.room" "6: illegal tile 'X' in row 1"
+check_neg "$HERE/../rooms-bad/bad_mutex_retry.room" "11: retry not on a mutex gate"
+check_neg "$HERE/../rooms-bad/bad_pedestal_late.room" "13: pedestal cell taken"
 check_neg "$HERE/../rooms-bad/bad_par_below_bound.room" "5: PAR 32 below goal-distance bound 40"
 
 # --- CC.self-load: every good room compiles, loads, and checksums -------------
@@ -147,7 +150,7 @@ PY
     gate "CC.self-load.$name" $?
 done
 
-echo "CENSUS rooms pass=$((${rooms}*3+6)) fails=$fails blocked=$blocked"
+echo "CENSUS rooms pass=$((${rooms}*3+8)) fails=$fails blocked=$blocked"
 [ $fails -eq 0 ] || exit 1
 echo "ROOMS PASS"
 exit 0

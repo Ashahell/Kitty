@@ -1,0 +1,12 @@
+; M3u: a bare retry on a mutex gate is refused (retry marks the pedestal there)
+ROOM bad_mutex_retry 10 3 ch4
+SEED 0x1
+PAR 200 1 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE m1 mutex pos=5,1 retry
+WIN exit pos=8,1

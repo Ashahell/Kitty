@@ -92,7 +92,11 @@ enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL };
 enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
 
 // Pad kinds: keyboard-nodes/pedestals. slot 0 is the room goal, slot 1 the spawn.
-enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE };
+// M3u (D220): K_PEDESTAL is appended (value 4; every existing value unchanged).
+// A mutex gate g whose room declared `pedestal=x,y` carries its Lock Pedestal
+// (GDD v3 §5.1's MUTEX row) in w.pad[2 + g] (g = 0..7, slots 2..9): x, y the
+// cell, kind = K_PEDESTAL, state the holder (0 free, 1 Kitty, 2 + c clone c).
+enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE, K_PEDESTAL };
 
 // Direction mask bits (InputLine byte 0, bits 0-3).
 constexpr u32 DIR_N = 1u << 0;
@@ -105,6 +109,10 @@ constexpr u32 FIRE_BIT = 1u << 0;
 // Per-tick flags in the World header.
 constexpr u32 WF_FORK_RECORDING = 1u << 0;
 constexpr u32 WF_REWIND_PENDING  = 1u << 1;
+// M3u (D220): set on a World only when its room has at least one Lock
+// Pedestal. Every D222 lock rule runs only when this bit is set, so in any
+// other World not one byte is written and every existing hash stays.
+constexpr u32 WF_LOCKS = 1u << 2;
 
 // ---------------------------------------------------------------------------
 // World (§5.5). One POD arena: snapshot = copy, hash = FNV-1a over the bytes.
@@ -120,6 +128,11 @@ struct Entity {          // 96 B
     u32 pad0, pad1, pad2, pad3;
 };
 
+// CloneRec.flags (M3u, D220): bit 0 = the clone's fire bit on the last line
+// it consumed; bit 1 = it pressed fire this tick (set in clone_step, consumed
+// and cleared by the lock step); bits 8..15 = the gate index + 1 of the
+// pedestal it is waiting on (0 = not waiting). Both bytes are written only in
+// a World with WF_LOCKS, so no existing hash moves.
 struct CloneRec {        // 52 B — inputs only; length/cursor/spawn live here (R8)
     u32 start_tick, length, cursor;
     i32 spawn_x, spawn_y;         // Q16.16 spawn position
@@ -328,6 +341,14 @@ void serialize(const World&, ByteBuf*, size_t*);
 void sim_clone_spawn(World&, u32 slot, TickId start_tick, u32 length,
                      i32 spawn_x, i32 spawn_y);
 void sim_clone_feed(World&, u32 slot, const InputLine&);
+
+// M3u (D223): the Lock Pedestal wait-for graph as a pure query (read-only;
+// a renderer round will draw the wait arrows from lock_waits).
+// LockWait: waiter/holder are the same encoding as a pedestal's state —
+// 1 = Kitty, 2 + c = clone c; gate is the linked gate's index.
+struct LockWait { u32 waiter; u32 gate; u32 holder; };
+u32 lock_waits(const World& w, LockWait* out, u32 cap);   // every waiting clone, slot order
+bool lock_deadlock(const World& w);                       // a cycle in the wait-for graph
 
 // ---------------------------------------------------------------------------
 // snapshot/ interface (§3.1).

@@ -1,0 +1,22 @@
+; r25_two_locks — two locks in series: the ordering lesson, one thread wide
+;
+; Rebuilt from tests/rooms-pending/r25_mutex_two for M3u (D226). GDD v3 §5.1's
+; MUTEX row: "Two-lock rooms teach ordering." Two linked mutex doors in series,
+; each with its own pedestal before it: Kitty takes both locks (she may hold
+; two — each pedestal holds one token) and reaches the goal.
+;
+; PAR 58 2 0 — the solver's minimum (kitty-solve: min_ticks=58 min_verbs=2):
+; onto pedestal A (8), tap (1), onto pedestal B (16), tap (1), through both
+; open doors to the goal (32). The two verbs are the two pedestal taps.
+ROOM r25_two_locks 10 3 ch4
+SEED 0x8
+PAR 58 2 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE m1 mutex pos=3,1 pedestal=2,1
+GATE m2 mutex pos=5,1 pedestal=4,1
+WIN exit pos=8,1

@@ -1,0 +1,13 @@
+; M3u: a gate declared after a pedestal may not land on its cell
+ROOM bad_pedestal_late 10 3 ch4
+SEED 0x1
+PAR 200 1 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE m1 mutex pos=5,1 pedestal=3,1
+GATE s1 semaphore pos=3,1 n=1
+WIN exit pos=8,1

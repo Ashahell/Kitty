@@ -46,6 +46,17 @@ void lv_world_from_room(World& w, const RoomBin& rb) {
         d.pos = (u32)g.x | ((u32)g.y << 16);
         d.count = g.n;
         d.holders = 0;
+        // M3u (D221): a mutex gate that named its pedestal (pad2 == 1) gets
+        // the Lock Pedestal in w.pad[2 + i] (slots 2..9, D220); the World
+        // then carries WF_LOCKS and the D222 rules run. A linked gate's
+        // holders start at 0 (the door is solid until its lock is taken).
+        if (g.kind == G_MUTEX && g.pad2 == 1) {
+            w.pad[2 + i].x = g.pad0;
+            w.pad[2 + i].y = g.pad1;
+            w.pad[2 + i].kind = K_PEDESTAL;
+            w.pad[2 + i].state = 0;
+            w.head.flags |= WF_LOCKS;
+        }
     }
     for (u32 i = 0; i < rb.win_count && i < MAX_WINDOWS; i++) {
         const RoomWindowBin& p = rb.win[i];

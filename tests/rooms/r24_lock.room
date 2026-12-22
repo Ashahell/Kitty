@@ -1,0 +1,23 @@
+; r24_lock — the lock pedestal: take the lock, the door opens, walk through
+;
+; Rebuilt from tests/rooms-pending/r24_mutex for M3u (D226). GDD v3 §5.1's
+; MUTEX row: "Lock Pedestals hold one token. A bridge or door is solid only
+; while its lock is held." The pedestal at (2,1) is the cell its lock is
+; claimed and released from: stand on it and press fire (fire takes, fire
+; returns — D222). The mutex door at (4,1) is linked to the pedestal: it is
+; solid exactly while the pedestal's state is non-zero.
+;
+; PAR 41 1 0 — the solver's minimum (kitty-solve: min_ticks=41 min_verbs=1):
+; walk onto the pedestal (8 ticks), one fire press (1 tick, the one verb),
+; through the open door to the goal (32 ticks).
+ROOM r24_lock 8 3 ch4
+SEED 0x9
+PAR 41 1 0
+GRID
+########
+#......#
+########
+ENDGRID
+SPAWN 1,1
+GATE m1 mutex pos=4,1 pedestal=2,1
+WIN exit pos=6,1

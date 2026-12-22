@@ -156,6 +156,7 @@ constexpr u8 M_VERB = 3;      // 25-tick hold-fire, then verb_commit(v, arg)
 constexpr u8 M_UNFORBID = 4;  // 1 tick releasing fire
 constexpr u8 M_FHOLD = 5;     // 8 ticks holding a direction with fire held (frozen)
 constexpr u8 M_FORK = 6;      // D131: 25-tick fire hold, a recorded thread, the commit press
+constexpr u8 M_TAP = 7;       // M3u (D224): 1 tick, fire pressed — the pedestal tap
 
 struct World g_stack_worlds[4200];
 
@@ -202,6 +203,14 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
         q[0] = w.req[i].state;
         q[1] = w.req[i].seal;
         fnv1a_bytes(&h, q, sizeof q);
+    }
+    // M3u (D224): in a lock room the pedestal states decide the future (the
+    // linked doors follow them), so the key carries the ten pad states. In
+    // any other room the key — and the whole search — is exactly as before.
+    if (w.head.flags & WF_LOCKS) {
+        u32 ps[10];
+        for (u32 i = 0; i < 10; i++) ps[i] = w.pad[i].state;
+        fnv1a_bytes(&h, ps, sizeof ps);
     }
     fnv1a_bytes(&h, w.grid, GRID_BYTES);
     if (g_session_mode) {
@@ -285,6 +294,18 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
             *cost = 1;
             return !out.player.lose;
         }
+        // M3u (D224): the pedestal tap works through the session too — one
+        // fire line ticks the World, and the press lands in the tick itself.
+        if (kind == M_TAP) {
+            InputLine l;
+            l.dir = 0;
+            l.fire = 1;
+            session_line(l);
+            out = g_sess.world;
+            *cost = 1;
+            *verbs = 1;
+            return !out.player.lose;
+        }
         if (kind == M_HOLD || kind == M_FHOLD) {
             InputLine l;
             l.dir = dir;
@@ -322,6 +343,17 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
         l.fire = 0;
         tick(out, l);
         *cost = 1;
+        return !out.player.lose;
+    }
+    // M3u (D224): the pedestal tap — one tick of fire, the press lands in the
+    // tick itself (hold[0] == 1); counted as one verb for the PAR check.
+    if (kind == M_TAP) {
+        InputLine l;
+        l.dir = 0;
+        l.fire = 1;
+        tick(out, l);
+        *cost = 1;
+        *verbs = 1;
         return !out.player.lose;
     }
     if (kind == M_HOLD || kind == M_JUMP || kind == M_FHOLD) {
@@ -394,7 +426,10 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
             i32 dx = (i32)gx - (i32)w.player.cell_x;
             i32 dy = (i32)gy - (i32)w.player.cell_y;
             if (dx < -1 || dx > 1 || dy < -1 || dy > 1) continue;
-            if (w.gate[g].kind == G_MUTEX && w.gate[g].holders == 0) {
+            // M3u (D224): a linked gate — the one whose pedestal drives its
+            // holders — is claimed through the pedestal tap, not the verb.
+            if (w.gate[g].kind == G_MUTEX && w.gate[g].holders == 0 &&
+                w.pad[2 + g].kind != K_PEDESTAL) {
                 kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_MUTEX_CLAIM; n++;
             }
             if (w.gate[g].kind == G_SEMA && w.gate[g].count > 0) {
@@ -410,6 +445,21 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
             kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
         }
         if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
+    }
+    // M3u (D224): the pedestal tap — one fire press on the pedestal Kitty
+    // stands on (take or return). Offered only in a lock room and only on a
+    // free or Kitty-held pedestal (a clone's lock does not answer to a tap).
+    // Works in both the plain and the session path, like M_WAIT.
+    if (w.head.flags & WF_LOCKS) {
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].kind != G_MUTEX) continue;
+            const PadRec& p = w.pad[2 + g];
+            if (p.kind != K_PEDESTAL) continue;
+            if (p.x != w.player.cell_x || p.y != w.player.cell_y) continue;
+            if (p.state == 0 || p.state == 1) {
+                kinds[n] = M_TAP; dirs[n] = 0; args[n] = 0; n++;
+            }
+        }
     }
     return n;
 }
@@ -560,6 +610,7 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
         u8 fire = 0;
         u8 verb = 0;
         if (st.kind == M_WAIT || st.kind == M_UNFORBID) ticks = 1;
+        else if (st.kind == M_TAP) { ticks = 1; fire = 1; }   // M3u (D224): the pedestal tap
         else if (st.kind == M_HOLD) ticks = TICKS_PER_CELL;
         else if (st.kind == M_FHOLD) { ticks = TICKS_PER_CELL; fire = 1; }
         else if (st.kind == M_JUMP) {

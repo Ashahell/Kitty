@@ -176,17 +176,28 @@ static void entity_step(World& w) {
 // Step 3: clones replay the fed input line against the current world
 // (divergence by design, §5.2 window-depth row). Frozen clones consume no
 // tick: the pending line stays and the cursor does not advance.
+// M3u (D222): a clone waiting on a held pedestal (flags bits 8..15) is
+// skipped like a frozen one — its line stays, its cursor does not advance —
+// and the lock step re-checks the wait. The press bookkeeping (bit 1 = the
+// line just consumed pressed fire, bit 0 = that line's fire bit) is written
+// only in a WF_LOCKS World, so no other World gains a byte.
 static void clone_step(World& w) {
     for (u32 i = 0; i < MAX_CLONES; i++) {
         CloneRec& c = w.clone[i];
         if (!c.active) continue;
         if (c.cursor >= c.length) { c.state = 2; continue; }   // finished: zombie idles
         if (w.tasks.frozen) continue;                          // input clock frozen too
+        if ((w.head.flags & WF_LOCKS) && ((c.flags >> 8) & 0xFFu)) continue;  // waiting: consume nothing
         InputLine in;
         in.dir = (u8)(c.pad1 & 0xFFu);
         in.fire = (u8)((c.pad1 >> 8) & 0xFFu);
         c.pad1 = 0;
         c.cursor++;
+        if (w.head.flags & WF_LOCKS) {
+            u32 fire = in.fire & 1u;
+            if (fire && !(c.flags & 1u)) c.flags |= 2u;        // a press: fire up from down
+            c.flags = (c.flags & ~1u) | fire;                  // bit 0: the line's fire bit
+        }
         u32 phase = c.pad0;
         move_actor(w, &c.cur_x, &c.cur_y, &phase, in, false, true);
         c.pad0 = phase;
@@ -198,6 +209,80 @@ static void clone_step(World& w) {
                 break;
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// M3u (D222): the lock step — the Lock Pedestal rules in one fixed order,
+// called from tick() between Step 4 (entities, after the patrol death check)
+// and Step 5, only in a World whose room has pedestals (WF_LOCKS). In any
+// other World tick() writes no byte at all.
+//
+// Order (D222 rule 3):
+//   1. Kitty's fire press (hold[0] == 1 is the press tick) on the pedestal
+//      she stands on: free -> she takes it; hers -> she returns it; a clone's
+//      lock -> nothing (Kitty never waits).
+//   2. Clones in slot order whose consumed line pressed fire (flags bit 1,
+//      cleared here) on the pedestal they stand on: free -> they take it;
+//      theirs -> they return it; anyone else's -> they wait (bits 8..15).
+//   3. Waiters in slot order (the lowest slot wins a freed lock) take a
+//      pedestal that has just become free and resume.
+//   4. The linked doors (D222 rule 1): a mutex gate's holders mirror its
+//      pedestal's state, so the door is solid exactly while its lock is held.
+//
+// A held lock stays held when its holder finishes its recording, dies or idles
+// as a zombie (GDD §5.3: the room then needs Retry). Rewind and Retry restore
+// the whole World, pedestals included; nothing else is needed for them.
+// ---------------------------------------------------------------------------
+static void lock_step(World& w) {
+    // 1. Kitty: a press on the pedestal under her.
+    if (w.player.fire && w.hold[0] == 1) {
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].kind != G_MUTEX) continue;
+            PadRec& p = w.pad[2 + g];
+            if (p.kind != K_PEDESTAL) continue;
+            if (p.x != w.player.cell_x || p.y != w.player.cell_y) continue;
+            if (p.state == 0) p.state = 1;          // free: Kitty takes it
+            else if (p.state == 1) p.state = 0;     // hers: she returns it
+            // held by a clone: nothing (Kitty never waits)
+            break;
+        }
+    }
+    // 2. Clones in slot order: the press their consumed fire line made.
+    for (u32 c = 0; c < MAX_CLONES; c++) {
+        CloneRec& cr = w.clone[c];
+        if (!(cr.flags & 2u)) continue;
+        cr.flags &= ~2u;                            // consumed and cleared here
+        if (!cr.active) continue;                   // died this tick: it takes nothing new
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].kind != G_MUTEX) continue;
+            PadRec& p = w.pad[2 + g];
+            if (p.kind != K_PEDESTAL) continue;
+            if (p.x != cr.cur_x || p.y != cr.cur_y) continue;
+            if (p.state == 0) p.state = 2 + c;      // free: the clone takes it
+            else if (p.state == 2 + c) p.state = 0; // its own: it returns it
+            else cr.flags |= (g + 1) << 8;          // anyone else's: it waits
+            break;
+        }
+    }
+    // 3. Waiters in slot order: a freed pedestal goes to the lowest slot.
+    for (u32 c = 0; c < MAX_CLONES; c++) {
+        CloneRec& cr = w.clone[c];
+        if (!cr.active) continue;
+        u32 wg = (cr.flags >> 8) & 0xFFu;           // gate index + 1; 0 = not waiting
+        if (wg == 0) continue;
+        PadRec& p = w.pad[2 + (wg - 1)];
+        if (p.kind == K_PEDESTAL && p.state == 0) {
+            p.state = 2 + c;                        // the waiter takes the freed lock
+            cr.flags &= ~0xFF00u;                   // and resumes consuming
+        }
+    }
+    // 4. The linked doors: solid exactly while the pedestal is held.
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        if (w.gate[g].kind != G_MUTEX) continue;
+        const PadRec& p = w.pad[2 + g];
+        if (p.kind != K_PEDESTAL) continue;
+        w.gate[g].holders = (p.state != 0) ? 1u : 0u;
     }
 }
 
@@ -240,6 +325,10 @@ void tick(World& w, const InputLine& in) {
             return;
         }
     }
+
+    // Step 4.5: M3u (D222) — the Lock Pedestal rules, only in a World whose
+    // room has pedestals (WF_LOCKS); every other World is untouched here.
+    if (w.head.flags & WF_LOCKS) lock_step(w);
 
     // Step 5: locks/gates/window-depth evaluation. Gate cells stay closed
     // until their verb commits (§5.2); entering a semaphore cell spends one
@@ -333,6 +422,10 @@ u16 verb_commit(World& w, VerbId v, Arg a) {
         if (a >= MAX_GATES) return E_SCHEMA;
         GateRec& g = w.gate[a];
         if (g.kind != G_MUTEX) return E_SCHEMA;
+        // M3u (D222): a linked gate — the one whose pedestal drives its
+        // holders — is claimed and released through the pedestal, never
+        // through the verb. An unlinked gate (like r09's) keeps the old verb.
+        if ((w.head.flags & WF_LOCKS) && w.pad[2 + a].kind == K_PEDESTAL) return E_SCHEMA;
         if (g.holders != 0) return E_SCHEMA;
         g.holders = 1;
         return OK;
@@ -397,4 +490,48 @@ void sim_clone_spawn(World& w, u32 slot, TickId start_tick, u32 length,
 void sim_clone_feed(World& w, u32 slot, const InputLine& in) {
     if (slot >= MAX_CLONES) return;
     w.clone[slot].pad1 = (u32)(in.dir & DIR_MASK) | ((u32)(in.fire & FIRE_BIT) << 8);
+}
+
+// ---------------------------------------------------------------------------
+// M3u (D223): the Lock Pedestal wait-for graph as a pure query. Both are
+// read-only. lock_waits lists every waiting clone in slot order — the edges a
+// renderer round will draw as wait arrows — with waiter/holder in the
+// pedestal-state encoding (1 = Kitty, 2 + c = clone c). lock_deadlock follows
+// each waiting clone to its pedestal's holder, continues while that holder is
+// a clone that is itself waiting, and reports a cycle when the chain returns
+// to the starting clone within 16 steps (MAX_CLONES).
+// ---------------------------------------------------------------------------
+static u32 wait_gate_of(const World& w, u32 slot) {
+    if (!w.clone[slot].active) return 0;            // a dead clone waits for nothing
+    return (w.clone[slot].flags >> 8) & 0xFFu;      // gate index + 1; 0 = not waiting
+}
+
+u32 lock_waits(const World& w, LockWait* out, u32 cap) {
+    u32 n = 0;
+    for (u32 c = 0; c < MAX_CLONES && n < cap; c++) {
+        u32 wg = wait_gate_of(w, c);
+        if (wg == 0) continue;
+        out[n].waiter = 2 + c;
+        out[n].gate = wg - 1;
+        out[n].holder = w.pad[2 + (wg - 1)].state;  // 0 free, 1 Kitty, 2 + holder clone
+        n++;
+    }
+    return n;
+}
+
+bool lock_deadlock(const World& w) {
+    for (u32 s = 0; s < MAX_CLONES; s++) {
+        u32 wg = wait_gate_of(w, s);
+        if (wg == 0) continue;                      // the chain starts at a waiting clone
+        for (u32 step = 0; step < MAX_CLONES; step++) {
+            u32 holder = w.pad[2 + (wg - 1)].state;
+            if (holder <= 1) break;                 // free or Kitty: the chain ends
+            u32 next = holder - 2;                  // the holder is a clone
+            if (next == s) return true;             // a return to the starting clone
+            u32 nwg = wait_gate_of(w, next);
+            if (nwg == 0) break;                    // the holder is not waiting
+            wg = nwg;
+        }
+    }
+    return false;
 }
