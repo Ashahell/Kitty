@@ -1,7 +1,8 @@
-; r33_join_merge — L3/Ch3: JOIN merge. Two join gates, clones merge on arrival.
+; r33_join_merge — L3/Ch3: two join gates in a row. One clone reaches each gate just
+; ahead of Kitty; no second clone is needed.
 ROOM r33_join_merge 14 5 ch3
 SEED 0x33
-PAR 300 4 2
+PAR 162 2 1
 GRID
 ##############
 #....#.......#

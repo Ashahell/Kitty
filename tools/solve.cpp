@@ -601,8 +601,8 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
         c.cur[c.cur_len].arg = args[i];
         // D229: a macro records nothing, so the child keeps this level's threads.
         // Without the copy it would read whatever a sibling fork edge left there.
-        // Lock rooms only: the same fix elsewhere moves r22's minimum (M3v).
-        if (g_lock_room) std::memcpy(c.thr[c.cur_len + 1], c.thr[c.cur_len], sizeof c.thr[0]);
+        // r22_fork_puzzle and r33_join_merge miss their one-fork minimum without it.
+        std::memcpy(c.thr[c.cur_len + 1], c.thr[c.cur_len], sizeof c.thr[0]);
         c.cur_len++;
         walk(c, next, cost + mcost, verbs + mverbs);
         c.cur_len--;

@@ -1,7 +1,8 @@
-; r22_fork_puzzle — L2/Ch2: FORK puzzle. Two forks needed to reach the exit.
+; r22_fork_puzzle — L2/Ch2: FORK puzzle. One recorded thread opens both gates in turn:
+; the clone walks a step ahead of Kitty.
 ROOM r22_fork_puzzle 14 5 ch2
 SEED 0x22
-PAR 180 4 2
+PAR 154 2 1
 GRID
 ##############
 #....#.......#
