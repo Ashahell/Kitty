@@ -10,6 +10,7 @@
 #include "audio_internal.h"
 #include "bench_internal.h"
 #include "m0_scene.h"
+#include "assets.h"
 #include "splash.h"
 #include "look.h"
 #include "settings.h"
@@ -55,6 +56,7 @@ struct Opts {
     bool menu_open;        // M3o D191: start with the settings menu open (render/test hook)
     const char* seq;         // M3q: play a .kseq cutscene (demo/test hook)
     const char* splash;      // M3r D208: a .ksplash boot splash to show before the game, or 0
+    const char* skin;        // M3s D214: a .kskin skin package to draw the kitties from, or 0
 };
 
 static void usage(void) {
@@ -62,7 +64,7 @@ static void usage(void) {
                   "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] "
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
-                  "[--plant-loader-fail] [--menu-open] [--splash FILE]");
+                  "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -176,6 +178,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             strcmp(a, "--out") == 0 || strcmp(a, "--spv") == 0 || strcmp(a, "--music") == 0 ||
             strcmp(a, "--look") == 0 || strcmp(a, "--palette") == 0 ||
             strcmp(a, "--splash") == 0 ||   // M3r D208
+            strcmp(a, "--skin") == 0 ||     // M3s D214
             strcmp(a, "--plant-pal-shift") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             const char* v = argv[++i];
@@ -188,6 +191,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             else if (strcmp(a, "--look") == 0) o.look = v;
             else if (strcmp(a, "--palette") == 0) o.palette = v;
             else if (strcmp(a, "--splash") == 0) o.splash = v;   // M3r D208
+            else if (strcmp(a, "--skin") == 0) o.skin = v;       // M3s D214
             else o.pal_shift = atoi(v);
             continue;
         }
@@ -201,7 +205,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
          * profile sizes: refuse --look here rather than ignore it silently.
          * D157: the probe fills its own uniform with the built-in palette
          * too, so --palette goes the same way. */
-        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette || o.menu_open || o.seq || o.splash) { usage(); return 2; }
+        if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette || o.menu_open || o.seq || o.splash || o.skin) { usage(); return 2; }
     } else {
         if ((!o.headless && !o.windowed) || (o.headless && o.windowed)) { usage(); return 2; }
     }
@@ -754,8 +758,31 @@ struct LookLoad { LookProfile p; RenderLook lk; };
         }
     }
 
+    // M3s D214: --skin FILE: read it, load it into the pending slot, queue it
+    // for the room load and make it current with the scene build below (the
+    // scene build is the room load). A read failure logs one skin_bad line
+    // with reason=read, a load failure one with the loader's reason, and the
+    // run goes on with the placeholder (rc unchanged); without --skin nothing
+    // is logged and the placeholder is used.
+    if (o.skin) {
+        Buf kbuf;
+        if (!pl_read_file(plat, o.skin, &kbuf)) {
+            LOGF(plat, "skin_bad path=%s reason=read", o.skin);
+        } else {
+            AsErr e = as_load(as_instance(), (const u8*)kbuf.data, kbuf.n);
+            if (e != AS_OK) {
+                LOGF(plat, "skin_bad path=%s reason=%s", o.skin, as_err_name(e));
+            } else {
+                as_skin_swap(as_instance());
+                as_room_load(as_instance());
+                LOGF(plat, "skin name=%s meshes=%u",
+                     as_skin_name(as_instance()), as_mesh_count(as_instance()));
+            }
+        }
+    }
+
     RScene scene;
-    m0_scene_build(plat_alloc_fn(plat), &scene);
+    m0_scene_build(plat_alloc_fn(plat), &scene, as_instance());
     m0_scene_animate(&scene, 0);
     r_set_scene(*r, &scene);
     LOGF(plat, "room_tris=%u kitty_tris=%u kitties=6", m0_room_tris(), m0_kitty_tris());

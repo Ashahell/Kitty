@@ -52,6 +52,9 @@ INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
 INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
+# M3s (D212): the skin packer joins the tools (additive; the rule below links
+# it with the assets loader and the placeholder).
+TOOLS += build/tools/kitty-skin
 
 # M3q: tools objects needed by the engine (seq parser, room parser)
 TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o build/tools/obj/solve.o build/tools/obj/goalfield.o build/tools/obj/hub_parse.o
@@ -62,6 +65,8 @@ TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/t
 # M3r (D209): the splash test joins the suite list (additive; the test target's
 # loop below carries it the same way).
 TESTS += build/tests/t-splash
+# M3s (D215): the assets test joins the suite list the same way.
+TESTS += build/tests/t-assets
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -152,6 +157,13 @@ build/linux/obj/look/%.o: src/look/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3s (D210/D211): the assets module (the .kskin loader and the built-in
+# "Process 1" placeholder). Pure data: no platform object, no Vulkan — the
+# same deterministic-core flags as look.
+build/linux/obj/assets/%.o: src/assets/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 # M3n (D183): the settings module. ENGINE_SRC finds both of its TUs, so the
 # engine links settings.o (the pure parse) and settings_env.o (the one reader
 # of the variables, through pl_env_get). Same deterministic-core flags as look.
@@ -238,6 +250,11 @@ build/linux-debug/obj/seq/%.o: src/seq/%.cpp
 
 # M3f (D149): the look module, linux-debug variant.
 build/linux-debug/obj/look/%.o: src/look/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3s (D210/D211): the assets module, linux-debug variant.
+build/linux-debug/obj/assets/%.o: src/assets/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -371,6 +388,11 @@ build/aros/obj/look/%.o: src/look/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
+# M3s (D210/D211): the assets module, AROS variant.
+build/aros/obj/assets/%.o: src/assets/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
 # M3n (D183): the settings module, AROS variant. settings_env.cpp is the one
 # TU that reads a variable: it calls pl_env_get, which on AROS is GetVar.
 build/aros/obj/settings/%.o: src/settings/%.cpp | aros-precheck
@@ -460,6 +482,11 @@ build/aros-debug/obj/seq/%.o: src/seq/%.cpp | aros-precheck
 
 # M3f (D149): the look module, aros-debug variant.
 build/aros-debug/obj/look/%.o: src/look/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
+
+# M3s (D210/D211): the assets module, AROS variant.
+build/aros-debug/obj/assets/%.o: src/assets/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_SIM) -fwrapv -MMD -MP -c $< -o $@
 
@@ -652,6 +679,24 @@ build/tests/t-splash: build/tests/t-splash.o build/tests/obj/splash.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M3s (D215): the assets test links assets.o and placeholder.o — no platform
+# object, no Vulkan: the .kskin loader and the placeholder are pure data.
+build/tests/obj/assets.o: src/assets/assets.cpp src/include/assets.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/placeholder.o: src/assets/placeholder.cpp src/include/assets.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-assets.o: tests/t-assets.cpp src/include/assets.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
+
+build/tests/t-assets: build/tests/t-assets.o build/tests/obj/assets.o build/tests/obj/placeholder.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3h (D156): the .kpal grammar object and the kitty-pal tool, in
 # kitty-look's shape (pl_write_file through the platform object, the parser,
 # and the look module the record and its checks live in).
@@ -791,7 +836,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1267,6 +1312,17 @@ build/tools/kitty-pal: build/tools/obj/kitty-pal.o build/tools/obj/pal_parse.o \
 	@mkdir -p $(dir $@)
 	g++ $^ -o $@ $(LIBS) -Wl,--as-needed
 
+# M3s (D212): kitty-skin writes the built-in placeholder as a .kskin package
+# and its --tall test variant. Host tool only: it links the assets loader and
+# the placeholder objects (in kitty-look's shape), nothing else.
+build/tools/obj/kitty-skin.o: tools/kitty-skin.cpp src/include/assets.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -Wall -Wextra -Werror -Itools $(INC_SIM) -c $< -o $@
+
+build/tools/kitty-skin: build/tools/obj/kitty-skin.o build/tests/obj/assets.o build/tests/obj/placeholder.o
+	@mkdir -p $(dir $@)
+	g++ $^ -o $@
+
 # The compiled look profiles the engine loads (D151/D152): `make linux` depends
 # on them, so a fresh tree renders with the profiles it ships.
 build/look/%.lookbin: data/look/%.klook build/tools/kitty-look
@@ -1414,6 +1470,21 @@ test-ubsan:
 	    -c tests/t-splash.cpp -o build/tests-ubsan/t-splash.o
 	g++ build/tests-ubsan/t-splash.o build/tests-ubsan/obj/splash.o -o build/tests-ubsan/t-splash \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3s (D215): the assets loader and the placeholder under UBSan — pure
+	# data, so they link with no platform object and no Vulkan, and the test
+	# runs right here (the run lines below stay as they are).
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/assets/assets.cpp \
+	    -o build/tests-ubsan/obj/assets.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/assets/placeholder.cpp \
+	    -o build/tests-ubsan/obj/placeholder.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
+	    -c tests/t-assets.cpp -o build/tests-ubsan/t-assets.o
+	g++ build/tests-ubsan/t-assets.o build/tests-ubsan/obj/assets.o build/tests-ubsan/obj/placeholder.o \
+	    -o build/tests-ubsan/t-assets \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	build/tests-ubsan/t-assets
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
 	build/tests-ubsan/t-flowfield

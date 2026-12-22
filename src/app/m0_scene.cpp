@@ -2,6 +2,7 @@
 #include "platform.h"
 #include "render_internal.h"
 #include "m0_scene.h"
+#include "assets.h"
 
 static const u8 kFace[6][4] = {
     { 0, 1, 3, 2 },
@@ -101,54 +102,9 @@ static void quad_ui(RScene& s, float x0, float x1, float y0, float y1, u8 pal) {
     idx3(s, base, (u16)(base + 2), (u16)(base + 3));
 }
 
-static void cat(RScene& s, float cx, float cy, u8 pal, int variant) {
-    float body_a[6] = { cx - 0.35f, cy - 0.25f, 0.30f, cx + 0.35f, cy + 0.25f, 0.90f };
-    float head_a[6] = { cx - 0.25f, cy - 0.20f, 0.90f, cx + 0.25f, cy + 0.20f, 1.30f };
-    float ear_a[6] = { cx - 0.20f, cy - 0.12f, 1.30f, cx - 0.06f, cy + 0.02f, 1.52f };
-    float ear_b[6] = { cx + 0.06f, cy - 0.12f, 1.30f, cx + 0.20f, cy + 0.02f, 1.52f };
-    float tail_a[6] = { cx + 0.30f, cy + 0.10f, 0.55f, cx + 0.62f, cy + 0.30f, 0.80f };
-    float leg0[6] = { cx - 0.30f, cy - 0.20f, 0.00f, cx - 0.10f, cy - 0.02f, 0.32f };
-    float leg1[6] = { cx + 0.10f, cy - 0.20f, 0.00f, cx + 0.30f, cy - 0.02f, 0.32f };
-    float leg2[6] = { cx - 0.30f, cy + 0.02f, 0.00f, cx - 0.10f, cy + 0.20f, 0.32f };
-    float leg3[6] = { cx + 0.10f, cy + 0.02f, 0.00f, cx + 0.30f, cy + 0.20f, 0.32f };
-
-    float body_b[6], head_b[6], ear_ab[6], ear_bb[6], tail_b[6];
-    memcpy(body_b, body_a, sizeof body_b);
-    memcpy(head_b, head_a, sizeof head_b);
-    memcpy(ear_ab, ear_a, sizeof ear_ab);
-    memcpy(ear_bb, ear_b, sizeof ear_bb);
-    memcpy(tail_b, tail_a, sizeof tail_b);
-    body_b[5] += 0.10f;
-    head_b[2] += 0.10f;
-    head_b[5] += 0.14f;
-    head_b[0] -= 0.05f;
-    head_b[3] -= 0.05f;
-    ear_ab[2] += 0.24f;
-    ear_ab[5] += 0.22f;
-    ear_bb[2] += 0.24f;
-    ear_bb[5] += 0.22f;
-    tail_b[2] += 0.26f;
-    tail_b[4] += 0.24f;
-    tail_b[5] += 0.30f;
-
-    if (variant) {
-        leg0[4] += 0.10f;
-        leg1[4] -= 0.10f;
-        leg2[4] += 0.08f;
-        leg3[4] -= 0.08f;
-    }
-
-    box(s, body_a, body_b, pal);
-    box(s, head_a, head_b, pal);
-    box(s, ear_a, ear_ab, (u8)(pal + 1));
-    box(s, ear_b, ear_bb, (u8)(pal + 1));
-    box(s, tail_a, tail_b, (u8)(pal + 1));
-    box(s, leg0, leg0, pal);
-    box(s, leg1, leg1, pal);
-    box(s, leg2, leg2, pal);
-    box(s, leg3, leg3, pal);
-}
-
+// M3s D211: cat() is gone — its geometry moved to src/assets/placeholder.cpp
+// as the built-in "Process 1" skin, and the kitty loop below draws the kitties
+// from whichever skin is loaded.
 static void draw_rec(RScene& s, u8 pipe, u32 key, u32 first, u32 count, float w, float alpha) {
     if (s.ndraw >= 64) return;
     RDraw& d = s.draws[s.ndraw++];
@@ -161,7 +117,7 @@ static void draw_rec(RScene& s, u8 pipe, u32 key, u32 first, u32 count, float w,
     d.alpha = alpha;
 }
 
-void m0_scene_build(Alloc a, RScene* s) {
+void m0_scene_build(Alloc a, RScene* s, Assets& as) {
     memset(s, 0, sizeof *s);
     s->capv = 20000;
     s->capi = 65536;
@@ -217,8 +173,23 @@ void m0_scene_build(Alloc a, RScene* s) {
     };
     static const u8 catPal[6] = { 4, 4, 4, 4, 4, 5 };
     for (u32 i = 0; i < 6; i++) {
+        // M3s D213: the kitty comes from the loaded skin (the built-in
+        // "Process 1" placeholder until one is current): mesh (i & 1) ? 2 : 1,
+        // its vertices built at the origin and translated by the kitty's
+        // position. A mesh that would overflow the scene, or a missing mesh,
+        // skips that kitty — no crash, the other five still draw.
+        const AsMesh* m = as_get(as, (i & 1u) ? 2 : 1);
+        if (!m || s->nv + m->nv > s->capv || s->ni + m->ni > s->capi) continue;
         u32 first = s->ni;
-        cat(*s, catPos[i][0], catPos[i][1], catPal[i], (int)(i & 1u));
+        u16 base = (u16)s->nv;
+        for (u32 k = 0; k < m->nv; k++) {
+            const AsVert& a = m->v[k];
+            vtx(*s, a.p[0] + catPos[i][0], a.p[1] + catPos[i][1], a.p[2],
+                    a.q[0] + catPos[i][0], a.q[1] + catPos[i][1], a.q[2],
+                    (u8)(catPal[i] + a.pal_off), a.shade, a.uv[0], a.uv[1]);
+        }
+        for (u32 k = 0; k + 2 < m->ni; k += 3)
+            idx3(*s, (u16)(base + m->idx[k]), (u16)(base + m->idx[k + 1]), (u16)(base + m->idx[k + 2]));
         u32 key = (u32)((catPos[i][0] + catPos[i][1]) * 100.0f);
         draw_rec(*s, i == 5 ? PIPE_DITHER : PIPE_FLAT, key, first, s->ni - first, 0.0f, i == 5 ? 0.5f : 1.0f);
         s->draws[s->ndraw - 1].pad[0] = (u8)(i + 1u);
