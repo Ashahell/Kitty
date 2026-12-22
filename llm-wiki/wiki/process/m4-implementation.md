@@ -287,3 +287,5 @@ See [the decision](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md).
 > "Linked door opens"; r24 and r25 came back as r24_lock and r25_two_locks, r35_sema stays
 > pending. See [M3 implementation status](m3-implementation.md) and the
 > [prompt](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md).
+> Clones cannot use the pedestals in play until M3v lands; M3v also found a one-fork shortcut in
+> r22_fork_puzzle ([M3v](m3-implementation.md)).
