@@ -283,7 +283,7 @@ matches `bf68cca` again, all 72 HASH lines match `bf68cca`, and `r24_mutex`, `r2
 See [the decision](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md).
 
 > **Status: Outdated** (2026-12-22)
-> The MUTEX round is dispatched as M3u with the owner's rules "Fire takes, fire returns" and
-> "Linked door opens"; r24 and r25 come back as r24_lock and r25_two_locks, r35_sema stays
+> The MUTEX round landed as M3u (`27265b6`) with the owner's rules "Fire takes, fire returns" and
+> "Linked door opens"; r24 and r25 came back as r24_lock and r25_two_locks, r35_sema stays
 > pending. See [M3 implementation status](m3-implementation.md) and the
 > [prompt](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md).
