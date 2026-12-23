@@ -212,6 +212,128 @@ static void load_lock_room(Session& s, RoomBin* bin) {
     session_load_room(s, *bin);
 }
 
+// --- live play (M3z, D244..D247): rooms played from key lines alone ---------
+static Session g_ps;
+static RoomBin g_pbin;
+
+// Feed "dirs[!]*count" words: dirs of NESW or -, ! = fire down.
+static void feed(Session& s, const char* keys) {
+    for (const char* c = keys; *c;) {
+        InputLine l;
+        std::memset(&l, 0, sizeof l);
+        for (; *c != '*'; c++) {
+            if (*c == 'N') l.dir |= DIR_N;
+            if (*c == 'E') l.dir |= DIR_E;
+            if (*c == 'S') l.dir |= DIR_S;
+            if (*c == 'W') l.dir |= DIR_W;
+            if (*c == '!') l.fire = 1;
+        }
+        int n = 0;
+        for (c++; *c >= '0' && *c <= '9'; c++) n = n * 10 + (*c - '0');
+        while (*c == ' ') c++;
+        while (n-- > 0) session_tick_line(s, l);
+    }
+}
+
+static Session& play(const char* room, const char* keys, u32 on) {
+    char path[96];
+    std::snprintf(path, sizeof path, "tests/rooms/%s.room", room);
+    session_init(g_ps);
+    g_ps.play = on;
+    load_room(g_ps, path, &g_pbin);
+    feed(g_ps, keys);
+    return g_ps;
+}
+
+static void test_play_wins() {
+    static const struct { const char* room; const char* keys; } k[] = {
+        { "r03_block",       "E*16 -!*1 E*24" },
+        { "r06_forbid",      "-*15 E*8 -!*25 E!*32 N!*16 E!*32" },
+        { "r09_mutex",       "E*16 -!*1 E*24" },
+        { "r10_requester",   "E*24 -*1 E*1 -!*1 E*32" },
+        { "r11_forbid_long", "-!*25 E!*40 N!*16 E!*48" },
+        { "r12_mixed",       "E*32 -*1 E*1 -!*1 E*24 -!*1 E*16" },
+    };
+    for (const auto& c : k) {
+        char what[96];
+        std::snprintf(what, sizeof what, "%s is not won by keys with play off", c.room);
+        check(!play(c.room, c.keys, 0).world.player.win, what);
+        std::snprintf(what, sizeof what, "%s is won by keys alone", c.room);
+        check(play(c.room, c.keys, 1).world.player.win, what);
+        hash_case(c.room, g_ps.world);
+    }
+}
+
+static void test_play_fire() {
+    check(play("r01_corridor", "-!*1", 1).world.player.jump_timer != 0, "D245: a tap jumps");
+    check(play("r01_corridor", "-!*1", 0).world.player.jump_timer == 0, "D244: play off, no jump");
+    check(!play("r01_corridor", "-!*24", 1).world.tasks.frozen, "D245: 24 ticks do not freeze");
+    check(play("r01_corridor", "-!*25", 1).world.tasks.frozen == 1, "D245: 25 ticks freeze");
+    check(!play("r01_corridor", "-!*30 -*1", 1).world.tasks.frozen, "D245: letting go thaws");
+    check(!play("r01_corridor", "-!*60", 0).world.tasks.frozen, "D244: play off, no freeze");
+
+    play("r09_mutex", "E*16 -!*1", 1);
+    check(g_ps.world.gate[0].holders == 1 && g_ps.world.player.jump_timer == 0,
+          "D245: a press beside a mutex door claims it and does not jump");
+    feed(g_ps, "-!*40");
+    check(!g_ps.world.tasks.frozen, "D245: the claiming press, held on, does not freeze");
+
+    play("r24_lock", "E*8 -!*1", 1);
+    check(g_ps.world.pad[2].state != 0 && g_ps.world.player.jump_timer == 0,
+          "D245: a press on a pedestal takes the lock and does not jump");
+    play("r24_lock", "E*16 -!*1", 1);                 // (3,1), beside the pedestal's door
+    check(g_ps.world.gate[0].holders == 0 && g_ps.world.player.jump_timer != 0,
+          "D245: a pedestal's door is not claimed by hand: the press jumps");
+
+    play("r21_fork_intro", "-!*1", 1);
+    check(g_ps.world.player.jump_timer == 0, "D244: no jump in a forkjoin room");
+    feed(g_ps, "-!*40");
+    check(!g_ps.world.tasks.frozen, "D244: no Forbid in a forkjoin room");
+}
+
+static void test_play_dialog() {
+    const char* R = "r10_requester";
+    play(R, "E*24", 1);
+    check(g_ps.req_open == 1 && g_ps.req_sel == 0 && !g_ps.retry, "D246: the dialog opens on Retry");
+    check(play(R, "E*24", 0).req_open == 0, "D244: play off, no dialog");
+    play(R, "E*23 E!*1", 1);
+    check(g_ps.req_open == 1 && !g_ps.retry, "D246: a press on the opening tick confirms nothing");
+    play(R, "E*16 E!*10", 1);
+    check(g_ps.req_open == 1 && !g_ps.retry, "D246: a fire held into the door confirms nothing");
+    play(R, "E*30", 1);
+    check(g_ps.req_sel == 0, "D246: a held direction moves nothing");
+    feed(g_ps, "-*1 E*1");
+    check(g_ps.req_sel == 1, "D246: right selects Cancel");
+    feed(g_ps, "W*1");
+    check(g_ps.req_sel == 0, "D246: left selects Retry");
+    feed(g_ps, "-!*1");
+    check(g_ps.retry == 1 && !(g_ps.world.req[0].state & REQ_RESOLVED),
+          "D246: fire on Retry asks for a restart and leaves the door unresolved");
+    play(R, "E*24 -*1 E*1 -!*1", 1);
+    check(!g_ps.req_open && !g_ps.retry && (g_ps.world.req[0].state & REQ_RESOLVED),
+          "D246: fire on Cancel resolves the door and closes the dialog");
+    check(g_ps.world.player.jump_timer == 0, "D246: the confirming press does not jump");
+    feed(g_ps, "-!*40");
+    check(!g_ps.world.tasks.frozen, "D246: the confirming press, held on, does not freeze");
+    feed(g_ps, "-*1 W*40");
+    check(g_ps.world.player.cell_x == 3, "D248: Cancel closed the corridor behind her");
+}
+
+static void test_play_restart() {
+    play("r10_requester", "E*24 -*1 E!*1", 1);
+    session_restart(g_ps, g_pbin);
+    check(g_ps.play == 1 && g_ps.world.head.tick == 0 && !g_ps.retry && !g_ps.req_open,
+          "D247: restart starts the room again and keeps live play");
+    check(g_ps.in.fire == 1 && (g_ps.in.dir & DIR_E), "D247: the keys that are down stay down");
+    feed(g_ps, "-!*40");
+    check(!g_ps.world.tasks.frozen && g_ps.world.player.jump_timer == 0,
+          "D247: a press held across a restart does nothing");
+    feed(g_ps, "-*1 -!*1");
+    check(g_ps.world.player.jump_timer != 0, "D247: the next press works again");
+    session_init(g_ps);
+    check(g_ps.play == 0, "D244: live play is off after session_init");
+}
+
 int main() {
     // --- the arena is wired and zeroed --------------------------------------
     {
@@ -818,6 +940,11 @@ int main() {
         check(s.joins == 1, "the press produced the join");
         check(s.world.clone[0].active == 1, "the clone spawned");
     }
+
+    test_play_wins();
+    test_play_fire();
+    test_play_dialog();
+    test_play_restart();
 
     std::printf("t-session checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-session\n"); return 1; }

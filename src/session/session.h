@@ -30,10 +30,18 @@ struct Session {
     u32       rec_armed;              // fire was up since the recording opened
     u32       rec_hold;               // the record's trailing run of fire lines
     u32       fire_spent;             // the hold that ended a recording is still down
+    // M3z (D244..D246): live play. Off after session_init: a replay's log carries its verbs.
+    u32       play;                   // 1 = the gestures below commit verbs
+    u32       prev_dir;               // the last line's directions (the dialog's edges)
+    u32       req_open;               // 1 + the requester whose dialog shows, 0 = none
+    u32       req_sel;                // 0 = Retry, 1 = Cancel
+    u32       retry;                  // the player chose Retry: the engine starts the room again
 };
 
 void session_init(Session& s);
 void session_load_room(Session& s, const RoomBin& r);
+// M3z (D247): start the room again, keeping live play and the keys that are down.
+void session_restart(Session& s, const RoomBin& r);
 bool session_poll(Session& s, PlatEvents* pe);
 void session_tick(Session& s);
 // D132: the smallest additive seam for a replay — one entry that hands

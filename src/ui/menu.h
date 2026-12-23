@@ -66,3 +66,7 @@ bool menu_key(MenuState& m, Settings& s, u8 plk, u8* field);
 // builds the same panel so the layout is deterministic and testable either
 // way. The frame is clamped to UI_QUAD_MAX quads.
 void menu_frame(const MenuState& m, const Settings& s, UiFrame* out);
+
+// M3z (D246): add the requester dialog to a frame that holds rects only.
+constexpr u32 REQ_QUADS = 32;
+void requester_frame(u32 sel, UiFrame* out);

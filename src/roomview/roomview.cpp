@@ -131,6 +131,7 @@ void draw_border(RoomView& v, u32 w, u32 h, bool recording) {
     if (v.w.player.win) pal = 6;
     else if (v.w.player.lose) pal = 14;
     else if (recording) pal = 5;
+    else if (v.w.tasks.frozen) pal = 11;
     else return;
     float rx0 = (float)v.ox - 4.0f;
     float rx1 = (float)(v.ox + w * v.cell) + 4.0f;

@@ -24,7 +24,7 @@ RAM:kitty/t-input >RAM:kitty/out/hash_t-input.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-input.txt
 RAM:kitty/t-level >RAM:kitty/out/hash_t-level.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-level.txt
-RAM:kitty/kitty-hash RAM:kitty/all_verbs.bin RAM:kitty/all_verbs.krpl --verbs --name all_verbs --check 0d29daae7a7463c1 >RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/all_verbs.bin RAM:kitty/all_verbs.krpl --verbs --name all_verbs --check 2b2c120e7b4ae2e6 >RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_all_verbs.txt
 RAM:kitty/kitty-hash RAM:kitty/long_walk.bin RAM:kitty/long_walk.krpl --verbs --name long_walk --check 06fbbeb491b7e4a5 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_long_walk.txt
@@ -46,12 +46,30 @@ RAM:kitty/kitty-hash RAM:kitty/r08_sema_series.bin RAM:kitty/r08_sema_series.krp
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r08_sema_series.txt
 RAM:kitty/kitty-hash RAM:kitty/r09_mutex.bin RAM:kitty/r09_mutex.krpl --verbs --name r09_mutex --check 0080ac6bc2eef647 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r09_mutex.txt
-RAM:kitty/kitty-hash RAM:kitty/r10_requester.bin RAM:kitty/r10_requester.krpl --verbs --name r10_requester --check c53d87ee0f37c6d5 >>RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/r10_requester.bin RAM:kitty/r10_requester.krpl --verbs --name r10_requester --check 06ccac3066d6b7ba >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r10_requester.txt
 RAM:kitty/kitty-hash RAM:kitty/r11_forbid_long.bin RAM:kitty/r11_forbid_long.krpl --verbs --name r11_forbid_long --check d025a82e39e81e0f >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r11_forbid_long.txt
-RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check 4cdf0070ee87f134 >>RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check e593501ff042ac53 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r12_mixed.txt
+RAM:kitty/kitty-hash RAM:kitty/r21_fork_intro.bin RAM:kitty/r21_fork_intro.krpl --session --name r21_fork_intro --check 7e25ea8b10d4a8b4 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r21_fork_intro.txt
+RAM:kitty/kitty-hash RAM:kitty/r22_fork_puzzle.bin RAM:kitty/r22_fork_puzzle.krpl --session --name r22_fork_puzzle --check e7e88b40b66223b0 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r22_fork_puzzle.txt
+RAM:kitty/kitty-hash RAM:kitty/r23_fork_timing.bin RAM:kitty/r23_fork_timing.krpl --session --name r23_fork_timing --check 711ad364b679a62f >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r23_fork_timing.txt
+RAM:kitty/kitty-hash RAM:kitty/r24_lock.bin RAM:kitty/r24_lock.krpl --verbs --name r24_lock --check eb7bd71833f3e335 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r24_lock.txt
+RAM:kitty/kitty-hash RAM:kitty/r25_two_locks.bin RAM:kitty/r25_two_locks.krpl --verbs --name r25_two_locks --check 684c1e8fc1e1feb4 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r25_two_locks.txt
+RAM:kitty/kitty-hash RAM:kitty/r26_clone_lock.bin RAM:kitty/r26_clone_lock.krpl --session --name r26_clone_lock --check 30552caba3ba59da >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r26_clone_lock.txt
+RAM:kitty/kitty-hash RAM:kitty/r31_join_intro.bin RAM:kitty/r31_join_intro.krpl --session --name r31_join_intro --check 1339995f7d9a36e3 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r31_join_intro.txt
+RAM:kitty/kitty-hash RAM:kitty/r32_join_wait.bin RAM:kitty/r32_join_wait.krpl --session --name r32_join_wait --check 33f37a8d285e78c2 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r32_join_wait.txt
+RAM:kitty/kitty-hash RAM:kitty/r33_join_merge.bin RAM:kitty/r33_join_merge.krpl --session --name r33_join_merge --check eab5864e3da5ed75 >>RAM:kitty/out/hash_kitty-hash.txt
+Echo "rc=$RC" >RAM:kitty/out/rc_h2_r33_join_merge.txt
 RAM:kitty/kitty-hash RAM:kitty/r43_forkjoin.bin RAM:kitty/r43_forkjoin.krpl --session --name r43_forkjoin --check 31f3cd4ca0b63db7 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r43_forkjoin.txt
 RAM:kitty/kitty-hash RAM:kitty/r06_forbid.bin RAM:kitty/flip.krpl --verbs --check 8b23ab80dfe42602 >>RAM:kitty/out/hash_kitty-hash.txt

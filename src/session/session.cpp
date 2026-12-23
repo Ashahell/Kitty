@@ -26,6 +26,7 @@
 //            in_pie's choice; E (0) rewinds. The pie's depth and thread choices
 //            are Ch3 content (D128, out of scope).
 #include "session.h"
+#include "flowfield.h"   // gate_at
 #include <cstring>
 
 // The fork gesture needs a forkjoin gate in the room (the Fork Pad).
@@ -70,6 +71,80 @@ void session_load_room(Session& s, const RoomBin& r) {
     s.rec_armed = 0;
     s.rec_hold = 0;
     s.fire_spent = 0;
+    s.prev_dir = 0;
+    s.req_open = 0;
+    s.req_sel = 0;
+    s.retry = 0;
+}
+
+void session_restart(Session& s, const RoomBin& r) {
+    u32 play = s.play, dir = s.in.dir, fire = s.in.fire & FIRE_BIT;
+    session_init(s);
+    session_load_room(s, r);
+    s.play = play;
+    s.in.dir = dir;
+    s.in.fire = fire;
+    s.prev_dir = dir;
+    s.prev_fire = fire;                               // a press held across it is spent
+    s.fire_spent = fire;
+}
+
+static u32 dialog_at(const World& w) {                // 1 + the open requester under Kitty
+    for (u32 i = 0; i < MAX_REQUESTERS; i++) {
+        const RequesterRec& q = w.req[i];
+        if (q.id != 0 && q.x == w.player.cell_x && q.y == w.player.cell_y &&
+            (q.state & REQ_OPEN) && !(q.state & REQ_RESOLVED)) return i + 1;
+    }
+    return 0;
+}
+
+static bool on_pedestal(const World& w) {
+    for (u32 i = 2; i < 10; i++) {
+        const PadRec& p = w.pad[i];
+        if (p.kind == K_PEDESTAL && p.x == w.player.cell_x && p.y == w.player.cell_y) return true;
+    }
+    return false;
+}
+
+static u32 mutex_beside(const World& w) {             // a free, unlinked mutex door N, E, S or W
+    static const i32 dx[4] = { 0, 1, 0, -1 };
+    static const i32 dy[4] = { -1, 0, 1, 0 };
+    for (u32 d = 0; d < 4; d++) {
+        u32 g = gate_at(w, (u32)((i32)w.player.cell_x + dx[d]), (u32)((i32)w.player.cell_y + dy[d]));
+        if (g < MAX_GATES && w.gate[g].kind == G_MUTEX && w.gate[g].holders == 0 &&
+            w.pad[2 + g].kind != K_PEDESTAL) return g;
+    }
+    return MAX_GATES;
+}
+
+static void play_gestures(Session& s, u32 dir, bool press) {
+    World& w = s.world;
+    if (w.player.win || w.player.lose) return;
+    u32 was = s.req_open;
+    s.req_open = dialog_at(w);
+    if (s.req_open) {
+        if (s.req_open != was) { s.req_sel = 0; if (s.in.fire) s.fire_spent = 1; return; }
+        u32 hit = dir & ~s.prev_dir;
+        if (hit & DIR_W) s.req_sel = 0;
+        if (hit & DIR_E) s.req_sel = 1;
+        if (press) {
+            s.fire_spent = 1;
+            if (s.req_sel == 0) { s.retry = 1; return; }
+            verb_commit(w, V_REQUESTER_CANCEL, s.req_open - 1);
+            s.req_open = 0;
+        }
+        return;
+    }
+    if (press) {
+        if (on_pedestal(w)) return;                   // the lock step took the press
+        u32 g = mutex_beside(w);
+        if (g < MAX_GATES) { verb_commit(w, V_MUTEX_CLAIM, g); s.fire_spent = 1; }
+        else verb_commit(w, V_JUMP, 0);
+        return;
+    }
+    if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent && !w.tasks.frozen) {
+        verb_commit(w, V_FORBID_HOLD, 0);
+    }
 }
 
 bool session_poll(Session& s, PlatEvents* pe) {
@@ -258,7 +333,10 @@ void session_tick(Session& s) {
     if (s.ring.period && s.world.head.tick % s.ring.period == 0) {
         keyframe(s.ring, s.world);
     }
+    bool press = fire_now && !s.prev_fire;
     s.prev_fire = fire_now;
+    if (s.play && !room_has_forkjoin(s.world)) play_gestures(s, line.dir, press);
+    s.prev_dir = line.dir;
 
     // The fork gesture's boundary: the hold's 25th tick has ticked, the verb
     // commits here and the recording opens. D227 rule 5: not while the hold

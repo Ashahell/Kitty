@@ -335,6 +335,7 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
         menu_frame(*menu, *set, &uf);
         r_append_ui(r, uf);
     } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
+        if (sess.req_open) requester_frame(sess.req_sel, &uf);
         r_append_ui(r, uf);
     }
     UIRects ui;
@@ -348,6 +349,7 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
 // session_tick_line, then verb_commit when its verb is not 0 — the record
 // form kitty-hash --session replays. After the last record, or after a win
 // or a loss, the replay steps no more. Without a log it is session_tick.
+static void room_reset(RunArgs& a);
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
     if (a.room_log) {
@@ -361,6 +363,7 @@ static void room_step(RunArgs& a) {
         if (rec[2]) verb_commit(s.world, (VerbId)rec[2], rec[3]);
     } else {
         session_tick(s);
+        if (s.retry) room_reset(a);
     }
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
 }
@@ -371,8 +374,7 @@ static void room_step(RunArgs& a) {
 // keeps dropping the key, so the session never sees it.
 static void room_reset(RunArgs& a) {
     Session& s = *a.session;
-    session_init(s);
-    session_load_room(s, *a.room_bin);
+    session_restart(s, *a.room_bin);
     a.ghost->on = false;
     a.room_done = false;
     a.retry_n++;
@@ -897,7 +899,9 @@ struct EngineState {
         }
         room_compile(es->ssrc, &es->srb, 0);
         session_load_room(sess, es->srb);
-        if (room_quads_max(sess.world, es->ssrc.w, es->ssrc.h) > UI_QUAD_MAX) {
+        sess.play = o.room_log ? 0u : 1u;
+        u32 dialog = sess.world.req[0].id != 0 ? REQ_QUADS : 0u;
+        if (room_quads_max(sess.world, es->ssrc.w, es->ssrc.h) + dialog > UI_QUAD_MAX) {
             LOGF(plat, "room_refused path=%s reason=quads", o.room);
             pl_shutdown(plat, 2);
             return 2;

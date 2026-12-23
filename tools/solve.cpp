@@ -482,7 +482,7 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
             if (w.req[q].id == 0) continue;
             if (w.req[q].x != w.player.cell_x || w.req[q].y != w.player.cell_y) continue;
             if (w.req[q].state & REQ_RESOLVED) continue;
-            kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_RETRY; n++;
+            // Retry starts the room again (D245): never part of a solution
             kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
         }
         if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }

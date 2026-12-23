@@ -536,6 +536,13 @@ static void test_borders() {
     check(room_frame(w, 14, 5, true, &uf), "win over recording frame");
     check(uf.nquad == 6 && count_pal(uf, 6) == 4 && count_pal(uf, 5) == 0,
           "win wins over recording");
+    // D247: a frozen room; winning, losing and recording come first
+    w.tasks.frozen = 1;
+    check(room_frame(w, 14, 5, false, &uf), "win over frozen frame");
+    check(count_pal(uf, 6) == 4 && count_pal(uf, 11) == 0, "win wins over frozen");
+    w.player.win = 0;
+    check(room_frame(w, 14, 5, false, &uf), "frozen frame");
+    check(uf.nquad == 6 && count_pal(uf, 11) == 4, "frozen draws four palette-11 rects");
 }
 
 // --- the keys (D234/D236) ----------------------------------------------------

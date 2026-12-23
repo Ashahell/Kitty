@@ -479,11 +479,44 @@ static void menu_frame_checks() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// D246: the requester dialog, added to a room's rect-only frame
+// ---------------------------------------------------------------------------
+// The dialog's last rect is the highlight behind the selected button.
+static float highlight_x(const UiFrame& f) { return f.quads[f.nrect - 1].x0; }
+
+static void requester_checks() {
+    static UiFrame f, before;
+    std::memset(&f, 0, sizeof f);
+    f.nrect = f.nquad = 5;                             // a room's five rects
+    before = f;
+    requester_frame(0, &f);
+    check(f.nrect == 8 && f.nquad > f.nrect, "D246: three rects, then the glyphs");
+    check(f.nquad - 5 <= REQ_QUADS, "D246: the dialog fits its bound");
+    check(std::memcmp(f.quads, before.quads, 5 * sizeof(UiQuad)) == 0, "D246: the room's rects stay");
+    check(highlight_x(f) == 84.0f, "D246: Retry is highlighted");
+    f = before;
+    requester_frame(1, &f);
+    check(highlight_x(f) == 164.0f, "D246: Cancel is highlighted");
+
+    before = f;                                        // it holds glyphs now
+    requester_frame(0, &f);
+    check(quads_equal(f, before), "D246: a frame with glyphs is left alone");
+    f.nrect = f.nquad = UI_QUAD_MAX - REQ_QUADS + 1;
+    before = f;
+    requester_frame(0, &f);
+    check(quads_equal(f, before), "D246: a nearly full frame is left alone");
+    f.nrect = f.nquad = UI_QUAD_MAX - REQ_QUADS;
+    requester_frame(0, &f);
+    check(f.nquad > UI_QUAD_MAX - REQ_QUADS && f.nquad <= UI_QUAD_MAX, "D246: the last fit fits");
+}
+
 int main() {
     font_checks();
     settings_helper_checks();
     menu_state_checks();
     menu_frame_checks();
+    requester_checks();
 
     std::printf("t-menu checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-menu\n" : "PASS t-menu\n");

@@ -142,3 +142,14 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out) {
     frame_text(out, (float)((UI_W - text_len(kHint1) * FONT_GLYPH_W) / 2u), kFooterY1, kHint1,
                MENU_PAL_TEXT);
 }
+
+void requester_frame(u32 sel, UiFrame* out) {
+    if (!out || out->nquad != out->nrect || out->nquad + REQ_QUADS > UI_QUAD_MAX) return;
+    frame_rect(out, 72.0f, 194.0f, 248.0f, 242.0f, MENU_PAL_EDGE);
+    frame_rect(out, 74.0f, 196.0f, 246.0f, 240.0f, MENU_PAL_PANEL);
+    float x = sel ? 164.0f : 84.0f;
+    frame_rect(out, x, 218.0f, x + 72.0f, 234.0f, MENU_PAL_HILITE);
+    frame_text(out, 104.0f, 202.0f, "System Request", MENU_PAL_TEXT);
+    frame_text(out, 100.0f, 222.0f, "Retry", sel ? MENU_PAL_TEXT : MENU_PAL_PANEL);
+    frame_text(out, 176.0f, 222.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
+}
