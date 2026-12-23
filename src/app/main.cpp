@@ -366,7 +366,9 @@ struct RunArgs {
     u32 room_log_i;         // the next record's index
     bool room_done;         // the replay is spent, or the room was won or lost
     RoomGhost* ghost;       // M3x D237: the preview's state, in the EngineState
-    IsoScene* iso;          // M4j D270: the --iso room's scene, 0 without --iso
+    IsoScene* iso;          // M4j D270: the 3D room's scene; iso_on says when it is drawn
+    bool iso_on;            // M4k D274: the room is drawn in 3D now
+    bool iso_force, look_fixed;   // M4k D274: --iso and --look
     // M3x D238: R starts the room again.
     RoomBin* room_bin;      // the engine's compiled room (R reloads it)
     RoomSource* room_src;   // M4e D250: the engine's parsed room (chapter_room's name)
@@ -489,7 +491,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
     render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h, tick, a.menu, a.set,
-                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso);
+                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -498,6 +500,7 @@ static void render_play(RunArgs& a, u32 tick) {
 // or a loss, the replay steps no more. Without a log it is session_tick.
 static void room_reset(RunArgs& a);
 static void menu_art(RunArgs& a);
+static void game_era(RunArgs& a);
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
     if (a.room_log) {
@@ -552,6 +555,7 @@ static void hub_enter(RunArgs& a) {
     hub_kitty_init(a.hub_game.kitty, *a.hd, at);
     a.in_hub = true;
     LOGF(*a.plat, "hub=open at=%s", a.hd->place[at].name);
+    game_era(a);
 }
 
 // One tick of the hub.
@@ -611,6 +615,7 @@ static void room_goto(RunArgs& a, u32 i) {
     a.room_h = a.room_bin->h;
     LOGF(*a.plat, "chapter_room n=%u of=%u name=%s", a.chapter_i + 1, ch.count,
          a.room_src->name);
+    game_era(a);
     hint_start(a);
 }
 
@@ -1217,6 +1222,30 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     return true;
 }
 
+// M4k D274: the look and the view of the story's time. Chapter n has look n, and 3D rooms
+// from chapter 3 on (D272); the hub has the look of the last chapter finished, and stays
+// flat. Only the game does this. A profile that cannot be read leaves the look as it is.
+static void game_era(RunArgs& a) {
+    if (!a.chaps) return;
+    u32 n = 0;
+    if (a.in_hub) while (n < a.chap_n && a.hub_game.ch[n].won == a.hub_game.ch[n].rooms) n++;
+    else n = (u32)(a.chapter - a.chaps) + 1;
+    a.iso_on = !a.in_hub && (a.iso_force || n >= 3);
+    u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
+    if (a.look_fixed || level == a.menu_level) return;
+    a.menu_level = level;
+    a.art_tried = false; a.art = false;   // the menu reads its picture again
+    char path[32];
+    rt_fmt(path, sizeof path, "build/look/l%u.lookbin", level);
+    LookLoad l;
+    if (!load_look_file(*a.plat, path, *a.set, &l) || !r_relook(*a.r, l.lk)) {
+        LOGF(*a.plat, "look_refused path=%s", path);
+        return;
+    }
+    LOGF(*a.plat, "era look=%u internal=%ux%u view=%s", level, l.lk.w, l.lk.h,
+         a.iso_on ? "3d" : "flat");
+}
+
 // D232: the engine's large state, off the AROS stack. One struct, allocated
 // once in run_engine through plat_alloc_fn(plat), zeroed with memset, and
 // never freed (AROS frees nothing at exit). Every field here was a run_engine
@@ -1674,7 +1703,7 @@ struct EngineState {
     memset(&sink, 0, sizeof sink);
     ra.menu = &menu;
     ra.keys = &keys;
-    ra.menu_level = o.look ? loaded.p.level : 1u;
+    ra.menu_level = o.look ? loaded.p.level : (o.game ? 0u : 1u);   // M4k D274: the game's era sets it
     ra.set = &set;
     ra.sink = &sink;
     ra.seq = have_seq ? &seq : 0;
@@ -1684,7 +1713,9 @@ struct EngineState {
     ra.pie = &pie;
     ra.session = &sess;
     ra.ghost = &es->ghost;   // M3x D237: the preview lives in the EngineState
-    ra.iso = o.iso ? &iso_scene : 0;   // M4j D270: the iso room's scene
+    ra.iso = &iso_scene;   // M4j D270: the iso room's scene; M4k D274: always, iso_on says when
+    ra.iso_on = ra.iso_force = o.iso;   // M4k D274: --iso forces the 3D rooms
+    ra.look_fixed = o.look != 0;        // M4k D274: --look keeps the startup profile
     ra.room_bin = &es->srb;   // M3x D238: R reloads the engine's compiled room
     ra.room_src = &es->ssrc;  // M4e D250: chapter_room's name comes from it
     ra.hub = &hub_state;
@@ -1693,6 +1724,7 @@ struct EngineState {
     ra.hub_world = &hworld;
     ra.in_hub = false;
     if (ra.chaps && ra.progress.flags) hub_enter(ra);   // M4i D266
+    else game_era(ra);                                  // M4k D274: the fresh game's era
     if (menu.open) menu_fill(ra);
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);

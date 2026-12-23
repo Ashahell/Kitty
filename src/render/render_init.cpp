@@ -1515,6 +1515,36 @@ void r_set_probe_candidate(const char* name) { g_probe.req = name; }
 void r_set_probe_plant(bool on) { g_probe.plant_shift = on; }
 void r_set_probe_no_demote(bool on) { g_probe.no_demote = on; }
 
+// M3g D151: the internal image and its depth buffer are the look target's
+// size, so a profile's baseline resolution is what the scene is drawn at.
+static void make_target(RendCtx& r) {
+    rv_image(r, VK_FORMAT_B8G8R8A8_UNORM, r.look.w, r.look.h,
+             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+             &r.img, &r.img_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    rv_image(r, VK_FORMAT_D32_SFLOAT, r.look.w, r.look.h, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+             &r.depth, &r.depth_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    VkImageViewCreateInfo vi;
+    memset(&vi, 0, sizeof vi);
+    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    vi.format = VK_FORMAT_B8G8R8A8_UNORM;
+    vi.image = r.img;
+    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    vi.subresourceRange.levelCount = 1;
+    vi.subresourceRange.layerCount = 1;
+    rv_chk(r, "vkCreateImageView", r.api.CreateImageView(r.dev, &vi, 0, &r.img_view));
+    vi.image = r.depth;
+    vi.format = VK_FORMAT_D32_SFLOAT;
+    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+    rv_chk(r, "vkCreateImageView", r.api.CreateImageView(r.dev, &vi, 0, &r.depth_view));
+
+    create_render_pass(r, r.look.w, r.look.h);
+
+    rv_buffer(r, (VkDeviceSize)r.look.w * r.look.h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r.rbuf, &r.rmem,
+              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    rv_chk(r, "vkMapMemory", r.api.MapMemory(r.dev, r.rmem, 0, VK_WHOLE_SIZE, 0, (void**)&r.rmap));
+}
+
 static void setup_resources(RendCtx* r) {
     VkCommandPoolCreateInfo pci;
     memset(&pci, 0, sizeof pci);
@@ -1523,29 +1553,7 @@ static void setup_resources(RendCtx* r) {
     pci.queueFamilyIndex = r->qfam;
     rv_chk(*r, "vkCreateCommandPool", r->api.CreateCommandPool(r->dev, &pci, 0, &r->cpool));
 
-    // M3g D151: the internal image and its depth buffer are the look target's
-    // size, so a profile's baseline resolution is what the scene is drawn at.
-    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, r->look.w, r->look.h,
-             VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-             &r->img, &r->img_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    rv_image(*r, VK_FORMAT_D32_SFLOAT, r->look.w, r->look.h, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
-             &r->depth, &r->depth_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    VkImageViewCreateInfo vi;
-    memset(&vi, 0, sizeof vi);
-    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    vi.format = VK_FORMAT_B8G8R8A8_UNORM;
-    vi.image = r->img;
-    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    vi.subresourceRange.levelCount = 1;
-    vi.subresourceRange.layerCount = 1;
-    rv_chk(*r, "vkCreateImageView", r->api.CreateImageView(r->dev, &vi, 0, &r->img_view));
-    vi.image = r->depth;
-    vi.format = VK_FORMAT_D32_SFLOAT;
-    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
-    rv_chk(*r, "vkCreateImageView", r->api.CreateImageView(r->dev, &vi, 0, &r->depth_view));
-
-    create_render_pass(*r, r->look.w, r->look.h);
+    make_target(*r);
 
     VkDescriptorSetLayoutBinding b[3];
     memset(b, 0, sizeof b);
@@ -1592,12 +1600,15 @@ static void setup_resources(RendCtx* r) {
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_buffer(*r, (VkDeviceSize)(r->icap + 6u) * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &r->ibuf, &r->imem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    rv_buffer(*r, (VkDeviceSize)r->look.w * r->look.h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r->rbuf, &r->rmem,
-              VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->vmem, 0, VK_WHOLE_SIZE, 0, (void**)&r->vmap));
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->imem, 0, VK_WHOLE_SIZE, 0, (void**)&r->imap));
-    rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->rmem, 0, VK_WHOLE_SIZE, 0, (void**)&r->rmap));
 
+    VkImageViewCreateInfo vi;
+    memset(&vi, 0, sizeof vi);
+    vi.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    vi.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    vi.subresourceRange.levelCount = 1;
+    vi.subresourceRange.layerCount = 1;
     rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, 8, 8,
              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
              &r->tex, &r->tex_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
@@ -1732,6 +1743,37 @@ RendCtx* r_init_wsi(Alloc a, Tier want, TierPick* pick, Plat& plat) {
     create_swapchain(*r);
     r->init_ms = (float)(now_us() - t0) / 1000.0f;
     return r;
+}
+
+// M4k D273: change the look of a running renderer between two frames. The window,
+// the swapchain, the scene and the textures stay; the look target's own objects
+// (the internal image and its view, the depth image and its view, the render pass
+// with its framebuffer, the readback buffer and the pipelines' viewports) are
+// destroyed and rebuilt at the look in force's size.
+bool r_relook(RendCtx& r, const RenderLook& lk) {
+    if (!look_range_ok(lk)) return false;
+    if (lk.w == r.look.w && lk.h == r.look.h && lk.pw == r.look.pw && lk.ph == r.look.ph &&
+        lk.linear == r.look.linear && lk.lit == r.look.lit && lk.points == r.look.points &&
+        lk.alpha == r.look.alpha && lk.fog == r.look.fog) return true;
+    if (r.dev) rv_chk(r, "vkDeviceWaitIdle", r.api.DeviceWaitIdle(r.dev));
+    for (u32 i = 0; i < 10u; i++) {
+        if (r.pip[i]) { r.api.DestroyPipeline(r.dev, r.pip[i], 0); r.pip[i] = 0; }
+    }
+    if (r.fb) { r.api.DestroyFramebuffer(r.dev, r.fb, 0); r.fb = 0; }
+    if (r.rp) { r.api.DestroyRenderPass(r.dev, r.rp, 0); r.rp = 0; }
+    if (r.img_view) { r.api.DestroyImageView(r.dev, r.img_view, 0); r.img_view = 0; }
+    if (r.depth_view) { r.api.DestroyImageView(r.dev, r.depth_view, 0); r.depth_view = 0; }
+    rv_destroy_image(r, r.img, r.img_mem);
+    rv_destroy_image(r, r.depth, r.depth_mem);
+    rv_destroy_buffer(r, r.rbuf, r.rmem);
+    r.rmap = 0;
+    r.cur_pipe = 0;
+    r.look = lk;
+    g_look = lk;
+    make_target(r);
+    if (lk.lit && !r.fs[4]) r.fs[4] = load_shader(r, "FS_lit");
+    rv_create_pipelines(r, lk.w, lk.h);
+    return true;
 }
 
 void r_shutdown(RendCtx& r) {

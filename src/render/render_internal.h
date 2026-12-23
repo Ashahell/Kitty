@@ -291,6 +291,10 @@ void r_set_look(const RenderLook&);
 // The target in force (the one passed to r_set_look, or the default), so the
 // engine can log one startup line about it without knowing the default itself.
 const RenderLook& r_look(void);
+// M4k D273: change the look of a running renderer, between two frames. The window, the
+// swapchain, the scene and the textures stay. False, and nothing changed, when the target
+// is out of range; true at once when it is the look in force.
+bool r_relook(RendCtx&, const RenderLook&);
 Plat* r_plat(void);
 void r_set_probe_candidate(const char*);
 void r_set_probe_plant(bool);
