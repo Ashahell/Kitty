@@ -19,6 +19,10 @@
 #   3. runs ~/Work/Opencode/tools/h2/h2dispatch.sh (override with $H2DISPATCH) with
 #      --repo <this repo> --ref REV --tree <tree> --task FILE --out DIR --copy Docs, plus
 #      --harvest build/<round> when the extra options do not name one.
+#      for a basalt/* model (the local Basalt server), checks $BASALT_URL/health (default
+#      http://127.0.0.1:8080) and hands in OPENCODE_CONFIG pointing at tools/h2/opencode-basalt.json
+#      (override with $H2_BASALT_CONFIG). Basalt holds the RTX 5070 Ti: use it only for rounds that
+#      need no GPU graphics; lavapipe is fine;
 #   4. runs tools/gates.sh on the run's changes.patch, in the same sandbox, also after a timeout:
 #      the model writes code, this script checks it, and no tokens go into gates. A script
 #      <round>_gates.sh beside the brief <round>_opencode_prompt.md runs as this round's own
@@ -104,6 +108,18 @@ case $model in
         [ -n "$NVIDIA_API_KEY" ] || die "no NVIDIA_API_KEY; stopping"
         export NVIDIA_API_KEY
         envargs=(--env NVIDIA_API_KEY)
+        ;;
+    basalt/*)
+        # a local Basalt server (OpenAI-compatible) must already be serving the model
+        BASALT_URL=${BASALT_URL:-http://127.0.0.1:8080}
+        curl -sf "$BASALT_URL/health" >/dev/null \
+            || die "no Basalt server at $BASALT_URL (start, in a terminal of its own: bash ~/Work/projects/Vulkan4Aros/scripts/basalt_serve.sh LOGFILE)"
+        OPENCODE_CONFIG=${H2_BASALT_CONFIG:-$K/tools/h2/opencode-basalt.json}
+        [ -r "$OPENCODE_CONFIG" ] || die "no OpenCode provider config $OPENCODE_CONFIG"
+        case $OPENCODE_CONFIG in *[[:space:]]*) die "the config path must have no spaces";; esac
+        echo "OPENCODE_CONFIG: $OPENCODE_CONFIG (Basalt at $BASALT_URL)"
+        export OPENCODE_CONFIG
+        envargs=(--env OPENCODE_CONFIG)
         ;;
 esac
 
