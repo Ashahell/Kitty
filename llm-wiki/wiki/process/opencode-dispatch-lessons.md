@@ -164,6 +164,7 @@ that returns `changes.patch` and never writes the real repo.
 - **The brief:** start from `tools/h2/BRIEF_TEMPLATE.md`: one quick check for the model, no gate
   table and no census. A check only this round needs goes in `<round>_gates.sh` beside the brief.
 - **Reviews use the same command:** `tools/gates.sh --patch <changes.patch>`.
+- **Pushes too:** since M3w fixed the stack defect, `make gates` is the audit in `.aros-project`.
 
 ## See Also
 

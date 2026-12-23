@@ -2,6 +2,6 @@
 # tools/archguard/aros_gate.sh, deployed to ~/.agents/skills/aros-architecture/).
 # key = value, never sourced.
 name = Kitty
-audit = make -s test && . Docs/Development/aros-env.sh && make -s aros aros-m2
+audit = make -s gates
 wiki = llm-wiki
 src_exclude = build/

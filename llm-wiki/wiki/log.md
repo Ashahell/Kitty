@@ -1242,3 +1242,8 @@
 ## [2026-12-23] ingest | opencode dispatch lessons
 - Disposition: Update
 - Raw: raw/process/2026-12-23-gates-script-and-dispatch-gates.md
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m3w-engine-room-run-review-and-commit.md
+- Updated: opencode dispatch lessons
