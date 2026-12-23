@@ -1354,3 +1354,7 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-02b495b.md
+
+## [2026-12-23] ingest | M4 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m4j-iso-run-review-and-commit.md

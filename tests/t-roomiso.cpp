@@ -1,0 +1,385 @@
+// t-roomiso — M4j's suite (D268 to D270): the room in isometric 3D. Pure:
+// no Vulkan, no platform object. The placement pins, the four exact rooms,
+// every room's draws, the corner order, the middle, the gate shrink, the
+// clones, the capacity guard, the mesh draw and the border.
+#include <cstdio>
+#include <cstring>
+#include <cmath>
+#include "roomiso.h"
+#include "room_parse.h"
+
+static int g_fail = 0;
+static int g_checks = 0;
+
+static void check(bool ok, const char* what) {
+    g_checks++;
+    if (!ok) { g_fail++; std::printf("FAIL %s\n", what); }
+}
+
+// The scene's arrays at the engine's sizes, far above a stack, static.
+static IsoVert g_v[12000];
+static u16 g_ix[36000];
+
+static void scene_init(IsoScene& s) {
+    s.v = g_v;
+    s.ix = g_ix;
+    s.capv = 12000;
+    s.capi = 36000;
+    s.nv = 0;
+    s.ni = 0;
+    s.ndraw = 0;
+}
+
+// --- the placement pins (D268) ------------------------------------------------
+static void test_place() {
+    IsoScene s;
+    check(iso_place(8, 3, &s) && std::fabs(s.scale - 1.75f) < 0.0001f &&
+          std::fabs(s.ox - 1.0f) < 0.0001f && std::fabs(s.oy - 2.375f) < 0.0001f,
+          "place 8x3 is 1.75 at 1,2.375");
+    check(iso_place(14, 5, &s) && std::fabs(s.scale - 26.0f / 19.0f) < 0.0001f &&
+          std::fabs(s.ox + 30.0f / 19.0f) < 0.0001f &&
+          std::fabs(s.oy - 30.0f / 19.0f) < 0.0001f,
+          "place 14x5 is 26/19 at -30/19,30/19");
+    check(iso_place(16, 5, &s) && std::fabs(s.scale - 26.0f / 21.0f) < 0.0001f &&
+          std::fabs(s.ox + 40.0f / 21.0f) < 0.0001f &&
+          std::fabs(s.oy - 40.0f / 21.0f) < 0.0001f,
+          "place 16x5 is 26/21 at -40/21,40/21");
+    check(!iso_place(0, 5, &s), "place 0x5 refused");
+    check(!iso_place(5, 0, &s), "place 5x0 refused");
+    check(!iso_place(129, 5, &s), "place 129x5 refused");
+    check(!iso_place(30, 30, &s), "place 30x30 refused (w + h over 52)");
+}
+
+// --- the four exact rooms (D269) -------------------------------------------------
+struct Exact { const char* name; u32 nv, ni, ndraw; float scale, ox, oy; };
+static const Exact k_exact[] = {
+    { "r01_corridor", 264, 396, 2, 1.7500f, 1.0000f, 2.3750f },
+    { "r12_mixed", 624, 936, 2, 1.5294f, -1.1765f, 1.1765f },
+    { "r22_fork_puzzle", 680, 1020, 2, 1.3684f, -1.5789f, 1.5789f },
+    { "r25_two_locks", 392, 588, 2, 1.7500f, -0.7500f, 2.3750f },
+};
+
+static void test_exact() {
+    for (const Exact& e : k_exact) {
+        char path[128];
+        std::snprintf(path, sizeof path, "tests/rooms/%s.room", e.name);
+        RoomSource src;
+        if (!room_parse_file(path, &src)) { check(false, "room parses"); continue; }
+        RoomBin rb;
+        room_compile(src, &rb, 0);
+        World w;
+        lv_world_from_room(w, rb);
+        IsoScene s;
+        scene_init(s);
+        bool ok = iso_room(w, rb.w, rb.h, 0, 0, &s);
+        char what[160];
+        std::snprintf(what, sizeof what, "%s: exact nv %u", e.name, e.nv);
+        check(ok && s.nv == e.nv, what);
+        std::snprintf(what, sizeof what, "%s: exact ni %u", e.name, e.ni);
+        check(s.ni == e.ni, what);
+        std::snprintf(what, sizeof what, "%s: exact ndraw %u", e.name, e.ndraw);
+        check(s.ndraw == e.ndraw, what);
+        std::snprintf(what, sizeof what, "%s: scale %0.4f", e.name, e.scale);
+        check(std::fabs(s.scale - e.scale) < 0.0001f, what);
+        std::snprintf(what, sizeof what, "%s: origin %0.4f,%0.4f", e.name, e.ox, e.oy);
+        check(std::fabs(s.ox - e.ox) < 0.0001f && std::fabs(s.oy - e.oy) < 0.0001f, what);
+    }
+}
+
+// --- every room in tests/rooms/ (D269) ------------------------------------------
+static const char* k_rooms[] = {
+    "r01_corridor", "r02_detour", "r03_block", "r04_patrol", "r05_two_patrols",
+    "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
+    "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
+    "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r43_forkjoin",
+};
+
+static void test_rooms() {
+    for (const char* name : k_rooms) {
+        char path[128];
+        std::snprintf(path, sizeof path, "tests/rooms/%s.room", name);
+        RoomSource src;
+        if (!room_parse_file(path, &src)) {
+            check(false, "room parses");
+            continue;
+        }
+        RoomBin rb;
+        room_compile(src, &rb, 0);
+        World w;
+        lv_world_from_room(w, rb);
+        IsoScene s;
+        scene_init(s);
+        bool ok = iso_room(w, rb.w, rb.h, 0, 0, &s);
+        char what[160];
+        std::snprintf(what, sizeof what, "%s: iso_room true at tick 0", name);
+        check(ok, what);
+        std::snprintf(what, sizeof what, "%s: every index below nv", name);
+        bool idx_ok = true;
+        for (u32 i = 0; i < s.ni; i++) {
+            if (s.ix[i] >= s.nv) { idx_ok = false; break; }
+        }
+        check(idx_ok, what);
+        std::snprintf(what, sizeof what, "%s: ni is a multiple of 3", name);
+        check(s.ni % 3 == 0, what);
+        std::snprintf(what, sizeof what, "%s: the draws cover 0 to ni without a gap", name);
+        bool cover = s.ndraw > 0 && s.draw[0].first == 0;
+        u32 end = 0;
+        for (u32 i = 0; cover && i < s.ndraw; i++) {
+            if (s.draw[i].first != end) { cover = false; break; }
+            end = s.draw[i].first + s.draw[i].count;
+        }
+        check(cover && end == s.ni, what);
+        // The corner order (D268): every triangle of draw 0 faces the
+        // camera — n = (b - a) x (c - a) has n.x + n.y + n.z < 0.
+        std::snprintf(what, sizeof what, "%s: every draw-0 triangle faces the camera", name);
+        bool wind = true;
+        u32 n0 = s.draw[0].count;
+        for (u32 t = 0; t + 2 < n0; t += 3) {
+            const IsoVert& va = g_v[s.ix[t]];
+            const IsoVert& vb = g_v[s.ix[t + 1]];
+            const IsoVert& vc = g_v[s.ix[t + 2]];
+            float u[3] = { vb.p[0] - va.p[0], vb.p[1] - va.p[1], vb.p[2] - va.p[2] };
+            float vv[3] = { vc.p[0] - va.p[0], vc.p[1] - va.p[1], vc.p[2] - va.p[2] };
+            float n[3] = { u[1] * vv[2] - u[2] * vv[1],
+                           u[2] * vv[0] - u[0] * vv[2],
+                           u[0] * vv[1] - u[1] * vv[0] };
+            if (!(n[0] + n[1] + n[2] < 0.0f)) { wind = false; break; }
+        }
+        check(wind, what);
+    }
+}
+
+// --- the room is in the middle (D268) --------------------------------------------
+static void test_middle() {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/r01_corridor.room");
+    RoomSource src;
+    if (!room_parse_file(path, &src)) { check(false, "room parses"); return; }
+    RoomBin rb;
+    room_compile(src, &rb, 0);
+    World w;
+    lv_world_from_room(w, rb);
+    IsoScene s;
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s), "the middle room draws");
+    // Every face is 4 vertices and 6 indices, so draw 0 holds (count / 6) * 4
+    // of them. The camera looks at world (8, 5): min x + max x is 16 and
+    // min y + max y is 10 over those vertices.
+    u32 nv0 = (s.draw[0].count / 6u) * 4u;
+    float minx = 1e30f, maxx = -1e30f, miny = 1e30f, maxy = -1e30f;
+    for (u32 i = 0; i < nv0; i++) {
+        const IsoVert& v = g_v[i];
+        if (v.p[0] < minx) minx = v.p[0];
+        if (v.p[0] > maxx) maxx = v.p[0];
+        if (v.p[1] < miny) miny = v.p[1];
+        if (v.p[1] > maxy) maxy = v.p[1];
+    }
+    check(std::fabs(minx + maxx - 16.0f) < 0.001f &&
+          std::fabs(miny + maxy - 10.0f) < 0.001f,
+          "the room sits in the middle of the camera");
+}
+
+// --- the gate that opens gets lower (D269) ---------------------------------------
+static void test_gate() {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/r07_sema.room");
+    RoomSource src;
+    if (!room_parse_file(path, &src)) { check(false, "room parses"); return; }
+    RoomBin rb;
+    room_compile(src, &rb, 0);
+    World w;
+    lv_world_from_room(w, rb);
+    check(w.gate[0].kind == G_SEMA && w.gate[0].pos != 0, "the room carries its semaphore");
+    // Closed: the semaphore gate's block tops at 0.7 cells.
+    w.gate[0].count = 0;
+    IsoScene s;
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s), "the closed gate room draws");
+    float zc = -1e30f;
+    bool found = false;
+    for (u32 i = 0; i < s.nv; i++) {
+        if (s.v[i].c[0] != 10) continue;
+        found = true;
+        if (s.v[i].p[2] > zc) zc = s.v[i].p[2];
+    }
+    check(found, "the closed gate holds palette-10 vertices");
+    check(std::fabs(zc - 0.7f * s.scale) < 0.0001f, "the closed gate tops at 0.7 times the scale");
+    // Open: the same block tops at 0.05 cells.
+    w.gate[0].count = 1;
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s), "the open gate room draws");
+    float zo = -1e30f;
+    found = false;
+    for (u32 i = 0; i < s.nv; i++) {
+        if (s.v[i].c[0] != 10) continue;
+        found = true;
+        if (s.v[i].p[2] > zo) zo = s.v[i].p[2];
+    }
+    check(found, "the open gate holds palette-10 vertices");
+    check(std::fabs(zo - 0.05f * s.scale) < 0.0001f, "the open gate tops at 0.05 times the scale");
+    check(zo < zc, "the open gate is lower than the closed one");
+}
+
+// --- the clones (D269) -----------------------------------------------------------
+static void test_clones() {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/r23_fork_timing.room");
+    RoomSource src;
+    if (!room_parse_file(path, &src)) { check(false, "room parses"); return; }
+    RoomBin rb;
+    room_compile(src, &rb, 0);
+    World w;
+    lv_world_from_room(w, rb);
+    sim_clone_spawn(w, 0, 0, 8, (i32)(1 << 16), (i32)(1 << 16));
+    sim_clone_spawn(w, 1, 0, 8, (i32)(2 << 16), (i32)(2 << 16));
+    IsoScene s;
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s), "the cloned room draws");
+    check(s.ndraw == 4, "the two clones add two draws (room, clones, Kitty)");
+    // The clones' blocks: 12 vertices each, in slot order, before Kitty's
+    // own 12. Both draws hold palette-5 vertices.
+    bool pal5 = s.nv >= 36u;
+    for (u32 i = s.nv - 36u; pal5 && i < s.nv - 12u; i++) {
+        if (s.v[i].c[0] != 5) pal5 = false;
+    }
+    check(pal5, "both clone draws hold palette-5 vertices");
+}
+
+// --- too small (D268) ---------------------------------------------------------------
+static void test_small() {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/r01_corridor.room");
+    RoomSource src;
+    if (!room_parse_file(path, &src)) { check(false, "room parses"); return; }
+    RoomBin rb;
+    room_compile(src, &rb, 0);
+    World w;
+    lv_world_from_room(w, rb);
+    // capv 101: the vertices stop within it and v[101] stays untouched.
+    IsoScene s;
+    scene_init(s);
+    s.capv = 101;
+    g_v[101].c[0] = 77;
+    check(!iso_room(w, rb.w, rb.h, 0, 0, &s), "capv 101 refuses");
+    check(s.nv <= 101, "nv stays within capv");
+    check(g_v[101].c[0] == 77, "v[101] untouched");
+    // capi 101: the indices stop within it and ix[101] stays untouched.
+    scene_init(s);
+    s.capi = 101;
+    g_ix[101] = 4321;
+    check(!iso_room(w, rb.w, rb.h, 0, 0, &s), "capi 101 refuses");
+    check(s.ni <= 101, "ni stays within capi");
+    check(g_ix[101] == 4321, "ix[101] untouched");
+}
+
+// --- the mesh draw (D269) -----------------------------------------------------------
+static const AsVert g_mesh_v[3] = {
+    { { 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, 1, 200, { 0.0f, 0.0f } },
+    { { 1.0f, 0.0f, 0.0f }, { 1.0f, 0.0f, 1.0f }, 1, 120, { 0.0f, 0.0f } },
+    { { 0.0f, 0.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, 1, 60, { 0.0f, 0.0f } },
+};
+static const u16 g_mesh_i[3] = { 0, 1, 2 };
+
+static void test_mesh() {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/r01_corridor.room");
+    RoomSource src;
+    if (!room_parse_file(path, &src)) { check(false, "room parses"); return; }
+    RoomBin rb;
+    room_compile(src, &rb, 0);
+    World w;
+    lv_world_from_room(w, rb);
+    AsMesh cat;
+    cat.id = 1;
+    cat.nv = 3;
+    cat.ni = 3;
+    cat.v = g_mesh_v;
+    cat.idx = g_mesh_i;
+    IsoScene s;
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, &cat, 24, &s), "the meshed room draws");
+    check(s.ndraw == 2, "the meshed room holds the room and Kitty");
+    const IsoDraw& k = s.draw[s.ndraw - 1];   // Kitty is drawn last
+    check(k.count == 3, "Kitty's draw has 3 indices");
+    check(std::fabs(k.w - 0.5f) < 0.0001f, "w is 0.5 at tick 24");
+    // Kitty's vertices are the mesh's three: palette 7 + pal_off, the shade
+    // from the vertex, and p and q differ as the mesh's do, times the scale.
+    bool ok = s.nv >= 3u;
+    for (u32 i = 0; ok && i < 3u; i++) {
+        const IsoVert& v = g_v[s.nv - 3u + i];
+        const AsVert& a = g_mesh_v[i];
+        if (v.c[0] != (u8)(7 + a.pal_off)) { ok = false; break; }
+        if (v.c[1] != a.shade) { ok = false; break; }
+        for (int j = 0; j < 3; j++) {
+            if (std::fabs((v.p[j] - v.q[j]) - s.scale * (a.p[j] - a.q[j])) > 0.0001f) {
+                ok = false;
+                break;
+            }
+        }
+    }
+    check(ok, "Kitty's draw carries the mesh");
+}
+
+// --- the border (D269) ---------------------------------------------------------------
+static bool border_ok(const UiFrame& uf, u8 pal) {
+    if (uf.nrect != 4 || uf.nquad != 4) return false;
+    static const float k_exp[4][4] = {
+        { 2.0f, 2.0f, 318.0f, 5.0f },
+        { 2.0f, 251.0f, 318.0f, 254.0f },
+        { 2.0f, 5.0f, 5.0f, 251.0f },
+        { 315.0f, 5.0f, 318.0f, 251.0f },
+    };
+    for (u32 i = 0; i < 4; i++) {
+        const UiQuad& q = uf.quads[i];
+        if (q.pal != pal) return false;
+        if (q.x0 != k_exp[i][0] || q.y0 != k_exp[i][1] ||
+            q.x1 != k_exp[i][2] || q.y1 != k_exp[i][3]) return false;
+        if (q.u0 != 0.0f || q.v0 != 0.0f || q.u1 != 0.0f || q.v1 != 0.0f) return false;
+        if (q.pad[0] || q.pad[1] || q.pad[2]) return false;
+    }
+    return true;
+}
+
+static void test_border() {
+    static World g_w[1];
+    World& w = g_w[0];
+    std::memset(&w, 0, sizeof w);
+    UiFrame uf;
+    iso_border(w, false, &uf);
+    check(uf.nquad == 0 && uf.nrect == 0, "a plain World has no border");
+    w.player.win = 1;
+    iso_border(w, false, &uf);
+    check(border_ok(uf, 6), "won draws four palette-6 rects");
+    w.player.win = 0;
+    w.player.lose = 1;
+    iso_border(w, false, &uf);
+    check(border_ok(uf, 14), "lost draws four palette-14 rects");
+    w.player.lose = 0;
+    iso_border(w, true, &uf);
+    check(border_ok(uf, 5), "recording draws four palette-5 rects");
+    w.tasks.frozen = 1;
+    iso_border(w, false, &uf);
+    check(border_ok(uf, 11), "frozen draws four palette-11 rects");
+    w.tasks.frozen = 0;
+    w.player.win = 1;
+    w.player.lose = 1;
+    iso_border(w, false, &uf);
+    check(border_ok(uf, 6), "won comes before lost");
+}
+
+int main() {
+    test_place();
+    test_exact();
+    test_rooms();
+    test_middle();
+    test_gate();
+    test_clones();
+    test_small();
+    test_mesh();
+    test_border();
+    std::printf("t-roomiso checks=%d fails=%d\n", g_checks, g_fail);
+    if (g_fail) { std::printf("FAIL t-roomiso\n"); return 1; }
+    std::printf("PASS t-roomiso\n");
+    return 0;
+}

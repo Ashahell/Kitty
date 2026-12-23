@@ -19,6 +19,7 @@
 #include "hub.h"
 #include "hub_parse.h"
 #include "roomview.h"
+#include "roomiso.h"
 #include "save.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
@@ -64,6 +65,7 @@ struct Opts {
     const char* chapter;     // M4e D250: a chapter file to play (--chapter FILE)
     const char* save_root;   // M4f D254: the chapter's save root (--save-root DIR)
     bool game;               // M4i D266: the whole game (--game, or no arguments at all)
+    bool iso;                // M4j D270: the room in isometric 3D (--iso)
 };
 
 static void usage(void) {
@@ -72,7 +74,7 @@ static void usage(void) {
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
                   "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
-                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--game] [--save-root DIR]");
+                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--game] [--iso] [--save-root DIR]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -172,6 +174,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         if (strcmp(a, "--plant-alpha-off") == 0) { o.plant_alpha_off = true; continue; }  // D173 (debug)
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
         if (strcmp(a, "--game") == 0) { o.game = true; continue; }   // M4i D266
+        if (strcmp(a, "--iso") == 0) { o.iso = true; continue; }   // M4j D270
         if (strcmp(a, "--menu-open") == 0) { o.menu_open = true; continue; }
         if (strcmp(a, "--seq") == 0) { o.seq = argv[++i]; continue; }   // M3o D191
         if (strcmp(a, "--room") == 0 || strcmp(a, "--room-log") == 0) {   // M3w D235
@@ -249,6 +252,8 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     // only a chapter saves, so it needs --chapter or --game.
     if (o.game && (o.chapter || o.room || o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
     if (o.save_root && !o.chapter && !o.game) { usage(); return 2; }
+    // M4j D270: --iso shows a room in isometric 3D; it needs a room to show.
+    if (o.iso && !o.room && !o.chapter && !o.game) { usage(); return 2; }
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
@@ -320,6 +325,14 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
 // M4g D260: the menu's background is decoded here too.
 static u8 g_splash_rgba[640 * 512 * 4];
 
+// M4j D270: the --iso room's vertices and indices — far above the AROS
+// stack's 256 KiB, so static like the splash buffer; zero-initialised, no
+// non-trivial init (kitty-lint L5). IsoVert has RVert's shape, as the
+// static_assert pins.
+static IsoVert g_iso_v[12000];
+static u16 g_iso_i[36000];
+static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape");
+
 struct RunArgs {
     Plat* plat;
     RendCtx* r;
@@ -353,6 +366,7 @@ struct RunArgs {
     u32 room_log_i;         // the next record's index
     bool room_done;         // the replay is spent, or the room was won or lost
     RoomGhost* ghost;       // M3x D237: the preview's state, in the EngineState
+    IsoScene* iso;          // M4j D270: the --iso room's scene, 0 without --iso
     // M3x D238: R starts the room again.
     RoomBin* room_bin;      // the engine's compiled room (R reloads it)
     RoomSource* room_src;   // M4e D250: the engine's parsed room (chapter_room's name)
@@ -399,18 +413,44 @@ static void hint_start(RunArgs& a) {
 // M3x D237: while a recording is open, the preview — a copy of the room at
 // the fork moment with the clone acting out the recorded lines — is drawn
 // instead of the real World; the Session and its World are never written.
-static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhost& ghost,
+static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        bool hint, bool art, const RunArgs* hub) {
+                        bool hint, bool art, const RunArgs* hub, IsoScene* is) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
+    // M4j D270: ghost_update and the view move up — --iso reads the view's
+    // World before r_begin, and the scene's geometry is filled before the
+    // frame begins.
+    ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
+                 sess.forks, session_recording(sess));
+    const World& view = ghost.on ? ghost.w : sess.world;
+    bool iso = is && !hub && !(menu && menu->open) &&
+               iso_room(view, w, h, as_get(as_instance(), 1), tick, is);
+    if (iso) {
+        scene.nv = is->nv;
+        scene.ni = is->ni;
+        scene.ndraw = is->ndraw;
+        for (u32 i = 0; i < is->ndraw; i++) {
+            RDraw& d = scene.draws[i];
+            d.first = is->draw[i].first;
+            d.count = is->draw[i].count;
+            d.key = 0;
+            d.pipe = 0;
+            d.pad[0] = 0;
+            d.pad[1] = 0;
+            d.pad[2] = 0;
+            d.w = is->draw[i].w;
+            d.alpha = 1.0f;
+        }
+    } else {
+        scene.nv = 0;
+        scene.ni = 0;
+        scene.ndraw = 0;
+    }
     r_splash_want(r, back);
     r_begin(r, 0, tick);
     r_draw(r, scene.dl, 1);
     if (back) r_splash_draw(r);
     r_splash_want(r, false);
-    ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
-                 sess.forks, session_recording(sess));
-    const World& view = ghost.on ? ghost.w : sess.world;
     UiFrame uf;
     if (menu && menu->open && set) {
         menu_frame(*menu, *set, &uf);
@@ -427,6 +467,13 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
             caption_frame(line, g.ch[p].open ? "fire: enter" : "", &uf);
         }
         r_append_ui(r, uf);
+    } else if (iso) {
+        // M4j D270: the iso room adds its border, then the requester or the
+        // hint exactly as the flat branch adds them.
+        iso_border(view, session_recording(sess), &uf);
+        if (sess.req_open) requester_frame(sess.req_sel, &uf);
+        else if (hint) hint_frame(&uf);
+        if (uf.nquad) r_append_ui(r, uf);
     } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         else if (hint) hint_frame(&uf);
@@ -442,7 +489,7 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
     render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h, tick, a.menu, a.set,
-                a.hint != 0, a.art, a.in_hub ? &a : 0);
+                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -1496,6 +1543,10 @@ struct EngineState {
         // not logged in room mode.
         std::memset(&scene, 0, sizeof scene);
         r_set_scene(*r, &scene);
+        // M4j D270: --iso fills the scene's vertices and indices with the
+        // room; without it the counts stay 0 and r_draw draws nothing.
+        scene.verts = (RVert*)g_iso_v;
+        scene.idx = g_iso_i;
     } else {
         m0_scene_build(plat_alloc_fn(plat), &scene, as_instance());
         m0_scene_animate(&scene, 0);
@@ -1598,6 +1649,14 @@ struct EngineState {
     u64 dropped = 0;
     u64 frames = 0;
 
+    // M4j D270: the --iso room's scene — the file-level arrays, capv 12000,
+    // capi 36000. RunArgs carries it only with --iso.
+    IsoScene iso_scene;
+    std::memset(&iso_scene, 0, sizeof iso_scene);
+    iso_scene.v = g_iso_v;
+    iso_scene.ix = g_iso_i;
+    iso_scene.capv = 12000;
+    iso_scene.capi = 36000;
     // D232: RunArgs (with its World member) is part of the EngineState too.
     RunArgs& ra = es->ra;
     ra.plat = &plat;
@@ -1625,6 +1684,7 @@ struct EngineState {
     ra.pie = &pie;
     ra.session = &sess;
     ra.ghost = &es->ghost;   // M3x D237: the preview lives in the EngineState
+    ra.iso = o.iso ? &iso_scene : 0;   // M4j D270: the iso room's scene
     ra.room_bin = &es->srb;   // M3x D238: R reloads the engine's compiled room
     ra.room_src = &es->ssrc;  // M4e D250: chapter_room's name comes from it
     ra.hub = &hub_state;
