@@ -1273,3 +1273,7 @@
 - Disposition: Update; Outdated
 - Raw: raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md
 - Updated: Upstream AROS Vulkan and the M3c port
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m3y-random-play-run-review-and-commit.md

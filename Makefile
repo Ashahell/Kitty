@@ -74,6 +74,8 @@ TESTS += build/tests/t-splash
 TESTS += build/tests/t-assets
 # M3t (D219): the off-palette test joins the suite list the same way.
 TESTS += build/tests/t-palcheck
+# M3y (D241): the fuzz test joins the suite list the same way.
+TESTS += build/tests/t-fuzz
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
 LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
@@ -711,6 +713,20 @@ build/tests/t-roomview: build/tests/t-roomview.o build/tests/obj/roomview.o \
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M3y (D241): the fuzz test links the roomview module (the bound and the
+# frame) beside the session objects it plays — the t-roomview link line's
+# shape: no platform object, no Vulkan.
+build/tests/t-fuzz.o: tests/t-fuzz.cpp src/roomview/roomview.h
+	@mkdir -p build/tests
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -Isrc/roomview -c $< -o $@
+
+build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
+                    build/tests/obj/session.o build/tests/obj/sim.o \
+                    build/tests/obj/snapshot.o build/tests/obj/input.o \
+                    build/tests/obj/level.o build/tools/obj/room_parse.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3r (D209): the splash test links splash.o — no platform object, no Vulkan:
 # the .ksplash decoder is pure data.
 build/tests/obj/splash.o: src/ui/splash.cpp src/include/splash.h
@@ -899,7 +915,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview t-fuzz; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1590,6 +1606,16 @@ test-ubsan:
 	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \
 	    -o build/tests-ubsan/t-roomview \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3y (D241): the fuzz test under UBSan — the session, roomview and parser
+	# objects the blocks above already built (the t-roomview block's shape).
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
+	    -Isrc/roomview -c tests/t-fuzz.cpp -o build/tests-ubsan/t-fuzz.o
+	g++ build/tests-ubsan/t-fuzz.o build/tests-ubsan/obj/roomview.o \
+	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/sim.o \
+	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
+	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \
+	    -o build/tests-ubsan/t-fuzz \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-assets
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
@@ -1603,6 +1629,7 @@ test-ubsan:
 	build/tests-ubsan/t-splash
 	build/tests-ubsan/t-palcheck
 	build/tests-ubsan/t-roomview
+	build/tests-ubsan/t-fuzz --plays 60
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 
