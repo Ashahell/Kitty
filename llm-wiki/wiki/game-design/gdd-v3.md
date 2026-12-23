@@ -1,8 +1,8 @@
 # Game design v3
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Owner settings-menu decision, 2026-12-18
-> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md)
-> Updated: 2026-12-18
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Owner settings-menu decision, 2026-12-18; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23
+> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md)
+> Updated: 2026-12-23
 
 ## Overview
 
@@ -54,6 +54,12 @@ GDD v3 (`Docs/Development/kitty_core_awakening_design_v3.md`) is the current gam
 - Gameplay, rooms and puzzles are identical on both tiers.
 - NVK is never required.
 - The fixed camera and flip-screen rooms.
+
+  > **Status: Outdated** (2026-12-23)
+  > The owner decided (D272) that Chapters 1 and 2 show the rooms flat, seen from above, and that the
+  > isometric view starts at Chapter 3. Flip-screen rooms and the lack of camera control stay
+  > ([decision](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md)).
+
 - The snapshot system (§5.3–§5.4).
 
 ## See Also

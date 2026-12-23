@@ -1362,3 +1362,9 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-eedeb92.md
+
+## [2026-12-23] ingest | Game design v3
+- Disposition: Update
+- Raw: raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md
+- Updated: Art bible
+- Updated: M4 implementation status

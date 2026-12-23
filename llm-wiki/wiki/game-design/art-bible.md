@@ -1,8 +1,8 @@
 # Art bible
 
-> Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21
-> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md); [Splash in every era](../../raw/game-design/2026-12-21-splash-every-era.md); [Kathy, Kitty's ancestor](../../raw/game-design/2026-12-21-kathy-kittys-ancestor.md); [Kathy's fuller model and bob](../../raw/game-design/2026-12-21-kathy-fuller-model-and-bob.md); [Kathy's illustrated model](../../raw/game-design/2026-12-21-kathy-illustrated-model.md); [Kathy's limbs and paws](../../raw/game-design/2026-12-21-kathy-limbs-and-paws.md); [Kathy cel-shaded](../../raw/game-design/2026-12-21-kathy-cel-shaded.md)
-> Updated: 2026-12-21
+> Sources: Kitty art bible v2, 2026-10-31; Kitty GDD v3, 2026-10-31; Kitty art bible v1, 2026-10-31; GDD v2, 2026-10-28; GDD v1, 2026-10-28; Splash screen v0, 2026-12-21; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23
+> Raw: [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Art bible v1](../../raw/game-design/2026-10-31-art-bible-v1.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [GDD v1](../../raw/game-design/2026-10-28-gdd-v1.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Splash screen and Kitty's niece](../../raw/game-design/2026-12-21-splash-screen-and-kittys-niece.md); [Niece family resemblance](../../raw/game-design/2026-12-21-niece-family-resemblance-v1.md); [Niece from owner reference](../../raw/game-design/2026-12-21-niece-from-owner-reference.md); [Niece's own hairdo](../../raw/game-design/2026-12-21-niece-own-hairdo.md); [Niece adult attitude pass](../../raw/game-design/2026-12-21-niece-adult-attitude-pass.md); [Niece humanoid and hair](../../raw/game-design/2026-12-21-niece-humanoid-and-hair.md); [Niece contours and figure](../../raw/game-design/2026-12-21-niece-contours-and-figure.md); [Niece rim and dither shadow](../../raw/game-design/2026-12-21-niece-rim-and-dither-shadow.md); [Splash in every era](../../raw/game-design/2026-12-21-splash-every-era.md); [Kathy, Kitty's ancestor](../../raw/game-design/2026-12-21-kathy-kittys-ancestor.md); [Kathy's fuller model and bob](../../raw/game-design/2026-12-21-kathy-fuller-model-and-bob.md); [Kathy's illustrated model](../../raw/game-design/2026-12-21-kathy-illustrated-model.md); [Kathy's limbs and paws](../../raw/game-design/2026-12-21-kathy-limbs-and-paws.md); [Kathy cel-shaded](../../raw/game-design/2026-12-21-kathy-cel-shaded.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md)
+> Updated: 2026-12-23
 
 ## Overview
 
@@ -52,6 +52,12 @@ Also part of the look levels:
 ## Rules that hold on every level
 
 - **Camera:** fixed dimetric camera, flip-screen rooms, 5:4 puzzle safe area.
+
+  > **Status: Outdated** (2026-12-23)
+  > The owner decided (D272) that Chapters 1 and 2 show the rooms flat, seen from above, and that the
+  > isometric view starts at Chapter 3. Flip-screen rooms and the lack of camera control stay
+  > ([decision](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md)).
+
 - **Simulation:** fixed at 50 Hz.
 - **Light:** from the top-left. The top/left/right value relationship must still read in greyscale on L4.
 - **Palette slot map (L1–L3):**
