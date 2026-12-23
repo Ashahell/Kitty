@@ -1,8 +1,8 @@
 # AROS platform facts the engine depends on
 
-> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; AROS kernel __cli fix, 2026-12-10; Vulkan4AROS alignment review, 2026-12-13; M3c port and the Dell run, 2026-12-13
-> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [Vulkan4AROS alignment review](../../raw/platform/2026-12-13-vk4a-alignment-review.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md)
-> Updated: 2026-12-13
+> Sources: M0b dispatch prompt, 2026-11-01; Vulkan4Aros source checks, 2026-10-30; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; M0b.13 critique, 2026-11-09; M0b.14 dispatch prompt, 2026-11-09; M0b.16–M0b.18 critiques, 2026-11-10; M0b.19 critique, 2026-11-11; M0b.20 and M0b.21 critiques, 2026-11-12; The AROS v1 cross-toolchain is on this host, 2026-12-09; M2a review and EventSink fix, 2026-12-10; Lane l0025 gone and AROS updated, 2026-12-10; AROS 79f9976d5b built, 2026-12-10; AROS kernel __cli fix, 2026-12-10; Vulkan4AROS alignment review, 2026-12-13; M3c port and the Dell run, 2026-12-13; gcc 16.2.0 and the Vulkan4AROS sync, 2026-12-23
+> Raw: [M0b prompt](../../raw/dispatch/2026-11-01-m0b-aros-prompt.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [M0b.13 critique](../../raw/reviews/2026-11-09-m0b13-aros-critique.md); [M0b.14 prompt](../../raw/dispatch/2026-11-09-m0b14-aros-guest-prompt.md); [M0b.16 critique](../../raw/reviews/2026-11-10-m0b16-aros-critique.md); [M0b.17 critique](../../raw/reviews/2026-11-10-m0b17-aros-critique.md); [M0b.18 critique](../../raw/reviews/2026-11-10-m0b18-aros-critique.md); [M0b.19 critique](../../raw/reviews/2026-11-11-m0b19-aros-critique.md); [M0b.20 critique](../../raw/reviews/2026-11-12-m0b20-aros-critique.md); [M0b.21 critique](../../raw/reviews/2026-11-12-m0b21-aros-critique.md); [The AROS v1 cross-toolchain is on this host](../../raw/process/2026-12-09-aros-v1-toolchain-located-2.md); [M2a review and EventSink fix](../../raw/reviews/2026-12-10-m2a-review-eventsink-fix.md); [l0025 gone, AROS updated](../../raw/platform/2026-12-10-l0025-gone-aros-upstream-update.md); [AROS 79f9976d5b built](../../raw/platform/2026-12-10-aros-79f9976d5b-build-and-lane-cd.md); [AROS kernel __cli fix](../../raw/platform/2026-12-10-aros-kernel-cli-fix-lane-boots.md); [Vulkan4AROS alignment review](../../raw/platform/2026-12-13-vk4a-alignment-review.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [gcc 16.2.0 and the Vulkan4AROS sync](../../raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md)
+> Updated: 2026-12-23
 
 ## Overview
 
@@ -124,6 +124,24 @@ These are the platform facts checked against the Vulkan4Aros tree (read-only) du
 - **The SDK glue carries 3 stale r12 sites** (CallHook, ___showerror, DupFH). The r12 gate
   counts the link's own objects; the image total is printed and exempt:
   `aros-gates: type=REL osabi=AROS abi=1 und=0 r12=0 (linked image 3; SDK glue exempt)`.
+
+> **Status: Outdated** (2026-12-23)
+> "No gcc-16 here" and "gcc-16 is the v11 (deadwood2) ABI" no longer hold: Kitty builds with gcc 16.2.0
+> for ABIv1 (next section).
+
+## gcc 16.2.0, and ABIv1 only (2026-12-23)
+
+- **Compiler:** `Docs/Development/aros-env.sh` takes gcc 16.2.0 and its matching ABIv1 SDK from
+  Vulkan4AROS (`src/abi/v1/toolchain-core-x86_64`, `src/abi/v1/sdk/Developer/include`). The compiler
+  version does not decide the ABI: the link is still `type=REL osabi=AROS abi=1`, `und=0 r12=0`.
+- **Checked:** all 9 gates pass; the stack need is 63664 of 262144 bytes. **Not yet run on AROS.**
+- **Fallback:** gcc 10.5.0 with `79f9976d5b` still builds; set `AROS_TREE=$HOME/Work/aros-up/AROS`
+  before sourcing the file.
+- **Target:** ABIv11 is no longer a target for any AROS project (owner decision, 2026-12-22). It stops
+  as a full system release; its programs run on ABIv1 through the "Eleven" add-on, which is not meant
+  for drivers. The Dell E6320 runs ABIv1.
+- `aros-env.sh` is not in git; the
+  [record](../../raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md) describes the change.
 
 ## Lane l0025 is gone; a diskless lane on upstream AROS (2026-12-10)
 

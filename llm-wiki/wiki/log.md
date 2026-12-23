@@ -1264,3 +1264,12 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-8a13da3.md
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m3x-playable-rooms-run-review-and-commit.md
+
+## [2026-12-23] ingest | AROS platform facts the engine depends on
+- Disposition: Update; Outdated
+- Raw: raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md
+- Updated: Upstream AROS Vulkan and the M3c port

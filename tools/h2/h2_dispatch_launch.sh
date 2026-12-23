@@ -3,7 +3,7 @@
 # Kitty's copy of Vulkan4AROS scripts/h2_dispatch_launch.sh (5089788d), with Kitty's harness tree.
 #
 #   tools/h2/h2_dispatch_launch.sh --task FILE --out DIR [--ref REV] [--model PROVIDER/MODEL]
-#                                  [--secs N] [--no-gates] [--dry-run] [-- extra h2dispatch.sh options]
+#                                  [--secs N] [--max-chars N] [--no-gates] [--dry-run] [-- extra h2dispatch.sh options]
 #
 # Takes: a dispatch brief (Docs/Development/dispatch/*_opencode_prompt.md) and an output
 #   directory, which must sit under this repo's git-ignored build/ (a session scratch folder can
@@ -23,7 +23,12 @@
 #      http://127.0.0.1:8080) and hands in OPENCODE_CONFIG pointing at tools/h2/opencode-basalt.json
 #      (override with $H2_BASALT_CONFIG). Basalt holds the RTX 5070 Ti: use it only for rounds that
 #      need no GPU graphics; lavapipe is fine;
-#   4. runs tools/gates.sh on the run's changes.patch, in the same sandbox, also after a timeout:
+#      h2run's max=N (--max-chars, default 4000000) keeps the whole trajectory; its own default cuts
+#      it at 100000 characters;
+#   4. writes DIR/stop_report.txt, the evidence for why the run ended: exit code, h2run's last
+#      lines, the patch's files, the trajectory's end, and the Basalt server's last completions
+#      when $BASALT_LOG names its log (end=length = a reply cut at the output cap);
+#   5. runs tools/gates.sh on the run's changes.patch, in the same sandbox, also after a timeout:
 #      the model writes code, this script checks it, and no tokens go into gates. A script
 #      <round>_gates.sh beside the brief <round>_opencode_prompt.md runs as this round's own
 #      gate. Results: DIR/gates/census.txt. --no-gates leaves this out.
@@ -34,7 +39,7 @@ set -eu
 K=$(cd "$(dirname "$0")/../.." && pwd)
 H2DISPATCH=${H2DISPATCH:-$HOME/Work/Opencode/tools/h2/h2dispatch.sh}
 SKILLS=${H2_SKILLS:-aros-development aros-architecture aros-audit karpathy-guidelines karpathy-llm-wiki}
-task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 dry=0 gates=1
+task= out= ref=HEAD model=nvidia/stepfun-ai/step-5-preview secs=10800 maxc=4000000 dry=0 gates=1
 die() { echo "h2_dispatch_launch: $*" >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
@@ -43,6 +48,7 @@ while [ $# -gt 0 ]; do
         --ref)     ref=$2;   shift 2 ;;
         --model)   model=$2; shift 2 ;;
         --secs)    secs=$2;  shift 2 ;;
+        --max-chars) maxc=$2; shift 2 ;;
         --no-gates) gates=0; shift ;;
         --dry-run) dry=1;    shift ;;
         --) shift; break ;;
@@ -86,7 +92,7 @@ fi
 cmd=("$H2DISPATCH" --repo "$K" --ref "$ref" --tree "$T" --task "$task" --out "$out" --copy Docs)
 if [ "$dry" = 1 ]; then
     echo "h2_dispatch_launch: dry run; tree $T ($(ls "$T" | tr '\n' ' ')skills: $(ls "$T/skills" | tr '\n' ' '))"
-    echo "would run: ${cmd[*]} ${extra[*]} [--env NVIDIA_API_KEY for nvidia/*] -- model=$model secs=$secs"
+    echo "would run: ${cmd[*]} ${extra[*]} [--env NVIDIA_API_KEY for nvidia/*] -- model=$model secs=$secs max=$maxc"
     exit 0
 fi
 
@@ -126,8 +132,24 @@ esac
 echo "h2_dispatch_launch: ref $ref, model $model, tree $T, out $out"
 cd "$(dirname "$H2DISPATCH")/../.."
 rc=0
-"${cmd[@]}" "${envargs[@]}" "${extra[@]}" -- "model=$model" "secs=$secs" || rc=$?
+"${cmd[@]}" "${envargs[@]}" "${extra[@]}" -- "model=$model" "secs=$secs" "max=$maxc" || rc=$?
 unset NVIDIA_API_KEY
+{
+    echo "h2_dispatch_launch stop report, $(date -Is)"
+    echo "h2dispatch exit: $rc (h2run: 0 done, 5 timed out, 10 bad tree/arguments, 20 server error)"
+    echo; echo "== h2run.log (last 5 lines)"
+    tail -n 5 "$out/h2run.log" 2>/dev/null || echo "(no h2run.log)"
+    echo; echo "== changes.patch files"
+    grep '^diff --git' "$out/changes.patch" 2>/dev/null | sed 's/^diff --git a\///; s/ b\/.*//' | grep . || echo "(none)"
+    echo; echo "== trajectory.txt: $(wc -c 2>/dev/null < "$out/trajectory.txt" || echo 0) bytes; last 80 lines"
+    tail -n 80 "$out/trajectory.txt" 2>/dev/null || echo "(no trajectory)"
+    if [ -n "${BASALT_LOG:-}" ] && [ -r "$BASALT_LOG" ]; then
+        echo; echo "== Basalt completions in $BASALT_LOG: $(grep -c ' done ' "$BASALT_LOG") total," \
+            "$(grep -c 'end=length' "$BASALT_LOG") cut at the output cap; last 10"
+        grep ' done ' "$BASALT_LOG" | tail -n 10
+    fi
+} > "$out/stop_report.txt" 2>&1
+echo "h2_dispatch_launch: exit $rc; stop report in $out/stop_report.txt"
 if [ $gates = 1 ] && [ -s "$out/changes.patch" ]; then
     own=${task%_opencode_prompt.md}_gates.sh
     [ -f "$own" ] && own=(--extra "$own") || own=()
