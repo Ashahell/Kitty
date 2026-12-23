@@ -1,7 +1,7 @@
 # Upstream AROS Vulkan and the M3c port
 
-> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10; M3c rev 2 upstream-only, on hold, 2026-12-10; Vulkan4AROS alignment review, 2026-12-13; M3c port and the Dell run, 2026-12-13; the Dell's guest logs, 2026-12-13; gcc 16.2.0 and the Vulkan4AROS sync, 2026-12-23
-> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [M3c rev 2, on hold](../../raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md); [Vulkan4AROS alignment review](../../raw/platform/2026-12-13-vk4a-alignment-review.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [gcc 16.2.0 and the Vulkan4AROS sync](../../raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md)
+> Sources: Upstream AROS Vulkan and Vulkan4AROS status, 2026-12-10; M3c rev 2 upstream-only, on hold, 2026-12-10; Vulkan4AROS alignment review, 2026-12-13; M3c port and the Dell run, 2026-12-13; the Dell's guest logs, 2026-12-13; gcc 16.2.0 and the Vulkan4AROS sync, 2026-12-23; gcc 16 build and rooms on the Dell, 2026-12-23
+> Raw: [Upstream AROS Vulkan and V4A status](../../raw/platform/2026-12-10-upstream-aros-vulkan-and-v4a-status.md); [M3c rev 2, on hold](../../raw/platform/2026-12-10-m3c-rev2-upstream-only-on-hold.md); [Vulkan4AROS alignment review](../../raw/platform/2026-12-13-vk4a-alignment-review.md); [M3c port and the Dell run](../../raw/platform/2026-12-13-m3c-port-and-dell-run.md); [the Dell's guest logs](../../raw/platform/2026-12-13-dell-windowed-runs.md); [gcc 16.2.0 and the Vulkan4AROS sync](../../raw/platform/2026-12-23-gcc16-and-vulkan4aros-sync.md); [gcc 16 build and rooms on the Dell](../../raw/reviews/2026-12-23-gcc16-build-and-rooms-on-the-dell.md)
 > Updated: 2026-12-23
 
 ## Overview
@@ -54,7 +54,8 @@ driver behind upstream's loader (`hidd.vulkan.v4a`). For Kitty the spec says the
   handling of a second instance (`2986fd13`) fixed it; its Dell lane passes 17/17.
 - **Memory copies in its GCC build** moved one byte per step; now 32 (`fb2b4af2`): juggler_rt in QEMU went
   from 279 s to 22.2 s. That build has not run on the Dell; the clang build there kept its speed.
-- **Kitty has not run on the new driver.** Its last recorded engine run on the Dell is of 2026-12-18.
+- **Kitty has not run on the new driver.** Its engine run on the Dell of 2026-12-23 used lavapipe
+  (`VK_DRIVER` unset), as did those of 2026-12-18.
 
 ## M3c — the port (rev 2, implemented 2026-12-13)
 

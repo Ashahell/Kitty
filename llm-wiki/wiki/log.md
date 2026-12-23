@@ -1281,3 +1281,9 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-c65a2f2.md
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-gcc16-build-and-rooms-on-the-dell.md
+- Updated: AROS platform facts the engine depends on
+- Updated: Upstream AROS Vulkan and the M3c port
