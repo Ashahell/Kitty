@@ -1247,3 +1247,7 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-23-m3w-engine-room-run-review-and-commit.md
 - Updated: opencode dispatch lessons
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-23-m3x-playable-rooms-prompt.md
