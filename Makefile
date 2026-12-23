@@ -12,7 +12,11 @@ INC_SIM := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/plat
 INC_SESSION := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  $(INC_SIM) -Isrc/session
 INC_DISK := -Isrc/window  -Isrc/include -Isrc/platform/rt -Isrc/disk -Isrc/sim -Isrc/render -Isrc/ui
 INC_LINUX := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
-INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools
+INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview
+# M3w (D233): the roomview module — pure like the UI module: it reads the
+# World and fills a UiFrame; no platform object, no Vulkan. Its include path
+# carries the sim types (src/include) and the menu frame (src/ui).
+INC_ROOMVIEW := -Isrc/include -Isrc/ui
 INC_TEST := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/session
 LIBS := -lvulkan -lSDL2 -lm
 
@@ -48,7 +52,7 @@ INC_AROS := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/pla
 # vulkan.library at startup and defines VulkanBase itself, taking the engine's
 # own open and the D37 loader-failure path with it.
 INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
-INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools
+INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
 # M3s (D212): the skin packer joins the tools (additive; the rule below links
@@ -61,6 +65,8 @@ TOOLS_ENGINE_OBJ := build/tools/obj/seq_parse.o build/tools/obj/room_parse.o bui
 # M3q: tools objects needed by the engine on AROS
 AROS_TOOLS_ENGINE_OBJ := build/aros/obj/tools/seq_parse.o build/aros/obj/tools/room_parse.o build/aros/obj/tools/solve.o build/aros/obj/tools/goalfield.o build/aros/obj/tools/hub_parse.o
 TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/tests/t-selftest build/tests/t-pacing build/tests/t-guru build/tests/t-rtfmt build/tests/t-trap build/tests/t-sim build/tests/t-snapshot build/tests/t-input build/tests/t-level build/tests/t-flowfield build/tests/t-save build/tests/t-session build/tests/t-hub build/tests/t-seq build/tests/t-look build/tests/t-settings build/tests/t-menu
+# M3w (D236): the roomview test joins the suite list the same way.
+TESTS += build/tests/t-roomview
 # M3r (D209): the splash test joins the suite list (additive; the test target's
 # loop below carries it the same way).
 TESTS += build/tests/t-splash
@@ -183,6 +189,11 @@ build/linux/obj/ui/%.o: src/ui/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
 
+# M3w (D233): the roomview module — same deterministic-core flags as ui.
+build/linux/obj/roomview/%.o: src/roomview/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMVIEW) -fwrapv -MMD -MP -c $< -o $@
+
 # M4d: the Window module (pie menu, FORK/JOIN verbs). Pure layout work.
 build/linux/obj/window/%.o: src/window/%.cpp
 	@mkdir -p $(dir $@)
@@ -273,6 +284,11 @@ build/linux-debug/obj/disk/%.o: src/disk/%.cpp
 build/linux-debug/obj/ui/%.o: src/ui/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M3w (D233): the roomview module, linux-debug variant.
+build/linux-debug/obj/roomview/%.o: src/roomview/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_ROOMVIEW) -fwrapv -MMD -MP -c $< -o $@
 
 # M4d: the Window module, linux-debug variant.
 build/linux-debug/obj/window/%.o: src/window/%.cpp
@@ -411,6 +427,12 @@ build/aros/obj/ui/%.o: src/ui/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
 
+# M3w (D233): the roomview module, AROS variant — pure, so it cross-compiles
+# unchanged (the same flags the ui module rides).
+build/aros/obj/roomview/%.o: src/roomview/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_ROOMVIEW) -fwrapv -MMD -MP -c $< -o $@
+
 # M4d: the Window module, AROS variant.
 build/aros/obj/window/%.o: src/window/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -500,6 +522,11 @@ build/aros-debug/obj/disk/%.o: src/disk/%.cpp | aros-precheck
 build/aros-debug/obj/ui/%.o: src/ui/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_UI) -fwrapv -MMD -MP -c $< -o $@
+
+# M3w (D233): the roomview module, AROS debug variant.
+build/aros-debug/obj/roomview/%.o: src/roomview/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_ROOMVIEW) -fwrapv -MMD -MP -c $< -o $@
 
 # M4d: the Window module, aros-debug variant.
 build/aros-debug/obj/window/%.o: src/window/%.cpp | aros-precheck
@@ -663,6 +690,24 @@ build/tests/t-menu.o: tests/t-menu.cpp src/ui/menu.h src/ui/font.h src/include/s
 	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
 
 build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
+# M3w (D236): the roomview test links the roomview module beside the session
+# and level objects its replay and key cases drive — no platform object, no
+# Vulkan: the roomview module is pure (the t-menu link line's shape).
+build/tests/obj/roomview.o: src/roomview/roomview.cpp src/roomview/roomview.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMVIEW) -fwrapv -c $< -o $@
+
+build/tests/t-roomview.o: tests/t-roomview.cpp src/roomview/roomview.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -Isrc/roomview -c $< -o $@
+
+build/tests/t-roomview: build/tests/t-roomview.o build/tests/obj/roomview.o \
+                        build/tests/obj/session.o build/tests/obj/sim.o \
+                        build/tests/obj/snapshot.o build/tests/obj/input.o \
+                        build/tests/obj/level.o build/tools/obj/room_parse.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -854,7 +899,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1527,6 +1572,20 @@ test-ubsan:
 	    build/tests-ubsan/obj/splash.o build/tests-ubsan/obj/look.o \
 	    build/tests-ubsan/obj/pal_parse.o -o build/tests-ubsan/t-palcheck \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M3w (D236): the roomview module and its test under UBSan — pure, so they
+	# link with no platform object and no Vulkan (the session, level and parser
+	# objects the t-flowfield block above already built).
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_ROOMVIEW) -c src/roomview/roomview.cpp \
+	    -o build/tests-ubsan/obj/roomview.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
+	    -Isrc/roomview -c tests/t-roomview.cpp -o build/tests-ubsan/t-roomview.o
+	g++ build/tests-ubsan/t-roomview.o build/tests-ubsan/obj/roomview.o \
+	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/sim.o \
+	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
+	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \
+	    -o build/tests-ubsan/t-roomview \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	build/tests-ubsan/t-assets
 	build/tests-ubsan/t-modplay tests/fixtures/test.mod
 	build/tests-ubsan/t-sim
@@ -1539,6 +1598,7 @@ test-ubsan:
 	build/tests-ubsan/t-menu
 	build/tests-ubsan/t-splash
 	build/tests-ubsan/t-palcheck
+	build/tests-ubsan/t-roomview
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)
 

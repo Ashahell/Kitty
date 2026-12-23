@@ -18,6 +18,7 @@
 #include "session.h"
 #include "hub.h"
 #include "hub_parse.h"
+#include "roomview.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
 
@@ -57,6 +58,8 @@ struct Opts {
     const char* seq;         // M3q: play a .kseq cutscene (demo/test hook)
     const char* splash;      // M3r D208: a .ksplash boot splash to show before the game, or 0
     const char* skin;        // M3s D214: a .kskin skin package to draw the kitties from, or 0
+    const char* room;        // M3w D235: a room file to play (--room FILE)
+    const char* room_log;    // M3w D235: a 4 B/tick record log to replay (--room-log FILE)
 };
 
 static void usage(void) {
@@ -64,7 +67,8 @@ static void usage(void) {
                   "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] "
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
-                  "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE]");
+                  "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
+                  "[--room FILE] [--room-log FILE]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -152,6 +156,13 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
         if (strcmp(a, "--menu-open") == 0) { o.menu_open = true; continue; }
         if (strcmp(a, "--seq") == 0) { o.seq = argv[++i]; continue; }   // M3o D191
+        if (strcmp(a, "--room") == 0 || strcmp(a, "--room-log") == 0) {   // M3w D235
+            if (i + 1 >= argc) { usage(); return 2; }
+            const char* v = argv[++i];
+            if (strcmp(a, "--room") == 0) o.room = v;
+            else o.room_log = v;
+            continue;
+        }
         if (strcmp(a, "--probe-candidate") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             o.probe_candidate = argv[++i];
@@ -198,6 +209,11 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         usage();
         return 2;
     }
+
+    // M3w D235: --room plays a room and so conflicts with the probe, the
+    // bench and the cutscene; a --room-log without a --room is a usage error.
+    if (o.room_log && !o.room) { usage(); return 2; }
+    if (o.room && (o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
@@ -286,7 +302,57 @@ struct RunArgs {
     HubFields* hf;          // M4d: the hub fields
     HubDef* hd;             // M4d: the hub definition
     bool in_hub;            // M4d: true when the hub is active
+    // M3w D235: the room the engine plays (--room FILE).
+    bool room_mode;         // true when --room loaded a room
+    u32 room_w, room_h;     // the room's size in cells
+    const u8* room_log;     // the record log's bytes (4 B/tick), or 0
+    u32 room_log_n;         // record count
+    u32 room_log_i;         // the next record's index
+    bool room_done;         // the replay is spent, or the room was won or lost
 };
+
+// M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
+// draws nothing — the drawing trap: a frame without r_draw and r_overlay is
+// black with rc 0 and no validation message), one r_append_ui (the room, or
+// the settings menu alone while it is open), r_overlay, r_present.
+static void render_room(RendCtx& r, const RScene& scene, Session& sess, u32 w, u32 h,
+                        u32 tick, const MenuState* menu, const Settings* set) {
+    r_begin(r, 0, tick);
+    r_draw(r, scene.dl, 1);
+    UiFrame uf;
+    if (menu && menu->open && set) {
+        menu_frame(*menu, *set, &uf);
+        r_append_ui(r, uf);
+    } else if (room_frame(sess.world, w, h, session_recording(sess), &uf)) {
+        r_append_ui(r, uf);
+    }
+    UIRects ui;
+    std::memset(&ui, 0, sizeof ui);
+    ui.quads = 1;
+    r_overlay(r, ui, 1);
+    r_present(r);
+}
+
+// M3w D235: one step of the room. With a log it is the next record through
+// session_tick_line, then verb_commit when its verb is not 0 — the record
+// form kitty-hash --session replays. After the last record, or after a win
+// or a loss, the replay steps no more. Without a log it is session_tick.
+static void room_step(RunArgs& a) {
+    Session& s = *a.session;
+    if (a.room_log) {
+        if (a.room_log_i >= a.room_log_n) { a.room_done = true; return; }
+        const u8* rec = a.room_log + (size_t)a.room_log_i * 4u;
+        a.room_log_i++;
+        InputLine l;
+        l.dir = rec[0];
+        l.fire = rec[1];
+        session_tick_line(s, l);
+        if (rec[2]) verb_commit(s.world, (VerbId)rec[2], rec[3]);
+    } else {
+        session_tick(s);
+    }
+    if (s.world.player.win || s.world.player.lose) a.room_done = true;
+}
 
 // M3o D191: feed already-polled platform events into the settings menu. Only
 // kind-1 key presses (PLK_*) are the menu's; releases, close events and unknown
@@ -395,24 +461,56 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, i,
                                          t0_us, a.splash_windowed);
 
-        // Hub toggle
-        for (u32 k = 0; k < ev_count; k++) {
-            const PlatEvent& e = ev_copy[k];
-            if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
-                a.in_hub = !a.in_hub;
-                LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+        // Hub toggle (M3w D235: in room mode the h key does nothing)
+        if (!a.room_mode) {
+            for (u32 k = 0; k < ev_count; k++) {
+                const PlatEvent& e = ev_copy[k];
+                if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
+                    a.in_hub = !a.in_hub;
+                    LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+                }
             }
         }
 
         // Menu and pie both see every event.
         if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
-        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);
+        if (a.pie && !a.room_mode) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);   // M3w D235: in room mode the pie does nothing
 
         bool advance = false;
-        // M3r D208: while the boot splash shows, the frame is the splash alone
-        // and the sim does not tick, like an open menu; the sequence and the
-        // hub wait for it, so the game starts at tick 0 after the splash.
-        if (splash_now) {
+        if (a.room_mode) {
+            // M3w D235: the room — frame i shows the World after i ticks:
+            // draw, then step. An open menu or a showing splash pauses the
+            // room, and while either shows the session's channel is zeroed
+            // so no key sticks.
+            bool paused = splash_now || (a.menu && a.menu->open);
+            if (paused) {
+                a.session->in.dir = 0;
+                a.session->in.fire = 0;
+            } else if (!a.room_log) {
+                // D234: the arrows and Space become PEV_DIR/PEV_FIRE; the
+                // engine hands the sink to session_poll, never to the World
+                // directly. With a log the keys are ignored.
+                EventSink rks;
+                std::memset(&rks, 0, sizeof rks);
+                room_keys(ev_copy, ev_count, &rks);
+                PlatEvents pe;
+                pe.sink = &rks;
+                session_poll(*a.session, &pe);
+            }
+            if (splash_now) {
+                render_splash(*a.r, i);
+            } else {
+                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, sim_tick,
+                            a.menu, a.set);
+                if (!paused && !a.room_done) {
+                    room_step(a);
+                    advance = true;
+                }
+            }
+        } else if (splash_now) {
+            // M3r D208: while the boot splash shows, the frame is the splash alone
+            // and the sim does not tick, like an open menu; the sequence and the
+            // hub wait for it, so the game starts at tick 0 after the splash.
             render_splash(*a.r, i);
         } else {
             // M3q: if a sequence is playing, tick it instead of the normal sim
@@ -457,18 +555,37 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, (u32)frames,
                                          t0_us, a.splash_windowed);
 
-        // Hub toggle
-        for (u32 k = 0; k < ev_count; k++) {
-            const PlatEvent& e = ev_copy[k];
-            if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
-                a.in_hub = !a.in_hub;
-                LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+        // Hub toggle (M3w D235: in room mode the h key does nothing)
+        if (!a.room_mode) {
+            for (u32 k = 0; k < ev_count; k++) {
+                const PlatEvent& e = ev_copy[k];
+                if (e.kind == PEV_KEY && e.b == 1 && e.a == PLK_H) {
+                    a.in_hub = !a.in_hub;
+                    LOGF(*a.plat, "hub=%s", a.in_hub ? "open" : "close");
+                }
             }
         }
 
         // Menu and pie both see every event.
         if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
-        if (a.pie) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);
+        if (a.pie && !a.room_mode) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);   // M3w D235: in room mode the pie does nothing
+
+        // M3w D235: the room's channel, as in run_frames — zeroed while the
+        // menu or the splash shows, fed from the keys only without a log.
+        if (a.room_mode) {
+            bool paused = splash_now || (a.menu && a.menu->open);
+            if (paused) {
+                a.session->in.dir = 0;
+                a.session->in.fire = 0;
+            } else if (!a.room_log) {
+                EventSink rks;
+                std::memset(&rks, 0, sizeof rks);
+                room_keys(ev_copy, ev_count, &rks);
+                PlatEvents pe;
+                pe.sink = &rks;
+                session_poll(*a.session, &pe);
+            }
+        }
 
         u64 due = 0;
         pl_step(*a.plat, due);
@@ -485,8 +602,14 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         if (a.menu && a.menu->open) {
             // M3o D191: the menu pauses the simulation. Redraw the paused
             // state at ~60 Hz and drop the due ticks so closing the menu does
-            // not burst through the paused wall time.
-            render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+            // not burst through the paused wall time. M3w D235: in room mode
+            // the paused frame is the room's (the menu alone, per D235).
+            if (a.room_mode) {
+                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, (u32)ticks,
+                            a.menu, a.set);
+            } else {
+                render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+            }
             frames++;
             plat_sleep_us(16000);
             continue;
@@ -512,8 +635,17 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         }
         for (u32 k = 0; k < po.stepped; k++) {
             u32 tick = (u32)ticks;
-            ticks++;
-            render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+            if (a.room_mode) {
+                // M3w D235: draw, then step; the tick counter moves either
+                // way so the run ends (the windowed run is not tested here).
+                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, tick,
+                            a.menu, a.set);
+                if (!a.room_done) room_step(a);
+                ticks++;
+            } else {
+                ticks++;
+                render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+            }
             frames++;
             if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
@@ -624,7 +756,38 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     return true;
 }
 
+// D232: the engine's large state, off the AROS stack. One struct, allocated
+// once in run_engine through plat_alloc_fn(plat), zeroed with memset, and
+// never freed (AROS frees nothing at exit). Every field here was a run_engine
+// local at M3v: the Session (234 KB of snap arenas alone), the hub's state,
+// fields and definition, both RoomBins, both RoomSources, both Worlds (the
+// hub's and the sequence's), SeqState, SeqDef and RunArgs (which carries its
+// own World). A failed allocation logs engine_state=failed and ends with
+// rc 4; nothing else changes.
+struct EngineState {
+    Session sess;
+    HubState hub_state;
+    HubFields hub_fields;
+    HubDef hd;
+    RoomBin hrb;
+    RoomSource hsrc;
+    World hworld;
+    RoomBin srb;
+    RoomSource ssrc;
+    World seq_world;
+    SeqState seq;
+    SeqDef seq_def;
+    RunArgs ra;
+};
+
 [[gnu::noinline]] static int run_engine(Plat& plat, const Opts& o) {
+    EngineState* es = (EngineState*)plat_alloc_fn(plat)(sizeof(EngineState));
+    if (!es) {
+        LOGF(plat, "engine_state=failed");
+        pl_shutdown(plat, 4);
+        return 4;
+    }
+    std::memset(es, 0, sizeof *es);
     TierPick pick = {};
     RendCtx* r = 0;
     r_set_force_fifo(o.force_fifo);   // read by r_init_wsi, before the first swapchain
@@ -651,33 +814,89 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // M4d: the pie menu (FORK/JOIN/REWIND verbs)
     Pie pie;
     pie_init(&pie);
-    Session sess;
+    // D232: the Session, the hub state and the hub's room live in the
+    // heap-allocated EngineState; the references keep the code below as it
+    // was when these were locals.
+    Session& sess = es->sess;
     session_init(sess);
     // M4d: the hub (M3's first flowfield reader). Load hub_v0.hub and build
     // cached flowfields for each place.
-    HubState hub_state;
-    HubFields hub_fields;
-    HubDef hd;
+    HubState& hub_state = es->hub_state;
+    HubFields& hub_fields = es->hub_fields;
+    HubDef& hd = es->hd;
     if (!hub_parse_file("tests/hub/hub_v0.hub", &hd)) {
         LOGF(plat, "hub_refused path=tests/hub/hub_v0.hub");
         pl_shutdown(plat, 2);
         return 2;
     }
-    RoomBin hrb;
-    RoomSource hsrc;
+    RoomBin& hrb = es->hrb;
+    RoomSource& hsrc = es->hsrc;
     if (!room_parse_file("tests/hub/hub_v0.room", &hsrc)) {
         LOGF(plat, "hub_room_refused path=tests/hub/hub_v0.room");
         pl_shutdown(plat, 2);
         return 2;
     }
     room_compile(hsrc, &hrb, 0);
-    World hworld;
+    World& hworld = es->hworld;
     lv_world_from_room(hworld, hrb);
     if (!hub_init(hub_state, hub_fields, hd, hworld, hrb.w, hrb.h)) {
         LOGF(plat, "hub_init_refused");
         pl_shutdown(plat, 2);
         return 2;
     }
+
+    // M3w D235: --room FILE [--room-log FILE]: parse, compile with id 0 and
+    // load into the engine's Session before any Vulkan object exists. A
+    // refusal logs room_refused and ends with rc 2.
+    bool room_mode = false;
+    if (o.room) {
+        if (!room_parse_file(o.room, &es->ssrc)) {
+            LOGF(plat, "room_refused path=%s reason=parse", o.room);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        RoomLayout lay;
+        if (!room_layout(es->ssrc.w, es->ssrc.h, &lay)) {
+            LOGF(plat, "room_refused path=%s reason=size", o.room);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        room_compile(es->ssrc, &es->srb, 0);
+        session_load_room(sess, es->srb);
+        if (room_quads_max(sess.world, es->ssrc.w, es->ssrc.h) > UI_QUAD_MAX) {
+            LOGF(plat, "room_refused path=%s reason=quads", o.room);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        u32 rec_n = 0;
+        if (o.room_log) {
+            Buf lbuf;
+            if (!pl_read_file(plat, o.room_log, &lbuf) || lbuf.n == 0 ||
+                (lbuf.n % 4u) != 0) {
+                LOGF(plat, "room_refused path=%s reason=log", o.room_log);
+                pl_shutdown(plat, 2);
+                return 2;
+            }
+            const u8* p = (const u8*)lbuf.data;
+            for (size_t k = 0; k + 4u <= lbuf.n; k += 4u) {
+                if ((p[k] & 0xF0u) || (p[k + 1] & 0xFEu)) {
+                    LOGF(plat, "room_refused path=%s reason=log", o.room_log);
+                    pl_shutdown(plat, 2);
+                    return 2;
+                }
+            }
+            rec_n = (u32)(lbuf.n / 4u);
+            es->ra.room_log = (const u8*)lbuf.data;   // the EngineState owns it; never freed
+            es->ra.room_log_n = rec_n;
+        }
+        room_mode = true;
+        es->ra.room_mode = true;
+        es->ra.room_w = es->srb.w;
+        es->ra.room_h = es->srb.h;
+        LOGF(plat, "room name=%s size=%ux%u log=%u", es->ssrc.name,
+             es->ssrc.w, es->ssrc.h, rec_n);
+    }
+
     LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
     u32 look_level = 0;
     if (o.look) {
@@ -782,10 +1001,19 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     }
 
     RScene scene;
-    m0_scene_build(plat_alloc_fn(plat), &scene, as_instance());
-    m0_scene_animate(&scene, 0);
-    r_set_scene(*r, &scene);
-    LOGF(plat, "room_tris=%u kitty_tris=%u kitties=6", m0_room_tris(), m0_kitty_tris());
+    if (room_mode) {
+        // M3w D235: the room's scene is a zeroed RScene — no vertices, no
+        // draws. r_draw on it is legal and draws nothing itself; the room's
+        // quads go through r_append_ui and r_overlay. The room_tris line is
+        // not logged in room mode.
+        std::memset(&scene, 0, sizeof scene);
+        r_set_scene(*r, &scene);
+    } else {
+        m0_scene_build(plat_alloc_fn(plat), &scene, as_instance());
+        m0_scene_animate(&scene, 0);
+        r_set_scene(*r, &scene);
+        LOGF(plat, "room_tris=%u kitty_tris=%u kitties=6", m0_room_tris(), m0_kitty_tris());
+    }
 
     GuruCtx guru;
     guru_init(guru, &plat);
@@ -820,8 +1048,10 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     // drives the World through its input log and fires cues (camera,
     // look, subtitles). When done, we either exit or continue to the
     // normal frame loop with the final World state.
-    SeqState seq = {};
-    SeqDef seq_def = {};
+    // D232: the sequence state, its definition and its room live in the
+    // EngineState; the references keep the code below as it was.
+    SeqState& seq = es->seq;
+    SeqDef& seq_def = es->seq_def;
     bool have_seq = false;
     if (o.seq) {
         if (!seq_parse_file(o.seq, &seq_def)) {
@@ -832,7 +1062,7 @@ struct LookLoad { LookProfile p; RenderLook lk; };
             return 2;
         }
         // Compile the room for the sequence
-        RoomSource rsrc;
+        RoomSource& rsrc = es->ssrc;
         if (!room_parse_file(seq_def.room, &rsrc)) {
             guru_report(guru, seq_def.room, 1, "sequence room parse failed");
             LOGF(plat, "seq_room_refused path=%s", seq_def.room);
@@ -840,10 +1070,11 @@ struct LookLoad { LookProfile p; RenderLook lk; };
             pl_shutdown(plat, 2);
             return 2;
         }
-        RoomBin rb;
+        RoomBin& rb = es->srb;
         room_compile(rsrc, &rb, 0);  // room_id = 0 for sequences
-        // Start the sequence (uses a local World; the sequence drives its own World)
-        World seq_world;
+        // Start the sequence (uses the EngineState's World; the sequence
+        // drives its own World)
+        World& seq_world = es->seq_world;
         if (!seq_start(seq, seq_def, seq_world, rb)) {
             guru_report(guru, o.seq, 1, "sequence start refused");
             LOGF(plat, "seq_start_refused path=%s", o.seq);
@@ -879,7 +1110,8 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     u64 dropped = 0;
     u64 frames = 0;
 
-    RunArgs ra;
+    // D232: RunArgs (with its World member) is part of the EngineState too.
+    RunArgs& ra = es->ra;
     ra.plat = &plat;
     ra.r = r;
     ra.scene = &scene;
@@ -918,6 +1150,14 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     LOGF(plat, "ticks=%llu catchup_dropped=%llu frames=%llu",
               (unsigned long long)ticks, (unsigned long long)dropped,
               (unsigned long long)frames);
+    // M3w D235: the room's end state, after the ticks line.
+    if (room_mode) {
+        HashState h;
+        hash_state(sess.world, &h);
+        LOGF(plat, "room_end ticks=%u win=%u lose=%u hash=%016llx",
+              sess.world.head.tick, sess.world.player.win, sess.world.player.lose,
+              (unsigned long long)h.fnv);
+    }
     plat_exit_stats(plat);
     if (o.music) {
         LOGF(plat, "audio_device=%s audio_frames_queued=%llu",

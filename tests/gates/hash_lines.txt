@@ -96,6 +96,7 @@ SUITE t-menu
 SUITE t-modplay
 SUITE t-pacing
 SUITE t-palcheck
+SUITE t-roomview
 SUITE t-rtfmt
 SUITE t-save
 SUITE t-selftest
