@@ -70,13 +70,17 @@ bool parse_hex16(const char* s, u32 n, u64* out) {
     return true;
 }
 
-bool slot_rel(char* out, u32 cap, const char* name) {
-    const char* mid = "Saves/Kitty/v1/";
+static const char* const k_drawer[SV_GAMES] = { "Saves/Kitty", "Saves/Kitty2", "Saves/Kitty3" };
+static const char* const k_version[SV_GAMES] = { "Saves/Kitty/v1", "Saves/Kitty2/v1", "Saves/Kitty3/v1" };
+
+bool slot_rel(char* out, u32 cap, const char* name, u32 game) {
+    const char* mid = k_version[game];
     size_t ml = std::strlen(mid), nl = std::strlen(name);
-    if (ml + nl + 1u > (size_t)cap) return false;
+    if (ml + nl + 2u > (size_t)cap) return false;
     std::memcpy(out, mid, ml);
-    std::memcpy(out + ml, name, nl);
-    out[ml + nl] = 0;
+    out[ml] = '/';
+    std::memcpy(out + ml + 1u, name, nl);
+    out[ml + nl + 1u] = 0;
     return true;
 }
 
@@ -89,9 +93,9 @@ void set_error(SvError* e, const char* name, u32 line) {
 }
 
 bool read_slot(Plat& p, const char* root, const char* name,
-               Progress* pr, u32* gen, SvError* err) {
+               Progress* pr, u32* gen, SvError* err, u32 game) {
     char rel[64];
-    if (!slot_rel(rel, sizeof rel, name)) {
+    if (!slot_rel(rel, sizeof rel, name, game)) {
         set_error(err, name, 0);
         return false;
     }
@@ -212,12 +216,12 @@ bool sv_path(char* out, u32 cap, const char* root, const char* rel) {
     return true;
 }
 
-bool sv_save(Plat& p, const char* root, const Progress& pr) {
-    if (!root) return false;
+bool sv_save(Plat& p, const char* root, const Progress& pr, u32 game) {
+    if (!root || game >= SV_GAMES) return false;
     Progress pa, pb;
     u32 ga = 0, gb = 0;
-    bool a_ok = read_slot(p, root, "progress.a", &pa, &ga, 0);
-    bool b_ok = read_slot(p, root, "progress.b", &pb, &gb, 0);
+    bool a_ok = read_slot(p, root, "progress.a", &pa, &ga, 0, game);
+    bool b_ok = read_slot(p, root, "progress.b", &pb, &gb, 0, game);
     int newest = sv_pick(a_ok, ga, b_ok, gb);
     u32 base = 0;
     if (newest == SV_A) base = ga;
@@ -233,19 +237,19 @@ bool sv_save(Plat& p, const char* root, const Progress& pr) {
     char dir[512];
     if (!sv_path(dir, sizeof dir, root, "Saves")) return false;
     if (!pl_make_dir(p, dir)) return false;
-    if (!sv_path(dir, sizeof dir, root, "Saves/Kitty")) return false;
+    if (!sv_path(dir, sizeof dir, root, k_drawer[game])) return false;
     if (!pl_make_dir(p, dir)) return false;
-    if (!sv_path(dir, sizeof dir, root, "Saves/Kitty/v1")) return false;
+    if (!sv_path(dir, sizeof dir, root, k_version[game])) return false;
     if (!pl_make_dir(p, dir)) return false;
     char rel[64];
-    if (!slot_rel(rel, sizeof rel, name)) return false;
+    if (!slot_rel(rel, sizeof rel, name, game)) return false;
     char path[512];
     if (!sv_path(path, sizeof path, root, rel)) return false;
     return pl_write_file(p, path, buf, n);
 }
 
-bool sv_load(Plat& p, const char* root, Progress* out, SvError* err) {
-    if (!root || !out) {
+bool sv_load(Plat& p, const char* root, Progress* out, SvError* err, u32 game) {
+    if (!root || !out || game >= SV_GAMES) {
         set_error(err, "", 0);
         return false;
     }
@@ -254,8 +258,8 @@ bool sv_load(Plat& p, const char* root, Progress* out, SvError* err) {
     SvError ea, eb;
     ea.file[0] = 0; ea.line = 0;
     eb.file[0] = 0; eb.line = 0;
-    bool a_ok = read_slot(p, root, "progress.a", &pa, &ga, &ea);
-    bool b_ok = read_slot(p, root, "progress.b", &pb, &gb, &eb);
+    bool a_ok = read_slot(p, root, "progress.a", &pa, &ga, &ea, game);
+    bool b_ok = read_slot(p, root, "progress.b", &pb, &gb, &eb, game);
     int pick = sv_pick(a_ok, ga, b_ok, gb);
     if (pick == SV_NONE) {
         if (err) *err = a_ok ? eb : ea;
@@ -263,4 +267,25 @@ bool sv_load(Plat& p, const char* root, Progress* out, SvError* err) {
     }
     *out = (pick == SV_A) ? pa : pb;
     return true;
+}
+
+u32 sv_current(Plat& p, const char* root) {
+    char path[512];
+    if (!root || !sv_path(path, sizeof path, root, "Saves/current")) return 0;
+    Buf b;
+    b.data = 0; b.n = 0; b.cap = 0;
+    if (!pl_read_file(p, path, &b)) return 0;
+    const char* c = (const char*)b.data;
+    u32 game = 0;
+    if (b.n == 2 && c[0] >= '1' && c[0] < (char)('1' + SV_GAMES) && c[1] == '\n') game = (u32)(c[0] - '1');
+    if (b.data) plat_free(b.data);
+    return game;
+}
+
+bool sv_set_current(Plat& p, const char* root, u32 game) {
+    char path[512];
+    if (!root || game >= SV_GAMES || !sv_path(path, sizeof path, root, "Saves")) return false;
+    if (!pl_make_dir(p, path) || !sv_path(path, sizeof path, root, "Saves/current")) return false;
+    char text[2] = { (char)('1' + game), '\n' };
+    return pl_write_file(p, path, text, sizeof text);
 }

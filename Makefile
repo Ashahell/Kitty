@@ -1437,8 +1437,11 @@ build/pal/%.palbin: data/pal/%.kpal build/tools/kitty-pal
 # §4.13). Make stops at the first non-zero rc.
 palcheck: build/tools/kitty-pal build/pal/ch1.palbin build/pal/ch2.palbin build/pal/ch3.palbin
 	@build/tools/kitty-pal --check data/look/l1.klook data/pal/ch1.kpal data/splash/l1.ksplash
+	@build/tools/kitty-pal --check data/look/l1.klook data/pal/ch1.kpal data/menu/l1.ksplash
 	@build/tools/kitty-pal --check data/look/l2.klook data/pal/ch2.kpal data/splash/l2.ksplash
+	@build/tools/kitty-pal --check data/look/l2.klook data/pal/ch2.kpal data/menu/l2.ksplash
 	@build/tools/kitty-pal --check data/look/l3.klook data/pal/ch3.kpal data/splash/l3.ksplash
+	@build/tools/kitty-pal --check data/look/l3.klook data/pal/ch3.kpal data/menu/l3.ksplash
 	@build/tools/kitty-pal --system data/pal/ch1.kpal data/pal/ch2.kpal data/pal/ch3.kpal
 
 shaders: build/tools/kitty-shaders

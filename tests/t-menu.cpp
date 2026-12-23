@@ -10,6 +10,7 @@
 // pins the data, the layout invariants and the key state machine.
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include "font.h"
 #include "menu.h"
 #include "settings.h"
@@ -179,7 +180,8 @@ static void settings_helper_checks() {
             Settings t = settings_default();
             if (f == SET_FOG) t.fog = (u8)(v & 1u);
             else if (f == SET_POINTS) t.points = (u8)v;
-            else t.res = (u8)(v & 1u);
+            else if (f == SET_RES) t.res = (u8)(v & 1u);
+            else t.full = (u8)(v & 1u);
             const char* val = settings_value(t, f);
             Settings parsed = settings_default();
             if (!settings_parse(&parsed, settings_key(f), val)) canon_ok = false;
@@ -228,80 +230,189 @@ static void settings_helper_checks() {
 }
 
 // ---------------------------------------------------------------------------
-// D189: the menu state machine
+// D189, M4h D263: the menu's pages and what the keys do on them
 // ---------------------------------------------------------------------------
+static void keys(MenuState& m, Settings& s, const char* k) {
+    for (; *k; k++)
+        menu_key(m, s, *k == 'u' ? PLK_UP : *k == 'd' ? PLK_DOWN : *k == 'l' ? PLK_LEFT : *k == 'r' ? PLK_RIGHT
+                 : *k == 'e' ? PLK_ESC : PLK_FIRE, 0);
+}
+
+static MenuState opened(bool saves) {
+    MenuState m;
+    menu_init(&m);
+    m.saves = saves;
+    m.rooms = 12;
+    std::memcpy(m.chapter, "CH1", 4);
+    m.state[0] = MENU_GAME_USED;
+    m.won[0] = 3;
+    m.state[2] = MENU_GAME_BAD;
+    Settings s = settings_default();
+    menu_key(m, s, PLK_ESC, 0);
+    return m;
+}
+
 static void menu_state_checks() {
     MenuState m;
     std::memset(&m, 0xAA, sizeof m);
     menu_init(&m);
-    check(m.open == 0 && m.sel == 0, "D189: menu starts closed on row 0");
+    check(m.open == 0 && m.sel == 0 && m.page == MENU_MAIN && !m.act && !m.wait, "D189: menu starts closed on row 0");
     menu_init(0);   // must not dereference
-
-    Settings s = settings_default();
-    Settings s_before = s;
+    Settings s = settings_default(), before = s;
     u8 field = 0x77;
+    const u8 others[] = { PLK_UP, PLK_DOWN, PLK_LEFT, PLK_RIGHT, PLK_FIRE, PLK_RETRY, PLK_NONE, 99 };
+    bool ok = true;
+    for (u8 k : others) if (menu_key(m, s, k, &field) || m.open || m.quit || m.act || field != 0x77) ok = false;
+    check(ok && !std::memcmp(&s, &before, sizeof s), "D189: closed menu ignores everything but Esc");
 
-    // Closed: every non-Esc key is ignored and returns false.
-    const u8 arrow_keys[] = { PLK_UP, PLK_DOWN, PLK_LEFT, PLK_RIGHT, PLK_NONE, 99 };
-    bool closed_ok = true;
-    for (u32 i = 0; i < sizeof arrow_keys; i++) {
-        u8 f = 0x77;
-        if (menu_key(m, s, arrow_keys[i], &f) || m.open != 0 || f != 0x77) closed_ok = false;
+    // MAIN: the rows with and without saves.
+    m = opened(true);
+    check(m.open && m.page == MENU_MAIN && m.sel == 0, "D189: Esc opens the menu on row 0");
+    check(menu_rows(m) == 6 && menu_item(m, 1) == MENU_LOAD_GAME && menu_item(m, 5) == MENU_QUIT, "D263: six rows");
+    MenuState n = opened(false);
+    check(menu_rows(n) == 4 && menu_item(n, 0) == MENU_CONTINUE && menu_item(n, 1) == MENU_CONTROLS &&
+          menu_item(n, 3) == MENU_QUIT, "D263: no LOAD and NEW without saves");
+    keys(m, s, "u"); check(m.sel == 5, "D189: Up wraps to the last row");
+    keys(m, s, "d"); check(m.sel == 0, "D189: Down wraps to row 0");
+    keys(m, s, "lr"); check(m.sel == 0 && m.open && !m.act, "D263: Left and Right do nothing on MAIN");
+    keys(m, s, "f"); check(!m.open && !m.act && !m.quit, "D263: CONTINUE closes");
+    m = opened(true); keys(m, s, "e"); check(!m.open, "D189: Esc closes");
+    m = opened(true); keys(m, s, "uf"); check(m.quit == 1, "D256: FIRE on QUIT quits");
+    n = opened(false); keys(n, s, "uf"); check(n.quit == 1, "D256: also without saves");
+
+    // Esc and BACK lead back to the row that opened the page.
+    const struct { bool saves; const char* in; u8 page, sel; } pages[] = {
+        { true, "df", MENU_LOAD, 1 }, { true, "ddf", MENU_NEW, 2 }, { true, "dddf", MENU_KEYS, 3 },
+        { true, "ddddf", MENU_SETTINGS, 4 }, { false, "df", MENU_KEYS, 1 }, { false, "ddf", MENU_SETTINGS, 2 } };
+    for (const auto& c : pages) {
+        for (const char* out : { "e", "uf" }) {
+            MenuState p = opened(c.saves);
+            keys(p, s, c.in);
+            check(p.open && p.page == c.page && p.sel == 0, "D263: the page opens on row 0");
+            keys(p, s, out);
+            check(p.open && p.page == MENU_MAIN && p.sel == c.sel && !p.act, "D263: and leads back to its row");
+        }
     }
-    check(closed_ok, "D189: closed menu ignores everything but Esc");
-    check(std::memcmp(&s, &s_before, sizeof s) == 0, "D189: closed menu leaves settings alone");
 
-    // Esc opens, selects row 0 and reports no setting change.
-    field = 0x77;
-    check(!menu_key(m, s, PLK_ESC, &field), "D189: Esc open reports no setting change");
-    check(m.open == 1 && m.sel == SET_FOG, "D189: Esc opens the menu on row 0");
+    // LOAD: only a used game; it opens on the game being played.
+    m = opened(true); keys(m, s, "dff"); check(!m.open && m.act == MENU_DO_LOAD && m.arg == 0, "D262: load slot 1");
+    m = opened(true); keys(m, s, "dfdf"); check(m.open && !m.act, "D262: an empty slot does not load");
+    m = opened(true); keys(m, s, "dfddf"); check(m.open && !m.act, "D262: a damaged slot does not load");
+    m = opened(true); m.game = 2; keys(m, s, "df"); check(m.sel == 2, "D262: LOAD opens on the slot in use");
 
-    // Up/Down move the selection with wrap-around, never change a setting.
-    field = 0x77;
-    check(!menu_key(m, s, PLK_DOWN, &field) && m.sel == SET_POINTS && field == 0x77, "D189: Down moves to row 1");
-    check(!menu_key(m, s, PLK_DOWN, &field) && m.sel == SET_RES, "D189: Down moves to row 2");
-    check(!menu_key(m, s, PLK_DOWN, &field) && m.sel == SET_FOG, "D189: Down wraps row 2 to row 0");
-    check(!menu_key(m, s, PLK_UP, &field) && m.sel == SET_RES, "D189: Up wraps row 0 to row 2");
-    check(!menu_key(m, s, PLK_UP, &field) && m.sel == SET_POINTS, "D189: Up moves to row 1");
-    check(!menu_key(m, s, PLK_UP, &field) && m.sel == SET_FOG, "D189: Up moves to row 0");
+    // NEW: an empty game starts, any other asks first, and keeping it is the first answer.
+    m = opened(true); keys(m, s, "ddfdf"); check(!m.open && m.act == MENU_DO_NEW && m.arg == 1, "D262: start in slot 2");
+    for (u8 g : { (u8)0, (u8)2 }) {
+        const char* in = g ? "ddfddf" : "ddff";
+        m = opened(true); keys(m, s, in);
+        check(m.open && m.page == MENU_ERASE && m.sel == 0 && !m.act, "D262: a slot in use asks first");
+        keys(m, s, "f"); check(m.page == MENU_NEW && m.sel == g && !m.act, "D262: KEEP leads back");
+        keys(m, s, "fe"); check(m.page == MENU_NEW && m.sel == g && !m.act, "D262: so does Esc");
+        keys(m, s, "fdf"); check(!m.open && m.act == MENU_DO_NEW && m.arg == g, "D262: ERASE starts over");
+    }
 
-    // Left/Right cycle the selected row and name its field.
-    field = 0x77;
-    check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_FOG && s.fog == 0,
-          "D189: Right cycles fog ON to OFF and reports SET_FOG");
-    check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_FOG && s.fog == 1,
-          "D189: Right cycles fog OFF to ON");
-    check(menu_key(m, s, PLK_LEFT, &field) && field == SET_FOG && s.fog == 0,
-          "D189: Left cycles fog back");
-    // Row 1: points, right 4->0.
-    m.sel = SET_POINTS;
-    check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_POINTS && s.points == 0,
-          "D189: Right on row 1 cycles points 4 to 0");
-    check(menu_key(m, s, PLK_LEFT, &field) && field == SET_POINTS && s.points == 4,
-          "D189: Left on row 1 cycles points 0 to 4");
-    // Row 2: resolution.
-    m.sel = SET_RES;
-    check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_RES && s.res == SET_RES_REDUCED,
-          "D189: Right on row 2 cycles resolution to REDUCED");
-    check(menu_key(m, s, PLK_LEFT, &field) && field == SET_RES && s.res == SET_RES_FULL,
-          "D189: Left on row 2 cycles resolution to FULL");
+    // SETTINGS: Left/Right cycle, FIRE is Right, and the field is reported.
+    m = opened(true); keys(m, s, "ddddf");
+    check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_FOG && s.fog == 0, "D189: Right cycles fog");
+    check(menu_key(m, s, PLK_LEFT, &field) && s.fog == 1, "D189: Left cycles it back");
+    check(menu_key(m, s, PLK_FIRE, &field) && s.fog == 0, "D258: FIRE does what Right does");
+    m.sel = SET_POINTS; check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_POINTS && s.points == 0, "D189: points 4 to 0");
+    check(menu_key(m, s, PLK_LEFT, &field) && s.points == 4, "D189: points 0 to 4");
+    m.sel = SET_RES; check(menu_key(m, s, PLK_RIGHT, 0) && s.res == SET_RES_REDUCED, "D189: a null field still cycles");
+    m.sel = SET_DISPLAY; check(menu_key(m, s, PLK_RIGHT, &field) && field == SET_DISPLAY && !s.full, "D255: a window");
+    before = s;
+    m.sel = SET_COUNT; check(!menu_key(m, s, PLK_RIGHT, &field) && !menu_key(m, s, PLK_NONE, &field) &&
+                             !std::memcmp(&s, &before, sizeof s) && m.page == MENU_SETTINGS, "D263: BACK has no value");
 
-    // A null field pointer still updates the setting.
-    check(menu_key(m, s, PLK_RIGHT, 0) && s.res == SET_RES_REDUCED,
-          "D189: a null field pointer still cycles the setting");
+    // The mouse. On SETTINGS the bar of row n is 14..170 by 92 + 21n .. 108 + 21n.
+    s = settings_default(); m.sel = 0;
+    check(menu_click(m, s, 14.0f, 92.0f, &field) && field == SET_FOG && !s.fog, "D258: the bar's first corner");
+    check(!menu_click(m, s, 13.0f, 100.0f, &field) && !menu_click(m, s, 170.0f, 100.0f, &field) &&
+          !menu_click(m, s, 100.0f, 108.0f, &field) && !s.fog, "D258: beside a bar is nothing");
+    check(!menu_click(m, s, 100.0f, 185.0f, &field) && m.page == MENU_MAIN, "D263: a click on BACK");
+    menu_click(m, s, 100.0f, 185.0f, 0);
+    check(m.quit == 1, "D258: a click on QUIT, 17 pixels apart on MAIN");
+    m = opened(true); m.open = 0; menu_click(m, s, 100.0f, 185.0f, 0); check(!m.quit, "D258: a closed menu ignores clicks");
+}
 
-    // Unknown keys while open are ignored.
-    Settings frozen = s;
-    check(!menu_key(m, s, PLK_NONE, &field) && std::memcmp(&s, &frozen, sizeof s) == 0,
-          "D189: an unknown key while open changes nothing");
+// M4h D261: choosing a key, and the key table itself.
+static void menu_keys_checks() {
+    Settings s = settings_default();
+    KeySet k = { { 10, 11, 12, 13, 14, 15 } };
+    const u16 esc = 41;
+    MenuState m = opened(true);
+    keys(m, s, "dddff");
+    check(m.wait == 1, "D261: FIRE on an action waits for its key");
+    check(!menu_raw(m, &k, 14, true, esc) && m.wait == 1, "D261: a press before the release does not count");
+    menu_raw(m, &k, 14, false, esc);
+    keys(m, s, "dufr"); check(m.wait == 2 && m.sel == 0, "D261: the menu's keys rest while it waits");
+    check(menu_raw(m, &k, 30, true, esc) && k.raw[KEY_UP] == 30 && !m.wait, "D261: the next press is the key");
+    check(!menu_raw(m, &k, 31, true, esc) && k.raw[KEY_UP] == 30, "D261: only that one");
+    keys(m, s, "f"); menu_raw(m, &k, 14, false, esc);
+    check(!menu_raw(m, &k, esc, true, esc) && !m.wait && m.open && m.page == MENU_KEYS && k.raw[KEY_UP] == 30,
+          "D261: Esc keeps the old key and the page");
+    keys(m, s, "f"); menu_raw(m, &k, 14, false, esc);
+    check(menu_raw(m, &k, 15, true, esc) && k.raw[KEY_UP] == 15 && k.raw[KEY_RESTART] == 30, "D261: a used key trades");
+    menu_click(m, s, 100.0f, 100.0f, 0); check(m.wait == 2, "D261: a click waits for a press at once");
+    menu_click(m, s, 100.0f, 100.0f, 0); check(!m.wait, "D261: and a click ends it");
+    keys(m, s, "uuf"); check(m.act == MENU_DO_KEYS && m.open && m.page == MENU_KEYS, "D261: DEFAULTS");
 
-    // Esc closes; reopening resets the selected row to 0.
-    m.sel = SET_RES;
-    field = 0x77;
-    check(!menu_key(m, s, PLK_ESC, &field) && m.open == 0, "D189: Esc closes the menu");
-    check(std::memcmp(&s, &frozen, sizeof s) == 0, "D189: closing leaves the settings alone");
-    check(!menu_key(m, s, PLK_ESC, &field) && m.open == 1 && m.sel == SET_FOG,
-          "D189: reopening resets the selection to row 0");
+    check(keys_lookup(k, 15) == PLK_UP && keys_lookup(k, 30) == PLK_RETRY && keys_lookup(k, 14) == PLK_FIRE &&
+          keys_lookup(k, 10) == PLK_NONE && keys_lookup(k, KEY_RAW_NONE) == PLK_NONE, "D261: the lookup");
+    KeySet kept = k;
+    keys_bind(&k, KEY_COUNT, 5); keys_bind(&k, KEY_UP, KEY_RAW_NONE); keys_bind(0, KEY_UP, 5);
+    keys_bind(&k, KEY_UP, 15);
+    check(!std::memcmp(&k, &kept, sizeof k), "D261: no action, no key, no table, the same key");
+    k = { { 0x52, 0x51, 0x4F, 0x50, 5, 0x120 } };
+    char t[KEYS_TEXT];
+    keys_format(k, t);
+    check(!std::strcmp(t, "52 51 4F 50 05 120"), "D261: the variable's text");
+    KeySet r = { { 1, 2, 3, 4, 5, 6 } };
+    check(keys_parse(&r, t, esc) && !std::memcmp(&r, &k, sizeof k), "D261: it reads back");
+    KeySet wide = { { 0xFFF0, 0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4, 0xFFF5 } };
+    keys_format(wide, t);
+    check(std::strlen(t) + 1 == KEYS_TEXT && keys_parse(&r, t, esc) && !std::memcmp(&r, &wide, sizeof r), "D261: the widest codes fit");
+    check(keys_parse(&r, "a b c d e f", esc) && r.raw[5] == 15, "D261: small letters and one digit");
+    kept = r;
+    bool refused = true;
+    for (const char* bad : { "", " ", "1 2 3 4 5", "1 2 3 4 5 6 7", "1 2 3 4 5 6 ", " 1 2 3 4 5 6", "1  2 3 4 5 6",
+                             "1 2 3 4 5 5", "1 2 3 4 5 29", "1 2 3 4 5 FFFF", "1 2 3 4 5 10000", "1 2 3 4 5 x" })
+        if (keys_parse(&r, bad, esc) || std::memcmp(&r, &kept, sizeof r)) { refused = false; std::printf("took '%s'\n", bad); }
+    check(refused, "D261: anything else is refused");
+}
+
+// M4h D263: every page, on every row, fits the panel and no two glyphs overlap.
+static void menu_pages_checks() {
+    Settings s = settings_default();
+    s.res = SET_RES_REDUCED;
+    MenuState m = opened(true);
+    for (u32 g = 0; g < 3; g++) { m.state[g] = MENU_GAME_USED; m.won[g] = 12; }
+    for (u32 i = 0; i < KEY_COUNT; i++) std::memcpy(m.key[i], "WWWWWWWWW", 10);
+    bool fits = true, apart = true;
+    u32 most = 0;
+    for (u8 page = 0; page <= MENU_SETTINGS; page++) for (u8 wait = 0; wait < 3; wait++) {
+        m.page = page;
+        if (wait && page != MENU_KEYS) continue;
+        m.wait = wait;
+        for (u32 row = 0; row < menu_rows(m); row++) {
+            m.sel = m.game = (u8)row;
+            UiFrame f;
+            menu_frame(m, s, &f);
+            if (f.nquad > most) most = f.nquad;
+            for (u32 i = f.nrect; i < f.nquad; i++) {
+                const UiQuad& q = f.quads[i];
+                if (q.x0 < 20.0f || q.x1 > 164.0f || q.y0 < 60.0f || q.y1 > 228.0f) fits = false;
+                for (u32 j = f.nrect; j < i; j++) {
+                    const UiQuad& o = f.quads[j];
+                    if (q.x0 < o.x1 && o.x0 < q.x1 && q.y0 < o.y1 && o.y0 < q.y1) apart = false;
+                }
+            }
+            if (f.quads[3].y1 > 198.0f || f.quads[3].y0 <= 87.0f) fits = false;   // the bar
+        }
+    }
+    check(fits, "D263: every page fits the panel");
+    check(apart, "D263: no text overlaps");
+    check(most < UI_QUAD_MAX, "D263: no page reaches the capacity, so none is cut");
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +428,7 @@ static void menu_frame_checks() {
     MenuState m;
     menu_init(&m);
     m.open = 1;
+    m.page = MENU_SETTINGS;
     Settings s = settings_default();
 
     UiFrame a, b;
@@ -325,8 +437,8 @@ static void menu_frame_checks() {
     check(quads_equal(a, b), "D189: the frame builder is deterministic");
     check(a.nrect == 4, "D189: the panel has four background rects");
     check(a.nrect <= a.nquad && a.nquad <= UI_QUAD_MAX, "D189: frame counts fit the capacity");
-    // Default: 4 rects + 78 glyphs (title, three labels, three values, two hints).
-    check(a.nquad == 4u + 78u, "D189: default open frame has 4 rects and 78 glyph quads");
+    // 4 rects + 92 glyphs (title, five labels, four values, three hints).
+    check(a.nquad == 4u + 92u, "D189: the SETTINGS page has 4 rects and 92 glyph quads");
 
     // Capacity/guard: a null output is refused silently.
     menu_frame(m, s, 0);
@@ -373,8 +485,8 @@ static void menu_frame_checks() {
         return n;
     };
     check(gold_count(a) == 1, "D189: exactly one selected-row highlight rect");
-    float bar_y[3];
-    for (u32 row = 0; row < (u32)SET_COUNT; row++) {
+    float bar_y[SET_COUNT + 1] = {};
+    for (u32 row = 0; row < (u32)SET_COUNT + 1u; row++) {
         MenuState mr = m;
         mr.sel = (u8)row;
         UiFrame f;
@@ -390,7 +502,7 @@ static void menu_frame_checks() {
               f.quads[bi].y0 >= 0.0f && f.quads[bi].y1 <= (float)UI_H,
               "D189: highlight lies in the grid");
     }
-    check(bar_y[1] > bar_y[0] && bar_y[2] > bar_y[1],
+    check(bar_y[1] > bar_y[0] && bar_y[2] > bar_y[1] && bar_y[3] > bar_y[2] && bar_y[4] > bar_y[3],
           "D189: the highlight moves down one row per selection");
 
     // Selected row text switches to the dark panel colour (on the gold bar),
@@ -447,7 +559,7 @@ static void menu_frame_checks() {
         menu_frame(m, s, &f);
         bool right_ok = true;
         for (u32 row = 0; row < (u32)SET_COUNT; row++) {
-            float y = 96.0f + (float)row * 24.0f;
+            float y = 96.0f + (float)row * 21.0f;
             float max_x = 0.0f;
             u32 vals = 0;
             for (u32 i = f.nrect; i < f.nquad; i++) {
@@ -457,7 +569,7 @@ static void menu_frame_checks() {
                     if (q.x1 > max_x) max_x = q.x1;
                 }
             }
-            if (vals == 0 || max_x != 262.0f) right_ok = false;
+            if (vals == 0 || max_x != 164.0f) right_ok = false;
         }
         check(right_ok, "D189: the value column ends at the same right edge");
         check(f.nquad > 0, "D189: open menu emits glyph quads");
@@ -473,6 +585,7 @@ static void menu_frame_checks() {
               "D189: an out-of-range selection clamps to row 0");
         MenuState closed;
         menu_init(&closed);
+        closed.page = MENU_SETTINGS;
         UiFrame fc;
         menu_frame(closed, s, &fc);
         check(quads_equal(fc, a), "D189: a closed menu builds the same layout");
@@ -511,12 +624,40 @@ static void requester_checks() {
     check(f.nquad > UI_QUAD_MAX - REQ_QUADS && f.nquad <= UI_QUAD_MAX, "D246: the last fit fits");
 }
 
+// D259: the menu hint, added to a room's rect-only frame
+static void hint_checks() {
+    static UiFrame f, before;
+    std::memset(&f, 0, sizeof f);
+    f.nrect = f.nquad = UI_QUAD_MAX - HINT_QUADS;
+    before = f;
+    check(hint_frame(&f) && f.nrect == before.nrect + 1 && f.nquad == UI_QUAD_MAX, "D259: the last fit fits");
+    check(std::memcmp(f.quads, before.quads, before.nquad * sizeof(UiQuad)) == 0, "D259: the room's rects stay");
+    const UiQuad& p = f.quads[before.nrect];
+    bool in = true;
+    for (u32 i = f.nrect; i < f.nquad; i++) {
+        const UiQuad& q = f.quads[i];
+        in = in && q.x0 >= p.x0 && q.x1 <= p.x1 && q.y0 >= p.y0 && q.y1 <= p.y1 && p.y1 <= (float)UI_H;
+    }
+    check(in, "D259: the text lies on its panel, on the screen");
+    f = before;
+    f.nrect = ++f.nquad;
+    before = f;
+    check(!hint_frame(&f) && quads_equal(f, before), "D259: a nearly full frame is left alone");
+    std::memset(&f, 0, sizeof f);
+    requester_frame(0, &f);
+    before = f;
+    check(!hint_frame(&f) && quads_equal(f, before), "D259: a frame with glyphs is left alone");
+}
+
 int main() {
     font_checks();
     settings_helper_checks();
     menu_state_checks();
+    menu_keys_checks();
+    menu_pages_checks();
     menu_frame_checks();
     requester_checks();
+    hint_checks();
 
     std::printf("t-menu checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-menu\n" : "PASS t-menu\n");

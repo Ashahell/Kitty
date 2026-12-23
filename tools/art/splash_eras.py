@@ -21,7 +21,8 @@ look level turns the roles into pixels its own way:
   L4  640x512, true colour inside the Chapter 4 colour script (sky gradient,
       soft greens and greys, warm lamp light), per-pixel light, soft shadow.
 
-Usage: python3 tools/art/splash_eras.py OUTDIR [--check-l1 APPROVED.png] [--pack DIR]
+Usage: python3 tools/art/splash_eras.py OUTDIR [--check-l1 APPROVED.png] [--pack DIR] [--menu]
+With --menu it draws the settings menu's backgrounds instead (data/menu, M4g D260).
 Writes OUTDIR/splash_l{1,2,3,4}.png and a same-size-on-screen preview of each
 (OUTDIR/preview_l*.png, 960x768). With --pack DIR, also writes the engine
 asset DIR/l{1,2,3,4}.ksplash and DIR/manifest.txt (M3r D205): L1-L3 indexed
@@ -236,6 +237,7 @@ BOB_FRONT = [(-15, -26), (-11, -35), (-1, -41), (12, -42), (23, -37), (28, -28),
              (-14, 1), (-19, 7), (-20, -4), (-20, -16)]
 
 
+MENU = False  # --menu: the settings menu's background, Kathy at the right and no title
 DW, DH = 320, 256  # design space: the L1 splash's own pixels
 
 # Colour roles.
@@ -336,7 +338,7 @@ def draw_roles(k, detail=0):
     R.rect((DW - 27, 4, DW - 22, 7), R_GADGET)
     R.text("CORE AWAKENING", 4, 2, R_BAR_TEXT)
 
-    ox, oy = 170, 186
+    ox, oy = (252, 204) if MENU else (170, 186)
     cx, cy, tw, th = ox - 10, oy, 150, 52
     top, right, bot, left = (cx, cy - th // 2), (cx + tw // 2, cy), (cx, cy + th // 2), (cx - tw // 2, cy)
     R.polygon([top, right, bot, left], R_TILE_FACE)
@@ -460,10 +462,11 @@ def draw_roles(k, detail=0):
     R.line([(ox - 3, oy - 76), (ox - 3, oy - 74)], R_STRIPE, width=2)
     if detail:
         add_detail(R, ox, oy, hx, hy, detail)
-    title = "CORE AWAKENING"
-    R.text(title, (DW - text_width(title, 2)) // 2, 204, R_TITLE, scale=2, shadow=R_TITLE_SHADOW)
-    prompt = "PRESS FIRE"
-    R.text(prompt, (DW - text_width(prompt)) // 2, 234, R_PROMPT)
+    if not MENU:
+        title = "CORE AWAKENING"
+        R.text(title, (DW - text_width(title, 2)) // 2, 204, R_TITLE, scale=2, shadow=R_TITLE_SHADOW)
+        prompt = "PRESS FIRE"
+        R.text(prompt, (DW - text_width(prompt)) // 2, 234, R_PROMPT)
     lay = dict(ox=ox, oy=oy, tile=(top, right, bot, left), k=k)
     return np.array(R.img), shadow, mask, lay
 
@@ -947,6 +950,8 @@ def pack_ksplash(pack_dir, imgs):
 
 
 def main():
+    global MENU
+    MENU = "--menu" in sys.argv
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     out = Path(sys.argv[1])

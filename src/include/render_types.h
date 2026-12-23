@@ -29,4 +29,7 @@ VkResult r_present(RendCtx&);
 // look.
 bool r_splash_upload(RendCtx&, const u8* rgba, u32 w, u32 h);
 void r_splash_draw(RendCtx&);
+// M4g D260: whether the next frames may draw the uploaded image; call it before
+// r_begin, which points the descriptor at the image or back at the checker.
+void r_splash_want(RendCtx&, bool);
 void r_tier_probe(Alloc, GoldenImg*, MatchResult*);

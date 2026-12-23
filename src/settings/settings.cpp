@@ -13,8 +13,9 @@
 #include <cstring>
 #include "settings.h"
 
-// The three keys, in the log's order: fog, point lights, resolution.
-static const char* const k_keys[3] = { "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution" };
+// The keys, in the menu's row order.
+static const char* const k_keys[SET_COUNT] = { "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution",
+                                               "Kitty/Display" };
 // M3o D188: the canonical spellings of the point count 0..4.
 static const char k_digits[5][2] = { "0", "1", "2", "3", "4" };
 
@@ -23,6 +24,7 @@ Settings settings_default() {
     s.fog = 1;
     s.points = 4;
     s.res = SET_RES_FULL;
+    s.full = 1;                 // M4g D255 (owner decision 2026-12-23)
     return s;
 }
 
@@ -77,6 +79,11 @@ bool settings_parse(Settings* s, const char* key, const char* value) {
         if (spells(v, n, "reduced")) { s->res = SET_RES_REDUCED; return true; }
         return false;
     }
+    if (std::strcmp(key, k_keys[3]) == 0) {
+        if (spells(v, n, "screen")) { s->full = 1; return true; }
+        if (spells(v, n, "window")) { s->full = 0; return true; }
+        return false;
+    }
     return false;   // an unknown key never sets anything
 }
 
@@ -102,6 +109,7 @@ const char* settings_value(const Settings& s, u8 field) {
     case SET_FOG: return s.fog ? "ON" : "OFF";
     case SET_POINTS: return s.points <= 4u ? k_digits[s.points] : "";
     case SET_RES: return s.res == SET_RES_REDUCED ? "REDUCED" : "FULL";
+    case SET_DISPLAY: return s.full ? "SCREEN" : "WINDOW";
     default: return "";
     }
 }
@@ -118,7 +126,64 @@ const char* settings_cycle(Settings* s, u8 field, int dir) {
         break;
     }
     case SET_RES: s->res = s->res == SET_RES_REDUCED ? (u8)SET_RES_FULL : (u8)SET_RES_REDUCED; break;
+    case SET_DISPLAY: s->full = s->full ? 0 : 1; break;
     default: return "";
     }
     return settings_value(*s, field);
+}
+
+// ---- M4h D261: the key table
+
+u8 keys_plk(u8 act) {
+    static const u8 plk[KEY_COUNT] = { PLK_UP, PLK_DOWN, PLK_LEFT, PLK_RIGHT, PLK_FIRE, PLK_RETRY };
+    return act < KEY_COUNT ? plk[act] : (u8)PLK_NONE;
+}
+
+u8 keys_lookup(const KeySet& k, u16 raw) {
+    if (raw != KEY_RAW_NONE) {
+        for (u8 i = 0; i < KEY_COUNT; i++) if (k.raw[i] == raw) return keys_plk(i);
+    }
+    return PLK_NONE;
+}
+
+void keys_bind(KeySet* k, u8 act, u16 raw) {
+    if (!k || act >= KEY_COUNT || raw == KEY_RAW_NONE) return;
+    for (u8 i = 0; i < KEY_COUNT; i++) if (k->raw[i] == raw) k->raw[i] = k->raw[act];
+    k->raw[act] = raw;
+}
+
+void keys_format(const KeySet& k, char out[KEYS_TEXT]) {
+    u32 n = 0;
+    for (u32 i = 0; i < (u32)KEY_COUNT; i++) {
+        bool on = false;
+        if (i) out[n++] = ' ';
+        for (int sh = 12; sh >= 0; sh -= 4) {
+            u32 d = ((u32)k.raw[i] >> sh) & 15u;
+            on = on || d || sh <= 4;             // two digits at least
+            if (on) out[n++] = (char)(d < 10u ? '0' + d : 'A' + d - 10u);
+        }
+    }
+    out[n] = 0;
+}
+
+bool keys_parse(KeySet* k, const char* text, u16 reserved) {
+    if (!k || !text) return false;
+    KeySet t;
+    const char* c = text;
+    for (u32 i = 0; i < (u32)KEY_COUNT; i++) {
+        if (i && *c++ != ' ') return false;
+        u32 v = 0, n = 0;
+        for (; n < 5u; n++, c++) {
+            char ch = lower(*c);
+            if (ch >= '0' && ch <= '9') v = v * 16u + (u32)(ch - '0');
+            else if (ch >= 'a' && ch <= 'f') v = v * 16u + (u32)(ch - 'a') + 10u;
+            else break;
+        }
+        if (n == 0 || n > 4u || v == KEY_RAW_NONE || v == reserved) return false;
+        for (u32 j = 0; j < i; j++) if (t.raw[j] == v) return false;
+        t.raw[i] = (u16)v;
+    }
+    if (*c) return false;
+    *k = t;
+    return true;
 }

@@ -131,8 +131,21 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
     r.cur_pipe = 0;
     r.ui_ndraw = 0;    // M3o D190: no appended UI frame until r_append_ui
     update_ubo(r);
+    // M3r D207, M4g D260: binding 1 samples the splash image only in the frames that
+    // draw it, and the scene's 8x8 checker in all others. Changed here, before the
+    // set is bound; the last frame is finished (r_present waits for it).
+    bool want = r.splash_want && r.splash_view;
+    if (want != r.splash_bound) {
+        rv_splash_binding(r, want ? r.splash_view : r.tex_view);
+        r.splash_bound = want;
+    }
 
     if (r.windowed) {
+        // M4g D255: a display that changed size without telling the swapchain
+        // (Wayland never does) gets a swapchain of the right size.
+        u32 aw = r.area_w, ah = r.area_h;
+        if (r.plat) pl_wsi_extent(*r.plat, &aw, &ah);
+        if (aw != r.area_w || ah != r.area_h) r_recreate_swapchain(r);
         u32 idx = 0;
         VkResult res = r.api.AcquireNextImageKHR(r.dev, r.sc, 100000000ull, r.sem_acquire, 0, &idx);
         VkClass c = vk_classify(res);
@@ -182,14 +195,6 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
 void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
     (void)n;
     if (r.skip_frame || !r.scene) return;
-    // M3r D207: the first scene frame after the splash gives descriptor binding
-    // 1 back to the 8x8 checker, so the scene's PIPE_TEX draw samples exactly
-    // what it did without --splash. Splash frames never reach here (main draws
-    // the splash alone), and a run without --splash never sets splash_bound.
-    if (r.splash_bound) {
-        rv_splash_binding(r, r.tex_view);
-        r.splash_bound = false;
-    }
     const RScene* s = r.scene;
     if (!r.uploaded) {
         if (s->nv > r.vcap || s->ni > r.icap) {
@@ -325,11 +330,7 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
 // the target lands texel centre on pixel centre and comes out pixel for pixel;
 // a differently sized one scales with nearest filtering over the whole target.
 void r_splash_draw(RendCtx& r) {
-    if (r.skip_frame || !r.splash_view) return;
-    if (!r.splash_bound) {
-        rv_splash_binding(r, r.splash_view);
-        r.splash_bound = true;
-    }
+    if (r.skip_frame || !r.splash_bound) return;
     if (r.umap) {
         UboData* u = (UboData*)r.umap;
         for (u32 c = 0; c < 4u; c++) u->pal[31][c] = 1.0f;
@@ -343,7 +344,7 @@ void r_splash_draw(RendCtx& r) {
     const float uu[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
     const float uv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
     for (u32 c = 0; c < 4u; c++) {
-        RVert& w = r.vmap[c];
+        RVert& w = r.vmap[r.vcap + c];   // M4g D260: past the scene and the UI
         w.p[0] = ux[c]; w.p[1] = uy[c]; w.p[2] = 0.0f;
         w.q[0] = ux[c]; w.q[1] = uy[c]; w.q[2] = 0.0f;
         w.c[0] = 31; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
@@ -353,9 +354,10 @@ void r_splash_draw(RendCtx& r) {
     // in the framebuffer's y-down space after the viewport transform), so the
     // clip-space quad takes the reverse index order of the scene's world-space
     // quads to face the viewer.
-    u16* ix = r.imap;
-    ix[0] = 0; ix[1] = 2; ix[2] = 1;
-    ix[3] = 0; ix[4] = 3; ix[5] = 2;
+    u16* ix = r.imap + r.icap;
+    u16 b = (u16)r.vcap;
+    ix[0] = b; ix[1] = (u16)(b + 2u); ix[2] = (u16)(b + 1u);
+    ix[3] = b; ix[4] = (u16)(b + 3u); ix[5] = (u16)(b + 2u);
     VkPipeline p = r.pip[PIPE_TEX];
     if (!p) return;   // the base set is always built outside the probe
     if (p != r.cur_pipe) {
@@ -372,7 +374,7 @@ void r_splash_draw(RendCtx& r) {
     pc.params[2] = 1.0f;   // the clip-space path
     r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, (u32)sizeof pc, &pc);
-    r.api.CmdDrawIndexed(r.cb, 6, 1, 0, 0, 0);
+    r.api.CmdDrawIndexed(r.cb, 6, 1, r.icap, 0, 0);
 }
 
 void r_overlay(RendCtx& r, const UIRects& u, size_t n) {
@@ -445,6 +447,21 @@ static void blit_to_swapchain(RendCtx& r) {
                VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                VK_ACCESS_TRANSFER_WRITE_BIT, 0);
 }
+
+bool r_ui_point(RendCtx& r, i32 x, i32 y, float* ux, float* uy) {
+    u32 w = r.area_w, h = r.area_h;      // r_present's own arithmetic
+    if (r.sc_ext.width < w) w = r.sc_ext.width;
+    if (r.sc_ext.height < h) h = r.sc_ext.height;
+    LookRect rect;
+    if (!look_blit_rect(r.look, w, h, &rect)) return false;
+    i32 px = x - (i32)rect.x, py = y - (i32)rect.y;
+    if (px < 0 || py < 0 || px >= (i32)rect.w || py >= (i32)rect.h) return false;
+    *ux = (float)px * (float)UI_W / (float)rect.w;
+    *uy = (float)py * (float)UI_H / (float)rect.h;
+    return true;
+}
+
+void r_splash_want(RendCtx& r, bool want) { r.splash_want = want; }
 
 VkResult r_present(RendCtx& r) {
     if (r.skip_frame) { r.skip_frame = false; return VK_SUCCESS; }

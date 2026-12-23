@@ -23,6 +23,8 @@
 #include <devices/ahi.h>
 #include <defines/ahi.h>
 #include <proto/lowlevel.h>
+#include <proto/keymap.h>
+#include <devices/inputevent.h>
 #include <string.h>
 #include "platform.h"
 #include "modules.h"
@@ -45,6 +47,7 @@ struct Device* TimerBase __attribute__((weak)) = 0;
 struct IntuitionBase* IntuitionBase = 0;
 struct Library* CyberGfxBase = 0;
 struct Library* LowLevelBase = 0;
+struct Library* KeymapBase = 0;
 
 /* The M3c window/surface boundary lives in aros_wsi.c (the one C11 TU on this
  * path, which also defines VulkanBase for the SDK stubs); C++ sees it through
@@ -311,27 +314,37 @@ bool pl_wsi_create_surface(Plat& p, VkInstance inst, VkSurfaceKHR* out) {
     if (!out) return false;
     const PFN_vkGetInstanceProcAddr g = pl_vk_gipa(p);
     if (!g) alog_trap(__FILE__, __LINE__, "vulkan GIPA missing before surface create");
-    pl_log(p, "surface_create=begin w=320 h=256");
-    const VkResult r = cf_aros_create_surface(g, inst, 320u, 256u, aros_window_title, out);
     char line[128];
+    unsigned w = 320u, h = 256u;
+    int full = p.want_full ? 1 : 0;      /* M4g D255 */
+    rt_fmt(line, sizeof line, "surface_create=begin w=320 h=256 full=%d", full);
+    pl_log(p, line);
+    const VkResult r = cf_aros_create_surface(g, inst, &w, &h, &full, aros_window_title, out);
     rt_fmt(line, sizeof line, "surface_create=done result=%d", (int)r);
     pl_log(p, line);
     if (r != VK_SUCCESS) {
-        char line[128];
         rt_fmt(line, sizeof line, "surface_create failed result=%d", (int)r);
         pl_log(p, line);
         alog_trap(__FILE__, __LINE__, "vulkan surface create failed");
     }
     p.surf = (void*)(size_t)(*out);
-    p.win_w = 320u;
-    p.win_h = 256u;
-    pl_log(p, "surface=ok window_w=320 window_h=256");
+    if (p.want_full && !full) pl_log(p, "screen_open=failed fallback=window");
+    p.full = full != 0;
+    p.win_w = w;
+    p.win_h = h;
+    rt_fmt(line, sizeof line, "surface=ok window_w=%u window_h=%u", p.win_w, p.win_h);
+    pl_log(p, line);
     return true;
 }
 
+void pl_wsi_want_full(Plat& p, bool full) { p.want_full = full; }
+bool pl_wsi_full(Plat& p) { return p.full; }
+void pl_pointer(Plat& p, bool show) { cf_aros_pointer((VkSurfaceKHR)(size_t)p.surf, show ? 1 : 0); }
+void pl_mouse(Plat& p, i32* x, i32* y) { *x = p.mouse_x; *y = p.mouse_y; }
+
 void pl_wsi_extent(Plat& p, u32* w, u32* h) {
-    p.win_w = 320u;
-    p.win_h = 256u;
+    if (!p.win_w) p.win_w = 320u;
+    if (!p.win_h) p.win_h = 256u;
     if (w) *w = p.win_w;
     if (h) *h = p.win_h;
 }
@@ -362,19 +375,50 @@ void pl_wsi_destroy_surface(Plat& p, VkInstance inst, VkSurfaceKHR s) {
     p.surf = 0;
 }
 
-/* M3o D191: Intuition rawkey code -> PLK_* (platform.h). ESC 0x45, up 0x4C,
- * down 0x4D, right 0x4E, left 0x4F (devices/rawkeycodes.h). */
-static u8 aros_plk(u8 raw) {
-    switch (raw) {
-    case RAWKEY_ESCAPE: return PLK_ESC;
-    case RAWKEY_UP: return PLK_UP;
-    case RAWKEY_DOWN: return PLK_DOWN;
-    case RAWKEY_LEFT: return PLK_LEFT;
-    case RAWKEY_RIGHT: return PLK_RIGHT;
-    case RAWKEY_SPACE: return PLK_FIRE;   /* M3w D234 */
-    case RAWKEY_R: return PLK_RETRY;   /* M3x D238: 0x13 in devices/rawkeycodes.h */
-    default: return PLK_NONE;
+/* M3o D191: the PLK_* keys' Intuition rawkey codes (devices/rawkeycodes.h), by PLK_*:
+ * none, Esc, up, down, left, right, h, fire (M3w D234), retry (M3x D238). */
+static const u16 k_codes[PLK_RETRY + 1] = {
+    KEY_RAW_NONE, RAWKEY_ESCAPE, RAWKEY_UP, RAWKEY_DOWN, RAWKEY_LEFT,
+    RAWKEY_RIGHT, RAWKEY_H, RAWKEY_SPACE, RAWKEY_R
+};
+
+static u8 aros_plk(u16 raw) {
+    for (u8 k = PLK_ESC; k <= PLK_RETRY; k++) if (k_codes[k] == raw) return k;
+    return PLK_NONE;
+}
+
+u16 pl_key_code(u8 plk) { return plk <= PLK_RETRY ? k_codes[plk] : KEY_RAW_NONE; }
+
+/* M4h D261: a printable key is named by the user's own keymap, through MapRawKey as in
+ * rom/bluetooth/classes/bthid/bthid.gui.c:243; the others have a name here. */
+void pl_key_name(Plat& p, u16 raw, char* out, size_t n) {
+    (void)p;
+    static const struct { u8 raw; char name[8]; } k_names[] = {
+        { 0x40, "SPACE" }, { 0x41, "BACKSP" }, { 0x42, "TAB" }, { 0x43, "ENTER" }, { 0x44, "RETURN" },
+        { 0x46, "DEL" }, { 0x4C, "UP" }, { 0x4D, "DOWN" }, { 0x4E, "RIGHT" }, { 0x4F, "LEFT" },
+        { 0x60, "L SHIFT" }, { 0x61, "R SHIFT" }, { 0x62, "CAPS" }, { 0x63, "CTRL" }, { 0x64, "L ALT" },
+        { 0x65, "R ALT" }, { 0x66, "L AMIGA" }, { 0x67, "R AMIGA" }
+    };
+    for (size_t i = 0; i < sizeof k_names / sizeof k_names[0]; i++) {
+        if (k_names[i].raw == raw) { rt_fmt(out, n, "%s", k_names[i].name); return; }
     }
+    if (raw >= 0x50u && raw <= 0x59u) { rt_fmt(out, n, "F%u", (unsigned)(raw - 0x4Fu)); return; }
+    char c = 0;
+    if (raw < 0x60u && (KeymapBase || (KeymapBase = OpenLibrary((CONST_STRPTR)"keymap.library", 0)))) {
+        struct InputEvent ie;
+        memset(&ie, 0, sizeof ie);
+        ie.ie_Class = IECLASS_RAWKEY;
+        ie.ie_Code = raw;
+        char buf[8];
+        if (MapRawKey(&ie, (STRPTR)buf, (LONG)sizeof buf, 0) == 1) c = buf[0];
+    }
+    if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+    if (c <= ' ' || c > '~') { rt_fmt(out, n, "KEY %02x", (unsigned)raw); return; }
+    static const u8 pad[] = { 0x0F, 0x1D, 0x1E, 0x1F, 0x2D, 0x2E, 0x2F, 0x3C, 0x3D, 0x3E, 0x3F,
+                              0x4A, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E };
+    const char* pre = "";
+    for (size_t i = 0; i < sizeof pad; i++) if (pad[i] == raw) pre = "NUM ";
+    rt_fmt(out, n, "%s%c", pre, c);
 }
 
 u32 pl_poll_events(Plat& p, EventSink* sink) {
@@ -382,13 +426,17 @@ u32 pl_poll_events(Plat& p, EventSink* sink) {
     if (!p.surf) return 0u;   /* headless: no window, and the helper answers 1 for no surface */
     u16 keys[32];
     unsigned nk = 0u;
-    const int keep = cf_aros_poll((VkSurfaceKHR)(size_t)p.surf, keys, 32u, &nk);   /* non-zero: close */
+    const int keep = cf_aros_poll((VkSurfaceKHR)(size_t)p.surf, keys, 32u, &nk,
+                                  &p.mouse_x, &p.mouse_y);   /* non-zero: close */
     u32 n = 0u;
     for (unsigned i = 0; i < nk; i++) {
         const u8 raw = (u8)(keys[i] & 0x7Fu);
         const u16 down = (keys[i] & 0x100u) ? 0u : 1u;
-        const u8 plk = aros_plk(raw);
-        if (plk != PLK_NONE && sink && sink_push(sink, 1, plk, down)) n++;
+        if (raw == 0x68u || raw == 0x69u) {   /* M4g D258: left is 1 and right 3, as in SDL */
+            if (sink && sink_push(sink, 2, raw == 0x68u ? 1 : 3, down)) n++;
+            continue;
+        }
+        if (sink && sink_push(sink, 1, aros_plk(raw), down, raw)) n++;
     }
     if (keep != 0 && !p.quit) {
         p.quit = true;
@@ -858,6 +906,7 @@ static void plat_release_all(void) {
     }
     if (CyberGfxBase) { CloseLibrary(CyberGfxBase); CyberGfxBase = 0; }
     if (LowLevelBase) { CloseLibrary(LowLevelBase); LowLevelBase = 0; }
+    if (KeymapBase) { CloseLibrary(KeymapBase); KeymapBase = 0; }
     if (g_timreq) {
         CloseDevice((struct IORequest*)g_timreq);
         DeleteIORequest(g_timreq);

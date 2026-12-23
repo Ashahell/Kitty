@@ -66,7 +66,7 @@ struct Opts {
 };
 
 static void usage(void) {
-    plat_log_raw("usage: kitty (--headless | --windowed | --tier-probe) [--frames N | --seconds S] "
+    plat_log_raw("usage: kitty [--headless | --windowed | --tier-probe] [--frames N | --seconds S] "
                   "[--dump i,j,..] [--out DIR] [--spv DIR] [--music FILE] [--look FILE] "
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
@@ -254,9 +254,10 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
          * too, so --palette goes the same way. */
         if (o.frames >= 0 || o.seconds >= 0 || o.bench || o.dump || o.look || o.palette || o.menu_open || o.seq || o.splash || o.skin) { usage(); return 2; }
     } else {
-        if ((!o.headless && !o.windowed) || (o.headless && o.windowed)) { usage(); return 2; }
+        if (o.headless && o.windowed) { usage(); return 2; }   // M4g D255: neither = the DISPLAY setting
     }
-    if (o.frames < 0 && o.seconds < 0) o.seconds = 1;
+    // M4g D256: a player's run has no end of its own; the menu's QUIT ends it.
+    if (o.frames < 0 && o.seconds < 0 && (o.headless || o.tier_probe)) o.seconds = 1;
     if (o.overdraw != 1 && o.overdraw != 2 && o.overdraw != 4) o.overdraw = 1;
 
     /* D27/D30: --lp-threads and --force-fifo are debug-only plants;
@@ -308,6 +309,13 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     return 0;
 }
 
+// M3r D208: the decoded splash's RGBA8 buffer, the largest image the decoder
+// accepts (640x512). It is far above the AROS stack's 256 KiB, so it is static
+// like the font atlas and the renderer's readback; zero-initialised, no
+// non-trivial init (kitty-lint L5).
+// M4g D260: the menu's background is decoded here too.
+static u8 g_splash_rgba[640 * 512 * 4];
+
 struct RunArgs {
     Plat* plat;
     RendCtx* r;
@@ -355,7 +363,24 @@ struct RunArgs {
     // with stripes and authors kept as loaded) and the root it saves to.
     Progress progress;
     const char* save_root;
+    // M4g D259: ticks the "ESC: MENU" hint still shows. A room that a player starts
+    // sets it, a restart does not, and once the menu was opened it stays away.
+    u32 hint;
+    bool hint_off;
+    // M4g D260: the picture behind the menu in a room (a scene shows through
+    // instead): data/menu/l<level>.ksplash, read when the menu first opens.
+    u32 menu_level;
+    bool art_tried, art;
+    KeySet* keys;           // M4h D261: the player's keys (Kitty/Keys)
+    u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
+constexpr u32 HINT_TICKS = 200;           // 4 seconds
+
+static void hint_start(RunArgs& a) {
+    if (a.hint_off || a.room_log || !a.splash_windowed) return;
+    a.hint = HINT_TICKS;
+    LOGF(*a.plat, "hint=menu");
+}
 
 // M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
 // draws nothing — the drawing trap: a frame without r_draw and r_overlay is
@@ -365,9 +390,14 @@ struct RunArgs {
 // the fork moment with the clone acting out the recorded lines — is drawn
 // instead of the real World; the Session and its World are never written.
 static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhost& ghost,
-                        u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set) {
+                        u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
+                        bool hint, bool art) {
+    bool back = art && menu && menu->open;   // M4g D260: the menu's picture
+    r_splash_want(r, back);
     r_begin(r, 0, tick);
     r_draw(r, scene.dl, 1);
+    if (back) r_splash_draw(r);
+    r_splash_want(r, false);
     ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
                  sess.forks, session_recording(sess));
     const World& view = ghost.on ? ghost.w : sess.world;
@@ -377,6 +407,7 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
         r_append_ui(r, uf);
     } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
+        else if (hint) hint_frame(&uf);
         r_append_ui(r, uf);
     }
     UIRects ui;
@@ -391,6 +422,7 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
 // form kitty-hash --session replays. After the last record, or after a win
 // or a loss, the replay steps no more. Without a log it is session_tick.
 static void room_reset(RunArgs& a);
+static void menu_art(RunArgs& a);
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
     if (a.room_log) {
@@ -404,6 +436,7 @@ static void room_step(RunArgs& a) {
         if (rec[2]) verb_commit(s.world, (VerbId)rec[2], rec[3]);
     } else {
         session_tick(s);
+        if (a.hint) a.hint--;
         if (s.retry) room_reset(a);
     }
     // M4f D254: a win in a chapter remembers the room — its flag is set
@@ -413,7 +446,7 @@ static void room_step(RunArgs& a) {
         int bit = chapter_bit(*a.chapter, a.chapter_i);
         if (bit >= 0 && !((a.progress.flags >> bit) & 1ull)) {
             a.progress.flags |= 1ull << (u32)bit;
-            if (sv_save(*a.plat, a.save_root, a.progress)) {
+            if (sv_save(*a.plat, a.save_root, a.progress, a.game)) {
                 LOGF(*a.plat, "progress_saved flags=%016llx",
                      (unsigned long long)a.progress.flags);
             } else {
@@ -453,20 +486,11 @@ static void room_reset(RunArgs& a) {
     LOGF(*a.plat, "room_retry n=%u", a.retry_n);
 }
 
-// M4e D250: a win in a chapter starts the next room — open it, restart the
-// session on its bin, the preview goes off, the room's done flag clears and
-// its size updates. After the last room the chapter ends once, and nothing
-// more happens.
-static void room_next(RunArgs& a) {
+// The chapter goes on in room i.
+static void room_goto(RunArgs& a, u32 i) {
     const ChapterDef& ch = *a.chapter;
-    if (a.chapter_i + 1 >= ch.count) {
-        if (!a.chapter_end) {
-            a.chapter_end = true;
-            LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
-        }
-        return;
-    }
-    a.chapter_i++;
+    a.chapter_i = i;
+    a.chapter_end = false;
     // Every room was opened before the window opened; a file that went away
     // since ends the chapter here, and the finished room stays.
     const char* why = room_open(ch.room[a.chapter_i], *a.room_src, *a.room_bin, a.ghost->w);
@@ -482,6 +506,23 @@ static void room_next(RunArgs& a) {
     a.room_h = a.room_bin->h;
     LOGF(*a.plat, "chapter_room n=%u of=%u name=%s", a.chapter_i + 1, ch.count,
          a.room_src->name);
+    hint_start(a);
+}
+
+// M4e D250: a win in a chapter starts the next room — open it, restart the
+// session on its bin, the preview goes off, the room's done flag clears and
+// its size updates. After the last room the chapter ends once, and nothing
+// more happens.
+static void room_next(RunArgs& a) {
+    const ChapterDef& ch = *a.chapter;
+    if (a.chapter_i + 1 >= ch.count) {
+        if (!a.chapter_end) {
+            a.chapter_end = true;
+            LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
+        }
+        return;
+    }
+    room_goto(a, a.chapter_i + 1);
 }
 
 // M3o D191: feed already-polled platform events into the settings menu. Only
@@ -491,20 +532,137 @@ static void room_next(RunArgs& a) {
 // settings_set or env_write_failed. `ev`/`count` are the events polled once per
 // frame by the caller — every consumer sees every event, so no consumer eats
 // another's keys.
-static void menu_poll(Plat& plat, const PlatEvent* ev, u32 count, MenuState& menu, Settings& set) {
+static void display_log(Plat& plat, Settings& set, bool menu_open) {
+    // M4g D255: a screen that could not open is a window, and the menu says so.
+    set.full = pl_wsi_full(plat) ? 1 : 0;
+    u32 w = 0, h = 0;
+    pl_wsi_extent(plat, &w, &h);
+    pl_pointer(plat, !set.full || menu_open);
+    LOGF(plat, "display=%s size=%ux%u", set.full ? "screen" : "window", w, h);
+}
+
+// M4h: what the menu shows of the game: the keys' names, and the three saved games. The
+// one being played counts from memory: its last save may have failed.
+static void menu_fill(RunArgs& a) {
+    MenuState& m = *a.menu;
+    for (u8 i = 0; i < KEY_COUNT; i++) pl_key_name(*a.plat, a.keys->raw[i], m.key[i], sizeof m.key[i]);
+    m.saves = a.chapter && a.save_root && chapter_bit(*a.chapter, 0) >= 0 ? 1 : 0;
+    if (!m.saves) return;
+    const ChapterDef& ch = *a.chapter;
+    m.game = (u8)a.game;
+    m.rooms = (u8)ch.count;
+    rt_fmt(m.chapter, sizeof m.chapter, "CH%c", ch.name[2]);
+    for (u32 g = 0; g < SV_GAMES; g++) {
+        Progress p = {};
+        SvError err = {};
+        bool ok = sv_load(*a.plat, a.save_root, &p, &err, g);
+        if (g == a.game) { p = a.progress; ok = ok || p.flags; }
+        m.state[g] = ok ? (p.flags ? MENU_GAME_USED : MENU_GAME_EMPTY) : err.line ? MENU_GAME_BAD : MENU_GAME_EMPTY;
+        m.won[g] = 0;
+        for (u32 i = 0; i < ch.count; i++) {
+            int bit = chapter_bit(ch, i);
+            if (bit >= 0 && ((p.flags >> bit) & 1ull)) m.won[g]++;
+        }
+    }
+}
+
+// M4h D262: play another saved game, or start one over. Starting over in a used slot
+// writes an empty save at once, so quitting before the first win does not bring it back.
+static void menu_do(RunArgs& a) {
+    MenuState& m = *a.menu;
+    u8 act = m.act;
+    m.act = MENU_DO_NONE;
+    if (act == MENU_DO_KEYS) {
+        keys_default(*a.keys);
+        keys_save(*a.keys, *a.plat);
+        menu_fill(a);
+        return;
+    }
+    if ((act != MENU_DO_LOAD && act != MENU_DO_NEW) || !a.chapter || m.arg >= SV_GAMES) return;
+    Progress p = {};
+    if (act == MENU_DO_LOAD) {
+        SvError err = {};
+        if (m.arg == a.game) p = a.progress;
+        else if (!sv_load(*a.plat, a.save_root, &p, &err, m.arg)) {
+            LOGF(*a.plat, "progress_refused file=%s line=%u", err.file, err.line);
+            return;
+        }
+    } else if (m.state[m.arg] != MENU_GAME_EMPTY && !sv_save(*a.plat, a.save_root, p, m.arg)) {
+        LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+    }
+    a.game = m.arg;
+    a.progress = p;
+    if (!sv_set_current(*a.plat, a.save_root, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+    LOGF(*a.plat, "game_%s n=%u flags=%016llx", act == MENU_DO_LOAD ? "load" : "new", a.game + 1,
+         (unsigned long long)p.flags);
+    room_goto(a, chapter_resume(*a.chapter, p.flags));
+}
+
+// True when the menu had any of these events: they are not the room's.
+static bool menu_poll(RunArgs& a, const PlatEvent* ev, u32 count) {
+    if (!a.menu || !a.set) return false;
+    RendCtx& r = *a.r;
+    Plat& plat = *a.plat;
+    MenuState& menu = *a.menu;
+    Settings& set = *a.set;
+    bool wsi = a.splash_windowed;
+    bool had = menu.open != 0;
     for (u32 i = 0; i < count; i++) {
         PlatEvent e = ev[i];
-        if (e.kind != PEV_KEY || e.b == 0) continue;
-        if (e.a < PLK_ESC || e.a > PLK_RIGHT) continue;
+        if (menu.wait && e.kind == PEV_KEY && e.raw != KEY_RAW_NONE) {   // M4h D261
+            if (menu_raw(menu, a.keys, e.raw, e.b != 0, pl_key_code(PLK_ESC))) {
+                keys_save(*a.keys, plat);
+                menu_fill(a);
+            }
+            continue;
+        }
+        if (e.b == 0) continue;
         u8 was_open = menu.open;
         u8 field = 0xFF;
-        bool changed = menu_key(menu, set, e.a, &field);
+        bool changed = false;
+        if (e.kind == 2 && wsi) {     // M4g D258: right opens and closes, left clicks
+            i32 x = 0, y = 0;
+            float ux = 0.0f, uy = 0.0f;
+            pl_mouse(plat, &x, &y);
+            if (e.a == 3) menu_key(menu, set, PLK_ESC, 0);
+            else if (e.a == 1 && r_ui_point(r, x, y, &ux, &uy)) changed = menu_click(menu, set, ux, uy, &field);
+        } else {
+            if (e.kind != PEV_KEY) continue;
+            if ((e.a < PLK_ESC || e.a > PLK_RIGHT) && e.a != PLK_FIRE) continue;
+            changed = menu_key(menu, set, e.a, &field);
+        }
         if (menu.open != was_open) {
+            had = true;
+            if (menu.open) menu_fill(a);
+            if (wsi && set.full) pl_pointer(plat, menu.open != 0);   // no pointer while playing
             LOGF(plat, "menu=%s", menu.open ? "open" : "close");
         }
+        if (menu.act) menu_do(a);
         if (changed && field < SET_COUNT) {
             settings_set(set, plat, settings_key(field), settings_value(set, field));
+            if (field == SET_DISPLAY && wsi) {
+                r_display(r, set.full != 0);
+                display_log(plat, set, menu.open);
+            }
         }
+        if (menu.quit && !plat.quit) {   // M4g D256
+            LOGF(plat, "menu=quit");
+            plat.quit = true;
+        }
+    }
+    if (menu.open) { a.hint = 0; a.hint_off = true; menu_art(a); }   // M4g D259, D260
+    return had;
+}
+
+// M4h D261: the events as the room reads them. The player's keys become PLK_* keys and
+// every other key nothing; a press the menu had is not the room's either, or the FIRE
+// that chose CONTINUE would jump.
+static void room_events(const RunArgs& a, PlatEvent* ev, u32 count, bool menu_had) {
+    for (u32 i = 0; i < count; i++) {
+        PlatEvent& e = ev[i];
+        if (e.kind != PEV_KEY) continue;
+        if (e.raw != KEY_RAW_NONE) e.a = keys_lookup(*a.keys, e.raw);
+        if (menu_had && e.b) e.a = PLK_NONE;
     }
 }
 
@@ -537,7 +695,7 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
 // SPLASH_HEAD frames, so frame i >= SPLASH_HEAD equals frame i - SPLASH_HEAD
 // of the same run without --splash and the game starts at tick 0. A windowed
 // run shows it until any key press (Return included; Linux carries non-menu
-// keys as PLK_NONE presses, AROS pushes only the menu keys), a mouse press
+// keys as PLK_NONE presses, AROS too), a mouse press
 // (kind 2), fire down (PEV_FIRE), or SPLASH_US wall-clock microseconds. `ev`/`count` are the frame's polled events; `frame_i` the frame
 // index; `t0_us` the run's start clock.
 static const u32 SPLASH_HEAD = 120;
@@ -570,9 +728,25 @@ static bool splash_showing(bool& on, Plat& plat, const PlatEvent* ev, u32& count
 // M3r D208: one splash-only frame — the splash over the whole target, no scene,
 // no menu; the sim does not tick around it, like the menu's paused redraw.
 static void render_splash(RendCtx& r, u32 frame_i) {
+    r_splash_want(r, true);
     r_begin(r, 0, frame_i);
     r_splash_draw(r);
+    r_splash_want(r, false);
     r_present(r);
+}
+
+// M4g D260: read the menu's picture once. Without it the menu is on black, as before.
+static void menu_art(RunArgs& a) {
+    if (a.art_tried || !a.room_mode || a.splash_on) return;
+    a.art_tried = true;
+    char path[32];
+    rt_fmt(path, sizeof path, "data/menu/l%u.ksplash", a.menu_level);
+    Buf b;
+    SplashInfo si;
+    a.art = pl_read_file(*a.plat, path, &b) &&
+            splash_decode((const u8*)b.data, b.n, &si, g_splash_rgba, sizeof g_splash_rgba) &&
+            r_splash_upload(*a.r, g_splash_rgba, si.w, si.h);
+    LOGF(*a.plat, a.art ? "menu_art=%s" : "menu_art_bad path=%s", path);
 }
 
 [[gnu::noinline]] static void run_frames(RunArgs& a, u32 n, u64& ticks, u64& frames) {
@@ -603,7 +777,8 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         }
 
         // Menu and pie both see every event.
-        if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
+        bool menu_had = menu_poll(a, ev_copy, ev_count);
+        if (a.room_mode) room_events(a, ev_copy, ev_count, menu_had);
         if (a.pie && !a.room_mode) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);   // M3w D235: in room mode the pie does nothing
 
         bool advance = false;
@@ -644,7 +819,7 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 render_splash(*a.r, i);
             } else {
                 render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                            sim_tick, a.menu, a.set);
+                            sim_tick, a.menu, a.set, a.hint != 0, a.art);
                 if (!paused && !a.room_done) {
                     room_step(a);
                     advance = true;
@@ -711,7 +886,8 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         }
 
         // Menu and pie both see every event.
-        if (a.menu && a.set) menu_poll(*a.plat, ev_copy, ev_count, *a.menu, *a.set);
+        bool menu_had = menu_poll(a, ev_copy, ev_count);
+        if (a.room_mode) room_events(a, ev_copy, ev_count, menu_had);
         if (a.pie && !a.room_mode) pie_poll(*a.plat, ev_copy, ev_count, *a.pie);   // M3w D235: in room mode the pie does nothing
 
         // M3w D235: the room's channel, as in run_frames — zeroed while the
@@ -761,7 +937,7 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             // the paused frame is the room's (the menu alone, per D235).
             if (a.room_mode) {
                 render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                            (u32)ticks, a.menu, a.set);
+                            (u32)ticks, a.menu, a.set, a.hint != 0, a.art);
             } else {
                 render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             }
@@ -788,11 +964,14 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         }
         for (u32 k = 0; k < po.stepped; k++) {
             u32 tick = (u32)ticks;
+            // M4g D257: behind by more than one tick, draw only the last one. A
+            // picture per tick made a slow display slow the game down as well.
+            bool show = k + 1 == po.stepped || listed(a.dump_list, a.dump_n, tick);
             if (a.room_mode) {
                 // M3w D235: draw, then step; the tick counter moves either
                 // way so the run ends (the windowed run is not tested here).
-                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                            tick, a.menu, a.set);
+                if (show) render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
+                                      tick, a.menu, a.set, a.hint != 0, a.art);
                 if (!a.room_done) room_step(a);
                 ticks++;
             } else {
@@ -800,9 +979,9 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 // all when no tick is due (the loop above waits for one).
                 if (a.in_hub) hub_tick(*a.hub, *a.hf);
                 ticks++;
-                render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
+                if (show) render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             }
-            frames++;
+            if (show) frames++;
             if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
             if (a.au->opened) aud_tick(*a.au);
@@ -858,12 +1037,6 @@ static void render_splash(RendCtx& r, u32 frame_i) {
     pl_shutdown(plat, 0);
     return 0;
 }
-
-// M3r D208: the decoded splash's RGBA8 buffer, the largest image the decoder
-// accepts (640x512). It is far above the AROS stack's 256 KiB, so it is static
-// like the font atlas and the renderer's readback; zero-initialised, no
-// non-trivial init (kitty-lint L5).
-static u8 g_splash_rgba[640 * 512 * 4];
 
 // D152: a compiled profile, read and validated before Vulkan starts. The
 // baseline target of LOOK_BASE is the RenderLook; the window size does not
@@ -967,6 +1140,8 @@ struct EngineState {
     MenuState menu;
     menu_init(&menu);
     if (o.menu_open) menu.open = 1;
+    KeySet keys;
+    keys_load(keys, plat);
     if (menu.open) LOGF(plat, "menu=open");
 
     // M4d: the pie menu (FORK/JOIN/REWIND verbs)
@@ -1077,7 +1252,9 @@ struct EngineState {
         }
         es->ra.save_root = root;
         SvError serr = {};
-        if (sv_load(plat, es->ra.save_root, &es->ra.progress, &serr)) {
+        es->ra.game = sv_current(plat, root);   // M4h D262
+        if (es->ra.game) LOGF(plat, "game n=%u", es->ra.game + 1);
+        if (sv_load(plat, es->ra.save_root, &es->ra.progress, &serr, es->ra.game)) {
             LOGF(plat, "progress_loaded flags=%016llx",
                  (unsigned long long)es->ra.progress.flags);
         } else if (serr.line > 0) {
@@ -1155,7 +1332,12 @@ struct EngineState {
     LOGF(plat, "palette=%s n=%u", have_palette ? pal_buf.name : "builtin",
          have_palette ? pal_buf.n : 16u);
     if (o.headless) r = r_init(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick);
-    else r = r_init_wsi(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick, plat);
+    else {
+        if (o.windowed) set.full = 0;     // M4g D255: for this run; not written back
+        pl_wsi_want_full(plat, set.full != 0);
+        r = r_init_wsi(plat_alloc_fn(plat), TIER_LAVAPIPE, &pick, plat);
+        if (r) display_log(plat, set, menu.open);
+    }
     if (!r) return 4;
     plat_lp_worker_tasks(plat);   // D27: after vkCreateDevice, which r_init* just did
 
@@ -1329,10 +1511,13 @@ struct EngineState {
     ra.plant_present = o.plant_present;
     ra.present_dump = o.present_dump;
     ra.splash_on = have_splash;             // M3r D208
-    ra.splash_windowed = o.windowed;        // M3r D208
+    ra.splash_windowed = !o.headless;        // M3r D208
     EventSink sink;
     memset(&sink, 0, sizeof sink);
     ra.menu = &menu;
+    ra.keys = &keys;
+    if (menu.open) menu_fill(ra);
+    ra.menu_level = o.look ? loaded.p.level : 1u;
     ra.set = &set;
     ra.sink = &sink;
     ra.seq = have_seq ? &seq : 0;
@@ -1349,11 +1534,12 @@ struct EngineState {
     ra.hd = &hd;
     ra.in_hub = false;
     ra.seq_tick = 0;
+    if (room_mode) hint_start(ra);
 
     if (o.frames >= 0) {
         run_frames(ra, (u32)o.frames, ticks, frames);
     } else {
-        u64 target = (u64)(o.seconds > 0 ? o.seconds : 1) * 50ull;
+        u64 target = o.seconds < 0 ? ~0ull : (u64)(o.seconds > 0 ? o.seconds : 1) * 50ull;
         run_seconds(ra, target, ticks, dropped, frames);
     }
 

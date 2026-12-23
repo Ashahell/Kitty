@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <ctime>
 #include "sim_types.h"
 #include "save.h"
@@ -628,6 +629,31 @@ int main() {
         Progress cur = mk(0, 0, 0);
         check(sv_load(g_plat, root, &cur, 0) && same(cur, pb),
               "D109 max gen: the 0xFFFFFFFF slot still loads");
+    }
+
+    // --- M4h D262: three games beside each other, and the one played last ---
+    {
+        char root[400], path[480];
+        prep(root, sizeof root, "games");
+        const char* const files[3] = { "Saves/Kitty/v1/progress.a", "Saves/Kitty2/v1/progress.a", "Saves/Kitty3/v1/progress.a" };
+        for (const char* f : files) if (sv_path(path, sizeof path, root, f)) pl_delete_file(g_plat, path);
+        sv_path(path, sizeof path, root, "Saves/current");
+        pl_delete_file(g_plat, path);
+        check(sv_current(g_plat, root) == 0, "D262: no file is game 0");
+        Progress cur = mk(0, 0, 0);
+        for (u32 g = 0; g < SV_GAMES; g++) check(sv_save(g_plat, root, mk(g + 1, g, g), g), "D262: a game saves");
+        for (u32 g = 0; g < SV_GAMES; g++) {
+            check(sv_load(g_plat, root, &cur, 0, g) && same(cur, mk(g + 1, g, g)), "D262: and loads its own");
+            char f[480];
+            Buf b = {};
+            check(sv_path(f, sizeof f, root, files[g]) && pl_read_file(g_plat, f, &b), "D262: from its own drawer");
+            if (b.data) plat_free(b.data);
+        }
+        check(!sv_save(g_plat, root, cur, SV_GAMES) && !sv_load(g_plat, root, &cur, 0, SV_GAMES), "D262: no fourth game");
+        for (u32 g = SV_GAMES; g-- > 0;) check(sv_set_current(g_plat, root, g) && sv_current(g_plat, root) == g, "D262: the game played last");
+        check(!sv_set_current(g_plat, root, SV_GAMES), "D262: which is never a fourth");
+        for (const char* bad : { "", "2", "0\n", "4\n", "2\n\n", "x\n" })
+            check(pl_write_file(g_plat, path, bad, std::strlen(bad)) && sv_current(g_plat, root) == 0, "D262: a bad file is game 0");
     }
 
     std::printf("t-save checks=%d fails=%d\n", g_checks, g_fail);

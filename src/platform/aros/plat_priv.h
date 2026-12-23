@@ -17,6 +17,9 @@ struct Plat {
     int lp_threads;
     const char* lp_src;
     bool windowed;
+    i32 mouse_x, mouse_y;   // M4g D258: where a button last went down
+    bool want_full;      // M4g D255: the next surface fills the screen
+    bool full;           // M4g D255: the current one does
     void* win;
     u32 win_w;
     u32 win_h;

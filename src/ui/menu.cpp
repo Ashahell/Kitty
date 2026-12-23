@@ -3,6 +3,7 @@
 // so t-menu links it with font.o and settings.o alone. The renderer draws the
 // frame (D190); main feeds it keys and writes changed fields through
 // settings_set (D191).
+#include <cstring>
 #include "menu.h"
 
 // The palette slots the menu paints with (the built-in 16, art bible §3.2).
@@ -15,24 +16,26 @@ enum : u8 {
     MENU_PAL_TEXT   = 13    // unselected text and hints (252,252,252 built-in)
 };
 
-// Layout constants, logical pixels on the 320x256 grid (menu.h).
-static constexpr float kPanelX0 = 40.0f;
+// Layout constants, logical pixels on the 320x256 grid (menu.h). The panel is at the
+// left: the background picture has Kathy at the right (M4g D260).
+static constexpr float kPanelX0 = 8.0f;
 static constexpr float kPanelY0 = 56.0f;
-static constexpr float kPanelX1 = 280.0f;
-static constexpr float kPanelY1 = 200.0f;
-static constexpr float kRowX0 = 50.0f;
-static constexpr float kRowX1 = 270.0f;
+static constexpr float kPanelX1 = 176.0f;
+static constexpr float kPanelY1 = 232.0f;
+static constexpr float kRowX0 = 14.0f;
+static constexpr float kRowX1 = 170.0f;
 static constexpr float kRowY0 = 96.0f;
-static constexpr float kRowStep = 24.0f;
-static constexpr float kLabelX = 58.0f;
-static constexpr float kValueRight = 262.0f;
-static constexpr float kFooterY0 = 168.0f;
-static constexpr float kFooterY1 = 180.0f;
+static constexpr float kLabelX = 20.0f;
+static constexpr float kValueRight = 164.0f;
+static constexpr float kFooterY0 = 198.0f;
+static constexpr float kFooterStep = 10.0f;
 
-static const char* const kLabels[SET_COUNT] = { "FOG", "POINT LIGHTS", "RESOLUTION" };
-static const char* const kHint0 = "UP/DOWN: SELECT";
-static const char* const kHint1 = "L/R: CHANGE  ESC: CLOSE";
-static const char* const kTitle = "SETTINGS";
+static const char* const kItems[MENU_ITEMS] = { "CONTINUE", "LOAD GAME", "NEW GAME", "CONTROLS",
+                                                "SETTINGS", "QUIT GAME" };
+static const char* const kSettings[SET_COUNT] = { "FOG", "POINT LIGHTS", "RESOLUTION", "DISPLAY" };
+static const char* const kKeys[KEY_COUNT] = { "UP", "DOWN", "LEFT", "RIGHT", "FIRE", "RESTART" };
+static const char* const kTitles[] = { "MENU", "LOAD GAME", "NEW GAME", "START OVER?", "CONTROLS",
+                                       "SETTINGS" };
 
 static u32 text_len(const char* s) {
     u32 n = 0;
@@ -40,38 +43,136 @@ static u32 text_len(const char* s) {
     return n;
 }
 
+// A page's rows keep the hints below them free: 5 rows are 21 pixels apart, 8 are 12.
+// The highlight's bar is as high as the step allows, 4 or 2 pixels around the text.
+static float row_step(u32 rows) { return rows <= 5u ? 21.0f : rows == 6u ? 17.0f : 12.0f; }
+static float row_pad(u32 rows) { return rows <= 6u ? 4.0f : 2.0f; }
+
 void menu_init(MenuState* m) {
-    if (!m) return;
-    m->open = 0;
-    m->sel = 0;
-    m->pad[0] = 0;
-    m->pad[1] = 0;
+    if (m) std::memset(m, 0, sizeof *m);
+}
+
+u32 menu_rows(const MenuState& m) {
+    switch (m.page) {
+    case MENU_LOAD: case MENU_NEW: return 4;       // three games, BACK
+    case MENU_ERASE: return 2;
+    case MENU_KEYS: return KEY_COUNT + 2;          // DEFAULTS, BACK
+    case MENU_SETTINGS: return SET_COUNT + 1;      // BACK
+    default: return m.saves ? MENU_ITEMS : MENU_ITEMS - 2;
+    }
+}
+
+u8 menu_item(const MenuState& m, u32 row) {
+    return (u8)(m.saves || row == 0 ? row : row + 2u);
+}
+
+// Another page, on the row it is normally entered at.
+static void go(MenuState& m, u8 page, u8 sel) {
+    m.page = page;
+    m.sel = sel;
+    m.wait = 0;
+}
+
+static void back(MenuState& m) {
+    u8 item = MENU_CONTINUE;
+    switch (m.page) {
+    case MENU_LOAD: item = MENU_LOAD_GAME; break;
+    case MENU_NEW: item = MENU_NEW_GAME; break;
+    case MENU_ERASE: go(m, MENU_NEW, m.arg); return;
+    case MENU_KEYS: item = MENU_CONTROLS; break;
+    case MENU_SETTINGS: item = MENU_SETTINGS_ROW; break;
+    default: m.open = 0; return;
+    }
+    go(m, MENU_MAIN, (u8)(m.saves || item == MENU_CONTINUE ? item : item - 2));
+}
+
+// The game is asked for something, and play goes on.
+static void ask(MenuState& m, u8 act) {
+    m.act = act;
+    m.open = 0;
+}
+
+static void choose(MenuState& m) {
+    switch (m.page) {
+    case MENU_LOAD:
+        if (m.sel >= 3) back(m);
+        else if (m.state[m.sel] == MENU_GAME_USED) { m.arg = m.sel; ask(m, MENU_DO_LOAD); }
+        return;
+    case MENU_NEW:
+        if (m.sel >= 3) { back(m); return; }
+        m.arg = m.sel;
+        if (m.state[m.sel] == MENU_GAME_EMPTY) ask(m, MENU_DO_NEW);
+        else go(m, MENU_ERASE, 0);
+        return;
+    case MENU_ERASE:
+        if (m.sel == 1) ask(m, MENU_DO_NEW);
+        else back(m);
+        return;
+    case MENU_KEYS:
+        if (m.sel < KEY_COUNT) m.wait = 1;
+        else if (m.sel == KEY_COUNT) m.act = MENU_DO_KEYS;
+        else back(m);
+        return;
+    case MENU_SETTINGS: back(m); return;           // its last row; the others cycle
+    default: break;
+    }
+    switch (menu_item(m, m.sel)) {
+    case MENU_CONTINUE: m.open = 0; break;
+    case MENU_LOAD_GAME: go(m, MENU_LOAD, m.game); break;
+    case MENU_NEW_GAME: go(m, MENU_NEW, 0); break;
+    case MENU_CONTROLS: go(m, MENU_KEYS, 0); break;
+    case MENU_SETTINGS_ROW: go(m, MENU_SETTINGS, 0); break;
+    case MENU_QUIT: m.quit = 1; break;
+    default: break;
+    }
 }
 
 bool menu_key(MenuState& m, Settings& s, u8 plk, u8* field) {
-    if (plk == PLK_ESC) {
-        if (m.open) {
-            m.open = 0;
-        } else {
-            m.open = 1;
-            m.sel = SET_FOG;
-        }
+    if (!m.open) {
+        if (plk == PLK_ESC) { m.open = 1; go(m, MENU_MAIN, 0); }
         return false;
     }
-    if (!m.open) return false;
-    if (plk == PLK_UP) {
-        m.sel = (u8)((m.sel + SET_COUNT - 1u) % SET_COUNT);
+    if (m.wait) {
+        if (plk == PLK_ESC) m.wait = 0;
         return false;
     }
-    if (plk == PLK_DOWN) {
-        m.sel = (u8)((m.sel + 1u) % SET_COUNT);
-        return false;
-    }
-    if (plk == PLK_LEFT || plk == PLK_RIGHT) {
-        if (m.sel >= SET_COUNT) return false;
-        settings_cycle(&s, m.sel, plk == PLK_RIGHT ? 1 : -1);
+    u32 rows = menu_rows(m);
+    if (m.sel >= rows) m.sel = 0;
+    if (plk == PLK_ESC) back(m);
+    else if (plk == PLK_UP) m.sel = (u8)((m.sel + rows - 1u) % rows);
+    else if (plk == PLK_DOWN) m.sel = (u8)((m.sel + 1u) % rows);
+    else if (m.page == MENU_SETTINGS && m.sel < SET_COUNT &&
+             (plk == PLK_LEFT || plk == PLK_RIGHT || plk == PLK_FIRE)) {
+        settings_cycle(&s, m.sel, plk == PLK_LEFT ? -1 : 1);
         if (field) *field = m.sel;
         return true;
+    } else if (plk == PLK_FIRE) choose(m);
+    return false;
+}
+
+bool menu_raw(MenuState& m, KeySet* k, u16 raw, bool down, u16 esc) {
+    if (!m.open || !m.wait || m.page != MENU_KEYS || m.sel >= KEY_COUNT || !k) return false;
+    if (down && raw == esc) { m.wait = 0; return false; }
+    if (!down) { m.wait = 2; return false; }
+    if (m.wait != 2 || raw == KEY_RAW_NONE) return false;
+    m.wait = 0;
+    keys_bind(k, m.sel, raw);
+    return true;
+}
+
+bool menu_click(MenuState& m, Settings& s, float x, float y, u8* field) {
+    if (!m.open) return false;
+    if (m.wait) { m.wait = 0; return false; }
+    if (x < kRowX0 || x >= kRowX1) return false;
+    u32 rows = menu_rows(m);
+    float pad = row_pad(rows);
+    for (u32 row = 0; row < rows; row++) {
+        float top = kRowY0 + (float)row * row_step(rows) - pad;     // the highlight's bar
+        if (y < top || y >= top + 8.0f + 2.0f * pad) continue;
+        m.sel = (u8)row;
+        bool changed = menu_key(m, s, PLK_FIRE, field);
+        if (m.wait) m.wait = 2;                    // no key is down
+        return changed;
     }
     return false;
 }
@@ -106,41 +207,93 @@ static void frame_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
     }
 }
 
+// A row's label and value into two buffers, both empty at first.
+struct RowText { char label[20]; char value[12]; };
+
+static void put(char* out, u32 cap, const char* t) {
+    u32 n = text_len(out);
+    for (u32 i = 0; t[i] && n + 1u < cap; i++) out[n++] = t[i];
+    out[n] = 0;
+}
+
+static void put_num(char* out, u32 cap, u32 v) {
+    char d[4] = { 0, 0, 0, 0 };
+    if (v > 99u) v = 99u;
+    if (v > 9u) { d[0] = (char)('0' + v / 10u); d[1] = (char)('0' + v % 10u); }
+    else d[0] = (char)('0' + v);
+    put(out, cap, d);
+}
+
+static void row_text(const MenuState& m, const Settings& s, u32 row, bool selected, RowText* t) {
+    std::memset(t, 0, sizeof *t);
+    const char* label = "BACK";
+    const char* value = "";
+    char game[2] = { (char)('1' + (m.page == MENU_ERASE ? m.arg : row)), 0 };
+    switch (m.page) {
+    case MENU_LOAD: case MENU_NEW:
+        if (row >= 3u) break;
+        label = "SLOT ";
+        if (m.state[row] == MENU_GAME_USED) {
+            put(t->value, sizeof t->value, m.chapter);
+            put(t->value, sizeof t->value, " ");
+            put_num(t->value, sizeof t->value, m.won[row]);
+            put(t->value, sizeof t->value, "/");
+            put_num(t->value, sizeof t->value, m.rooms);
+        } else value = m.state[row] == MENU_GAME_BAD ? "DAMAGED" : "EMPTY";
+        break;
+    case MENU_ERASE: label = row ? "ERASE SLOT " : "KEEP SLOT "; break;
+    case MENU_KEYS:
+        if (row < KEY_COUNT) { label = kKeys[row]; value = selected && m.wait ? "PRESS KEY" : m.key[row]; }
+        else if (row == KEY_COUNT) label = "DEFAULTS";
+        break;
+    case MENU_SETTINGS:
+        if (row < SET_COUNT) { label = kSettings[row]; value = settings_value(s, (u8)row); }
+        break;
+    default: label = kItems[menu_item(m, row)]; break;
+    }
+    put(t->label, sizeof t->label, label);
+    if (label[text_len(label) - 1u] == ' ') put(t->label, sizeof t->label, game);
+    if (row < 3u && (m.page == MENU_LOAD || m.page == MENU_NEW) && row == m.game) put(t->label, sizeof t->label, "*");
+    put(t->value, sizeof t->value, value);
+}
+
 void menu_frame(const MenuState& m, const Settings& s, UiFrame* out) {
     if (!out) return;
     out->nrect = 0;
     out->nquad = 0;
-    u8 sel = m.sel < SET_COUNT ? m.sel : (u8)0;
+    u32 rows = menu_rows(m);
+    u32 sel = m.sel < rows ? m.sel : 0u;
+    float step = row_step(rows), pad = row_pad(rows);
 
     // Background rects first: border, panel, title separator, selection bar.
     frame_rect(out, kPanelX0, kPanelY0, kPanelX1, kPanelY1, MENU_PAL_EDGE);
     frame_rect(out, kPanelX0 + 2.0f, kPanelY0 + 2.0f, kPanelX1 - 2.0f, kPanelY1 - 2.0f, MENU_PAL_PANEL);
-    frame_rect(out, 52.0f, 86.0f, 268.0f, 87.0f, MENU_PAL_EDGE);
-    float row_y = kRowY0 + (float)sel * kRowStep;
-    frame_rect(out, kRowX0, row_y - 4.0f, kRowX1, row_y + 12.0f, MENU_PAL_HILITE);
+    frame_rect(out, kLabelX, 86.0f, kValueRight, 87.0f, MENU_PAL_EDGE);
+    float bar = kRowY0 + (float)sel * step - pad;
+    frame_rect(out, kRowX0, bar, kRowX1, bar + 8.0f + 2.0f * pad, MENU_PAL_HILITE);
 
     // Title, centred above the separator.
-    frame_text(out, (float)((UI_W - text_len(kTitle) * FONT_GLYPH_W) / 2u), 68.0f, kTitle,
-               MENU_PAL_TEXT);
+    auto centred = [out](float y, const char* t) {
+        float w = (float)(text_len(t) * FONT_GLYPH_W);
+        frame_text(out, (kPanelX0 + kPanelX1 - w) / 2.0f, y, t, MENU_PAL_TEXT);
+    };
+    centred(68.0f, kTitles[m.page <= MENU_SETTINGS ? m.page : (u8)MENU_MAIN]);
 
-    // The three settings rows: label left, canonical value right-aligned.
-    for (u32 row = 0; row < (u32)SET_COUNT; row++) {
-        float y = kRowY0 + (float)row * kRowStep;
-        u8 pal = row == (u32)sel ? MENU_PAL_PANEL : MENU_PAL_TEXT;
-        frame_text(out, kLabelX, y, kLabels[row], pal);
-        const char* val = settings_value(s, (u8)row);
-        u32 n = text_len(val);
-        if (n) {
-            float vx = kValueRight - (float)(n * FONT_GLYPH_W);
-            frame_text(out, vx, y, val, pal);
-        }
+    // The rows: label left, value right-aligned.
+    for (u32 row = 0; row < rows; row++) {
+        float y = kRowY0 + (float)row * step;
+        u8 pal = row == sel ? MENU_PAL_PANEL : MENU_PAL_TEXT;
+        RowText t;
+        row_text(m, s, row, row == sel, &t);
+        frame_text(out, kLabelX, y, t.label, pal);
+        frame_text(out, kValueRight - (float)(text_len(t.value) * FONT_GLYPH_W), y, t.value, pal);
     }
 
     // Hints along the bottom of the panel.
-    frame_text(out, (float)((UI_W - text_len(kHint0) * FONT_GLYPH_W) / 2u), kFooterY0, kHint0,
-               MENU_PAL_TEXT);
-    frame_text(out, (float)((UI_W - text_len(kHint1) * FONT_GLYPH_W) / 2u), kFooterY1, kHint1,
-               MENU_PAL_TEXT);
+    const char* hint[3] = { "UP/DOWN: SELECT", "SPACE: CHOOSE", m.page == MENU_MAIN ? "ESC: CLOSE" : "ESC: BACK" };
+    if (m.page == MENU_SETTINGS) hint[1] = "L/R: CHANGE";
+    if (m.wait) { hint[0] = "PRESS A NEW KEY"; hint[1] = ""; hint[2] = "ESC: CANCEL"; }
+    for (u32 i = 0; i < 3u; i++) centred(kFooterY0 + (float)i * kFooterStep, hint[i]);
 }
 
 void requester_frame(u32 sel, UiFrame* out) {
@@ -152,4 +305,12 @@ void requester_frame(u32 sel, UiFrame* out) {
     frame_text(out, 104.0f, 202.0f, "System Request", MENU_PAL_TEXT);
     frame_text(out, 100.0f, 222.0f, "Retry", sel ? MENU_PAL_TEXT : MENU_PAL_PANEL);
     frame_text(out, 176.0f, 222.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
+}
+
+bool hint_frame(UiFrame* out) {
+    if (!out || out->nquad != out->nrect || out->nquad + HINT_QUADS > UI_QUAD_MAX) return false;
+    frame_rect(out, 120.0f, 242.0f, 200.0f, 254.0f, MENU_PAL_PANEL);
+    frame_text(out, 124.0f, 244.0f, "ESC:", MENU_PAL_TEXT);
+    frame_text(out, 164.0f, 244.0f, "MENU", MENU_PAL_TEXT);
+    return true;
 }

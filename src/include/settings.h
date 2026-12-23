@@ -26,9 +26,10 @@ enum SetRes : u8 { SET_RES_FULL = 0, SET_RES_REDUCED = 1 };
 
 // M3o D188: the three settings in the menu's row order — the same order
 // settings_load reads them and the env keys are named below.
-enum SetField : u8 { SET_FOG = 0, SET_POINTS = 1, SET_RES = 2, SET_COUNT = 3 };
+enum SetField : u8 { SET_FOG = 0, SET_POINTS = 1, SET_RES = 2, SET_DISPLAY = 3, SET_COUNT = 4 };
 
-struct Settings { u8 fog; u8 points; u8 res; };    // fog 0/1, points 0..4, res SetRes
+// M4g D255: full 1 = full screen (the default), 0 = a window.
+struct Settings { u8 fog; u8 points; u8 res; u8 full; };    // fog 0/1, points 0..4, res SetRes, full 0/1
 
 // The defaults: the shipped profiles are already the full look, so with no
 // setting set every one of them is left exactly as it is (L4 ships at its full
@@ -43,16 +44,18 @@ Settings settings_default();
 //
 // Values are matched case-insensitively after trimming leading and trailing
 // spaces, tabs, CR and LF. Kitty/Fog: ON or 1, OFF or 0. Kitty/PointLights:
-// one digit 0..4. Kitty/Resolution: FULL or REDUCED. Anything else — an empty
+// one digit 0..4. Kitty/Resolution: FULL or REDUCED. Kitty/Display (M4g D255;
+// KITTY_DISPLAY on Linux): SCREEN or WINDOW. Anything else — an empty
 // value, "2" for fog, "5", "-1", "04", "FULLL", an unknown key, a null
 // pointer — is refused.
 bool settings_parse(Settings* s, const char* key, const char* value);
 
 // M3o D188: the variable name of a field, in the menu's row order:
-// "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution"; "" out of range.
+// "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution", "Kitty/Display"; ""
+// out of range.
 const char* settings_key(u8 field);
 
-// The field a key names (false for anything but the three keys).
+// The field a key names (false for any other key).
 bool settings_field(const char* key, u8* field);
 
 // The canonical spelling of a field's current value, the bytes settings_set
@@ -65,3 +68,23 @@ const char* settings_value(const Settings& s, u8 field);
 // the point count wraps 0..4. Returns the canonical spelling (also stored
 // in *s) — "" for a null pointer or an unknown field, leaving *s unchanged.
 const char* settings_cycle(Settings* s, u8 field, int dir);
+
+// M4h D261: the player's keys. A room's six actions each have one raw key code
+// (PlatEvent.raw); the menu itself always takes the arrows, Space and Esc.
+enum KeyAct : u8 { KEY_UP = 0, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_FIRE, KEY_RESTART, KEY_COUNT };
+struct KeySet { u16 raw[KEY_COUNT]; };
+
+// The PLK_* an action stands for, and the one a raw code gives (PLK_NONE: no action).
+u8 keys_plk(u8 act);
+u8 keys_lookup(const KeySet& k, u16 raw);
+
+// Give an action a key. When another action has that key, the two trade keys, so
+// every action always has one of its own.
+void keys_bind(KeySet* k, u8 act, u16 raw);
+
+// The text of the variable Kitty/Keys: six codes in hexadecimal, in KeyAct order, with
+// one space between them. keys_parse refuses, leaving *k alone, anything else, a code
+// twice, and `reserved` (Esc).
+constexpr u32 KEYS_TEXT = KEY_COUNT * 5;
+void keys_format(const KeySet& k, char out[KEYS_TEXT]);
+bool keys_parse(KeySet* k, const char* text, u16 reserved);

@@ -1329,3 +1329,7 @@
 ## [2026-12-23] ingest | M4 implementation status
 - Disposition: Update
 - Raw: raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md
+
+## [2026-12-23] ingest | M4 implementation status
+- Disposition: Update
+- Raw: raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md

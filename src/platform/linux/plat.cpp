@@ -160,33 +160,46 @@ void pl_cpu_model(Plat& p, char* out, size_t n) {
     fclose(f);
 }
 
+// By PLK_*: none, Esc, up, down, left, right, h, fire, retry.
+static const u16 k_codes[PLK_RETRY + 1] = {
+    KEY_RAW_NONE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,
+    SDL_SCANCODE_RIGHT, SDL_SCANCODE_H, SDL_SCANCODE_SPACE, SDL_SCANCODE_R
+};
+
+u16 pl_key_code(u8 plk) { return plk <= PLK_RETRY ? k_codes[plk] : KEY_RAW_NONE; }
+
+void pl_key_name(Plat& p, u16 raw, char* out, size_t n) {
+    (void)p;
+    const char* s = raw < SDL_NUM_SCANCODES ? SDL_GetScancodeName((SDL_Scancode)raw) : "";
+    if (!s[0]) { snprintf(out, n, "KEY %02X", raw); return; }
+    const char* pre = "";
+    if (strncmp(s, "Left ", 5) == 0) { pre = "L "; s += 5; }
+    else if (strncmp(s, "Right ", 6) == 0) { pre = "R "; s += 6; }
+    else if (strncmp(s, "Keypad ", 7) == 0) { pre = "NUM "; s += 7; }
+    snprintf(out, n, "%s%s", pre, s);
+    for (char* c = out; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+}
+
 u32 pl_poll_events(Plat& p, EventSink* sink) {
     u32 n = 0;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
         u8 kind = 0, a = 0;
-        u16 b = 0;
+        u16 b = 0, raw = KEY_RAW_NONE;
         if (e.type == SDL_QUIT) { p.quit = true; kind = 1; }
         else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
-            // M3o D191: map the menu keys' SDL scancodes to PLK_* (platform.h);
-            // every other key carries PLK_NONE so the payload is uniform.
+            // M3o D191: the menu keys' SDL scancodes map to PLK_* (platform.h); every
+            // other key carries PLK_NONE. M4h D261: auto-repeat is not a press.
+            if (e.key.repeat) continue;
+            raw = (u16)e.key.keysym.scancode;
             u8 plk = PLK_NONE;
-            switch (e.key.keysym.scancode) {
-            case SDL_SCANCODE_ESCAPE: plk = PLK_ESC; break;
-            case SDL_SCANCODE_UP: plk = PLK_UP; break;
-            case SDL_SCANCODE_DOWN: plk = PLK_DOWN; break;
-            case SDL_SCANCODE_LEFT: plk = PLK_LEFT; break;
-            case SDL_SCANCODE_RIGHT: plk = PLK_RIGHT; break;
-            case SDL_SCANCODE_H: plk = PLK_H; break;   // M4d: toggle hub menu
-            case SDL_SCANCODE_SPACE: plk = PLK_FIRE; break;   // M3w D234
-            case SDL_SCANCODE_R: plk = PLK_RETRY; break;   // M3x D238
-            default: break;
-            }
+            for (u8 k = PLK_ESC; k <= PLK_RETRY; k++) if (k_codes[k] == raw) plk = k;
             kind = 1; a = plk; b = (u16)(e.type == SDL_KEYDOWN);
         } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             kind = 2; a = (u8)e.button.button; b = (u16)(e.type == SDL_MOUSEBUTTONDOWN);
+            if (b) { p.mouse_x = e.button.x; p.mouse_y = e.button.y; }
         }
-        if (kind && sink && sink_push(sink, kind, a, b)) n++;
+        if (kind && sink && sink_push(sink, kind, a, b, raw)) n++;
     }
     return n;
 }
@@ -296,8 +309,16 @@ u32 pl_wsi_instance_extensions(Plat& p, const char** names, u32 max) {
 
 bool pl_wsi_create_surface(Plat& p, VkInstance inst, VkSurfaceKHR* out) {
     if (!p.win || !out) return false;
+    // M4g D255: the desktop's own size, no mode change; refused, it stays a window.
+    SDL_Window* w = (SDL_Window*)p.win;
+    p.full = SDL_SetWindowFullscreen(w, p.want_full ? (u32)SDL_WINDOW_FULLSCREEN_DESKTOP : 0u) == 0 && p.want_full;
     return SDL_Vulkan_CreateSurface((SDL_Window*)p.win, inst, out) == SDL_TRUE;
 }
+
+void pl_wsi_want_full(Plat& p, bool full) { p.want_full = full; }
+bool pl_wsi_full(Plat& p) { return p.full; }
+void pl_pointer(Plat& p, bool show) { (void)p; SDL_ShowCursor(show ? SDL_ENABLE : SDL_DISABLE); }
+void pl_mouse(Plat& p, i32* x, i32* y) { *x = p.mouse_x; *y = p.mouse_y; }
 
 void pl_wsi_extent(Plat& p, u32* w, u32* h) {
     int dw = 320, dh = 256;

@@ -118,7 +118,18 @@ static void parse_checks() {
         want.fog = c.fog;
         want.points = c.points;
         want.res = c.res;
+        want.full = 1;
         check(std::memcmp(&s, &want, sizeof s) == 0, what);
+    }
+    // M4g D255: the display setting; full screen is the default.
+    check(settings_default().full == 1, "D255: full screen is the default");
+    {
+        Settings d = settings_default();
+        check(settings_parse(&d, "Kitty/Display", " window\n") && d.full == 0, "D255: WINDOW");
+        check(!settings_parse(&d, "Kitty/Display", "WINDOWED") && d.full == 0, "D255: WINDOWED is refused");
+        check(!settings_parse(&d, "Kitty/Display", "") && d.full == 0, "D255: an empty value is refused");
+        check(settings_parse(&d, "Kitty/Display", "Screen") && d.full == 1, "D255: SCREEN");
+        check(d.fog == 1 && d.points == 4 && d.res == SET_RES_FULL, "D255: the other fields stay");
     }
     // A null pointer is refused, not a crash.
     Settings s = settings_default();

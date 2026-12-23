@@ -32,6 +32,10 @@ void settings_load(Settings&, Plat&);
 // leaves s unchanged and logs settings_bad; a refused write logs
 // env_write_failed (the cached s still follows the menu's choice).
 void settings_set(Settings&, Plat&, const char* key, const char* value);
+struct KeySet;
+void keys_default(KeySet&);          // M4h D261: Kitty/Keys
+void keys_load(KeySet&, Plat&);
+void keys_save(const KeySet&, Plat&);
 
 // M3p: the disk mini-game system (disk/).
 // DiskHeader, Disk, BoingState are defined in disk.h (included above).

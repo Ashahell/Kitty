@@ -6,7 +6,7 @@
 // no libm, so t-menu links it with font.o and settings.o alone.
 //
 // Keys arrive as the platform's PLK_* codes (platform.h): ESC toggles the
-// menu (default closed), UP/DOWN move the selection over the three rows, and
+// menu (default closed), UP/DOWN move the selection over the page's rows, and
 // LEFT/RIGHT cycle the selected setting through settings_cycle. A setting
 // change returns the field so the caller can write it through settings_set
 // (settings_env.cpp); this module never touches the platform itself.
@@ -44,22 +44,58 @@ struct UiFrame {
     u32 nquad;
 };
 
-// Menu state: open (0/1) and the selected row 0..2 (SET_FOG..SET_RES).
+// M4h D263: the menu's pages. MAIN lists what the game can do (LOAD and NEW only while
+// a chapter with saves plays); ESC on any other page leads back to it.
+enum MenuPage : u8 { MENU_MAIN = 0, MENU_LOAD, MENU_NEW, MENU_ERASE, MENU_KEYS, MENU_SETTINGS };
+enum MenuEntry : u8 { MENU_CONTINUE = 0, MENU_LOAD_GAME, MENU_NEW_GAME, MENU_CONTROLS, MENU_SETTINGS_ROW,
+                     MENU_QUIT, MENU_ITEMS };
+constexpr u8 MENU_ROWS_MAX = KEY_COUNT + 2;
+
+// What the menu asks the game to do; the game does it and sets act back to MENU_DO_NONE.
+// LOAD and NEW name the game (0..2) in arg. MENU_DO_KEYS puts the default keys back.
+enum MenuAct : u8 { MENU_DO_NONE = 0, MENU_DO_LOAD, MENU_DO_NEW, MENU_DO_KEYS };
+enum MenuGame : u8 { MENU_GAME_EMPTY = 0, MENU_GAME_USED, MENU_GAME_BAD };
+
 struct MenuState {
-    u8 open;
-    u8 sel;
-    u8 pad[2];
+    u8 open;            // 0/1
+    u8 page;            // MenuPage
+    u8 sel;             // the selected row of the page
+    u8 quit;            // set by QUIT GAME (M4g D256: a full screen has no close gadget)
+    u8 act, arg;        // MenuAct
+    u8 wait;            // MENU_KEYS: 1 waits for the release, 2 for the key to use
+    // Shown only; the game fills them in when the menu opens.
+    u8 saves;           // 1: a chapter with saves plays
+    u8 game;            // the game being played, 0..2
+    u8 state[3];        // MenuGame
+    u8 won[3], rooms;   // rooms won in each game, of the chapter's
+    char chapter[4];
+    char key[KEY_COUNT][10];
 };
 
-// The default state: closed, row 0 selected.
+// The default state: closed, on MAIN, row 0 selected, no saves.
 void menu_init(MenuState* m);
 
-// Feed one PLK_* key. ESC toggles the menu (opening resets the selection to
-// row 0); while open UP/DOWN move the selection with wrap-around and
-// LEFT/RIGHT cycle the selected setting. Returns true only when the key
-// changed a setting, storing its field (SET_FOG..SET_RES) in *field when
-// field is non-null. A closed menu ignores every key but ESC.
+// The number of rows of the current page, and MAIN's item in a row.
+u32 menu_rows(const MenuState& m);
+u8 menu_item(const MenuState& m, u32 row);
+
+// Feed one PLK_* key. ESC opens the menu on MAIN's row 0, leads back from another page,
+// and closes it from MAIN; UP/DOWN move the selection with wrap-around; FIRE does the
+// row; on SETTINGS LEFT/RIGHT cycle the row, and FIRE does what RIGHT does. Returns true
+// only when the key changed a setting, storing its field (a SetField) in *field when
+// field is non-null. A closed menu ignores every key but ESC. While wait is set only
+// ESC counts, and ends it.
 bool menu_key(MenuState& m, Settings& s, u8 plk, u8* field);
+
+// M4h D261: a key event while wait is set. The first press after the release that ends
+// the choosing press gives the selected action that key; Esc (code esc) keeps the old
+// one. Returns true when *k changed.
+bool menu_raw(MenuState& m, KeySet* k, u16 raw, bool down, u16 esc);
+
+// M4g D258: the left mouse button at (x, y) on the 320x256 grid. On a row it selects
+// the row and then does what FIRE does; the return and *field are menu_key's. Anywhere
+// else, or with the menu closed: nothing. While wait is set it ends that.
+bool menu_click(MenuState& m, Settings& s, float x, float y, u8* field);
 
 // Build the open menu's read-only frame from the current selection and
 // settings. The caller renders it only when m.open is set; a closed menu
@@ -70,3 +106,8 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out);
 // M3z (D246): add the requester dialog to a frame that holds rects only.
 constexpr u32 REQ_QUADS = 32;
 void requester_frame(u32 sel, UiFrame* out);
+
+// M4g (D259): "ESC: MENU" on a small panel at the bottom, added to a frame that
+// holds rects only. False, and nothing added, when it does not fit.
+constexpr u32 HINT_QUADS = 9;             // the panel and 8 glyphs, no quad for the space
+bool hint_frame(UiFrame* out);

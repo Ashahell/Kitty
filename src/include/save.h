@@ -36,6 +36,12 @@ bool sv_path(char* out, u32 cap, const char* root, const char* rel);
 
 // Both use only the platform file calls. D113: sv_save creates Saves, then
 // Saves/Kitty, then Saves/Kitty/v1 with pl_make_dir and refuses if one fails;
-// it never creates root. sv_load creates nothing.
-bool sv_save(Plat&, const char* root, const Progress&);
-bool sv_load(Plat&, const char* root, Progress*, SvError*);
+// it never creates root. sv_load creates nothing. M4h D262: three games. Game 0 is the
+// one above; games 1 and 2 have a drawer of their own, Saves/Kitty2 and Saves/Kitty3.
+constexpr u32 SV_GAMES = 3;
+bool sv_save(Plat&, const char* root, const Progress&, u32 game = 0);
+bool sv_load(Plat&, const char* root, Progress*, SvError*, u32 game = 0);
+
+// The game played last: the one digit 1..3 in Saves/current. Anything else is game 0.
+u32  sv_current(Plat&, const char* root);
+bool sv_set_current(Plat&, const char* root, u32 game);

@@ -293,10 +293,10 @@ static void ghost_replay(const char* room, const char* log) {
 // session_init and session_load_room, has the hash of a fresh one.
 static void test_retry() {
     bool down = false;
-    PlatEvent press = { PEV_KEY, PLK_RETRY, 1, 0 };
-    PlatEvent release = { PEV_KEY, PLK_RETRY, 0, 0 };
-    PlatEvent up = { PEV_KEY, PLK_UP, 1, 0 };
-    PlatEvent dir = { PEV_DIR, DIR_E, 1, 0 };
+    PlatEvent press = { PEV_KEY, PLK_RETRY, 1, 0, KEY_RAW_NONE };
+    PlatEvent release = { PEV_KEY, PLK_RETRY, 0, 0, KEY_RAW_NONE };
+    PlatEvent up = { PEV_KEY, PLK_UP, 1, 0, KEY_RAW_NONE };
+    PlatEvent dir = { PEV_DIR, DIR_E, 1, 0, KEY_RAW_NONE };
     check(room_retry(&press, 1, &down), "the first press counts");
     check(!room_retry(&press, 1, &down), "a repeated press does not");
     check(!room_retry(&release, 1, &down), "the release does not");
@@ -330,7 +330,7 @@ static void test_retry() {
     // play: hold Right for a few ticks — Kitty moves
     EventSink ks;
     std::memset(&ks, 0, sizeof ks);
-    PlatEvent right = { PEV_KEY, PLK_RIGHT, 1, 0 };
+    PlatEvent right = { PEV_KEY, PLK_RIGHT, 1, 0, KEY_RAW_NONE };
     room_keys(&right, 1, &ks);
     PlatEvents pe;
     pe.sink = &ks;
@@ -549,7 +549,7 @@ static void test_borders() {
 static void key_case(u8 plk, u32 bit, bool down, bool is_fire) {
     EventSink ks;
     std::memset(&ks, 0, sizeof ks);
-    PlatEvent e = { PEV_KEY, plk, (u16)(down ? 1 : 0), 0 };
+    PlatEvent e = { PEV_KEY, plk, (u16)(down ? 1 : 0), 0, KEY_RAW_NONE };
     room_keys(&e, 1, &ks);
     char what[96];
     std::snprintf(what, sizeof what, "key %u %s makes one event", (unsigned)plk,
@@ -570,7 +570,7 @@ static void key_case(u8 plk, u32 bit, bool down, bool is_fire) {
 static void drop_case(u8 kind, u8 a, u16 b) {
     EventSink ks;
     std::memset(&ks, 0, sizeof ks);
-    PlatEvent e = { kind, a, b, 0 };
+    PlatEvent e = { kind, a, b, 0, KEY_RAW_NONE };
     room_keys(&e, 1, &ks);
     check(ks.head == ks.tail, "an unmapped event is dropped");
 }
@@ -606,7 +606,7 @@ static void test_keys() {
     u32 x0 = s.world.player.cell_x;
     EventSink ks;
     std::memset(&ks, 0, sizeof ks);
-    PlatEvent right = { PEV_KEY, PLK_RIGHT, 1, 0 };
+    PlatEvent right = { PEV_KEY, PLK_RIGHT, 1, 0, KEY_RAW_NONE };
     room_keys(&right, 1, &ks);
     PlatEvents pe;
     pe.sink = &ks;
@@ -808,9 +808,9 @@ static void test_chapter_flags() {
 // --- room_press (D250): room_retry's rule for any key -------------------------
 static void test_room_press() {
     bool down = false;
-    PlatEvent fire_press = { PEV_KEY, PLK_FIRE, 1, 0 };
-    PlatEvent fire_release = { PEV_KEY, PLK_FIRE, 0, 0 };
-    PlatEvent retry_press = { PEV_KEY, PLK_RETRY, 1, 0 };
+    PlatEvent fire_press = { PEV_KEY, PLK_FIRE, 1, 0, KEY_RAW_NONE };
+    PlatEvent fire_release = { PEV_KEY, PLK_FIRE, 0, 0, KEY_RAW_NONE };
+    PlatEvent retry_press = { PEV_KEY, PLK_RETRY, 1, 0, KEY_RAW_NONE };
     check(room_press(&fire_press, 1, PLK_FIRE, &down), "a press counts");
     check(down, "the press sets down");
     check(!room_press(&fire_press, 1, PLK_FIRE, &down), "a held key's repeat does not");

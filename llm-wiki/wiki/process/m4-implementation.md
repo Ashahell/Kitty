@@ -1,7 +1,7 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23; M4f run, review and commit, 2026-12-23
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md); [M4f run, review and commit](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md)
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23; M4f run, review and commit, 2026-12-23; Full screen and main menu, 2026-12-23
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md); [M4f run, review and commit](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md); [Full screen and main menu](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md)
 > Updated: 2026-12-23
 
 ## Overview
@@ -245,6 +245,25 @@ for the first time.
 - **Prototype:** all 10 gates pass; the round's gate fails on `main` and on three broken copies.
 - **Landed** ([review](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md)): nothing to fix, all
   10 gates pass, and Chapter 1 resumed correctly after room 5 and after room 9.
+
+## M4g and M4h — full screen and the main menu (landed 2026-12-23)
+
+Built in the session, on the owner's decisions of 2026-12-23
+([record](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md)).
+
+- **D255 to D257:** full screen is the default: one borderless screen for the whole game, with a window as
+  an option or fallback. The design's one Screen per room, title bar and depth gadget are not built. A
+  run ends only when the player quits, and a game that is behind skips pictures, not ticks.
+- **D258 to D260:** the menu takes the mouse (the right button opens it), the pointer is hidden during play,
+  "ESC: MENU" shows for a room's first four seconds, and Kathy sits behind the menu in the era's style.
+- **D261:** up, down, left, right, fire and restart can be changed; the menu itself always takes the arrows,
+  Space and Esc.
+- **D262:** three saved games, saved automatically; M4f's saves are slot 1.
+- **D263:** Continue, Load game, New game, Controls, Settings, Quit game. Load and New need a chapter.
+- **On the Dell:** all of it works. The default look runs at 34 fps in a window and 32 full screen, the L4 look at
+  19 and 12. In one run the menu opened and closed twice too often; it did not happen again.
+- **Open:** the hidden pointer is not confirmed by eye; saving to the hard disk, a damaged save and a
+  physical keyboard are untested on AROS; a joystick cannot open the menu.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

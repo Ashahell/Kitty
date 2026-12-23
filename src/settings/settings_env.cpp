@@ -22,14 +22,15 @@
 #include "rt_fmt.h"
 #include "settings.h"
 
-// The three keys settings_parse accepts, in the order they are read. Spelled
+// The keys settings_parse accepts, in the order they are read. Spelled
 // out here as well because settings.cpp's own table is private to it: this is
 // the reader, that is the parser.
-static const char* const k_keys[3] = { "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution" };
+static const char* const k_keys[SET_COUNT] = { "Kitty/Fog", "Kitty/PointLights", "Kitty/Resolution",
+                                               "Kitty/Display" };
 
 void settings_load(Settings& s, Plat& p) {
     s = settings_default();
-    for (u32 i = 0; i < 3u; i++) {
+    for (u32 i = 0; i < (u32)SET_COUNT; i++) {
         char v[64];
         pl_env_get(p, k_keys[i], v, sizeof v);
         if (!v[0]) continue;                      // missing key: the default, silently (§4.15 E)
@@ -58,5 +59,28 @@ void settings_set(Settings& s, Plat& p, const char* key, const char* value) {
     } else {
         rt_fmt(line, sizeof line, "env_write_failed key=%s", k);
     }
+    pl_log(p, line);
+}
+
+// M4h D261: the key table's variable, read and written like the settings.
+void keys_default(KeySet& k) {
+    for (u8 i = 0; i < KEY_COUNT; i++) k.raw[i] = pl_key_code(keys_plk(i));
+}
+
+void keys_load(KeySet& k, Plat& p) {
+    keys_default(k);
+    char v[64];
+    pl_env_get(p, "Kitty/Keys", v, sizeof v);
+    if (!v[0] || keys_parse(&k, v, pl_key_code(PLK_ESC))) return;
+    char line[128];
+    rt_fmt(line, sizeof line, "settings_bad key=Kitty/Keys value=%s", v);
+    pl_log(p, line);
+}
+
+void keys_save(const KeySet& k, Plat& p) {
+    char v[KEYS_TEXT], line[96];
+    keys_format(k, v);
+    if (pl_env_set(p, "Kitty/Keys", v)) rt_fmt(line, sizeof line, "settings_set key=Kitty/Keys value=%s", v);
+    else rt_fmt(line, sizeof line, "env_write_failed key=Kitty/Keys");
     pl_log(p, line);
 }

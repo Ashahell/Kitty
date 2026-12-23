@@ -174,6 +174,7 @@ static void find_queue(RendCtx& r, bool present) {
 
 static void create_swapchain(RendCtx& r) {
     if (!r.windowed || !r.surf) return;
+    if (r.plat) pl_wsi_extent(*r.plat, &r.area_w, &r.area_h);
     rv_chk(r, "vkDeviceWaitIdle", r.api.DeviceWaitIdle(r.dev));
     for (u32 i = 0; i < r.sc_n; i++) {
         if (r.render_sem[i]) r.api.DestroySemaphore(r.dev, r.render_sem[i], 0);
@@ -277,6 +278,24 @@ static void create_swapchain(RendCtx& r) {
 }
 
 void r_recreate_swapchain(RendCtx& r) { create_swapchain(r); }
+
+void r_display(RendCtx& r, bool full) {
+    Plat* p = r_plat();
+    if (!r.windowed || !p) return;
+    rv_chk(r, "vkDeviceWaitIdle", r.api.DeviceWaitIdle(r.dev));
+    if (r.sc) { r.api.DestroySwapchainKHR(r.dev, r.sc, 0); r.sc = 0; }
+    pl_wsi_destroy_surface(*p, r.inst, r.surf);
+    r.surf = 0;
+    pl_wsi_want_full(*p, full);
+    if (!pl_wsi_create_surface(*p, r.inst, &r.surf)) {
+        rv_die("src/render/render_init.cpp", __LINE__, "window surface creation failed");
+    }
+    VkBool32 sup = VK_FALSE;
+    rv_chk(r, "vkGetPhysicalDeviceSurfaceSupportKHR",
+           r.api.GetPhysicalDeviceSurfaceSupportKHR(r.phys, r.qfam, r.surf, &sup));
+    if (!sup) rv_die("src/render/render_init.cpp", __LINE__, "queue cannot present to the display");
+    create_swapchain(r);
+}
 
 static void create_render_pass(RendCtx& r, u32 w, u32 h) {
     VkAttachmentDescription att[2];
@@ -898,7 +917,16 @@ void rv_splash_binding(RendCtx& r, VkImageView view) {
 
 bool r_splash_upload(RendCtx& r, const u8* rgba, u32 w, u32 h) {
     if (!rgba || w == 0 || h == 0 || w > 640u || h > 512u) return false;
-    if (r.splash_img) return false;   // one splash per run
+    if (r.splash_img) {   // M4g D260: the menu's background replaces the boot splash
+        rv_chk(r, "vkDeviceWaitIdle", r.api.DeviceWaitIdle(r.dev));
+        if (r.splash_bound) rv_splash_binding(r, r.tex_view);
+        r.splash_bound = false;
+        if (r.splash_view) r.api.DestroyImageView(r.dev, r.splash_view, 0);
+        rv_destroy_image(r, r.splash_img, r.splash_mem);
+        r.splash_view = 0;
+        r.splash_img = 0;
+        r.splash_mem = 0;
+    }
     r.splash_w = w;
     r.splash_h = h;
     rv_image(r, VK_FORMAT_R8G8B8A8_UNORM, w, h,
@@ -1559,9 +1587,10 @@ static void setup_resources(RendCtx* r) {
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->umem, 0, VK_WHOLE_SIZE, 0, &r->umap));
     r->vcap = 20000;
     r->icap = 65536;
-    rv_buffer(*r, (VkDeviceSize)r->vcap * 36, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &r->vbuf, &r->vmem,
+    // Four vertices and six indices more than the caps: r_splash_draw's quad.
+    rv_buffer(*r, (VkDeviceSize)(r->vcap + 4u) * 36, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &r->vbuf, &r->vmem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-    rv_buffer(*r, (VkDeviceSize)r->icap * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &r->ibuf, &r->imem,
+    rv_buffer(*r, (VkDeviceSize)(r->icap + 6u) * 2, VK_BUFFER_USAGE_INDEX_BUFFER_BIT, &r->ibuf, &r->imem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_buffer(*r, (VkDeviceSize)r->look.w * r->look.h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r->rbuf, &r->rmem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);

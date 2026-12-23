@@ -8,17 +8,21 @@ using i16 = int16_t;
 using Alloc = void*(*)(size_t);     // AllocVec-backed on AROS, malloc-backed on Linux
 struct Buf;                         // file read buffer; defined in §3.2
 struct Plat;                        // opaque, initialized explicitly in main
-struct PlatEvent { u8 kind; u8 a; u16 b; u32 tick; };
+// M4h D261: raw is a key event's own code (an SDL scancode, or an Intuition rawkey
+// code), or KEY_RAW_NONE; the player's key table (settings.h) reads it.
+constexpr u16 KEY_RAW_NONE = 0xFFFF;
+struct PlatEvent { u8 kind; u8 a; u16 b; u32 tick; u16 raw; };
 struct EventSink { PlatEvent ev[64]; u32 head, tail; };
 // Indices run free (u32, wrapping); the slot is index % 64, as in_poll reads
 // it. Full at 64 unread events: the push is refused, never written past.
-inline bool sink_push(EventSink* s, u8 kind, u8 a, u16 b) {
+inline bool sink_push(EventSink* s, u8 kind, u8 a, u16 b, u16 raw = KEY_RAW_NONE) {
     if (s->head - s->tail >= 64u) return false;
     PlatEvent& e = s->ev[s->head % 64u];
     e.kind = kind;
     e.a = a;
     e.b = b;
     e.tick = 0;
+    e.raw = raw;
     s->head++;
     return true;
 }
@@ -55,5 +59,9 @@ void pl_env_get(Plat&, const char* key, char* v, size_t n);
 // mapped name; AROS: SetVar with GVF_GLOBAL_ONLY|GVF_SAVE_VAR, which mirrors
 // it into ENVARC:). True on success; a refused write logs nothing here.
 bool pl_env_set(Plat&, const char* key, const char* value);
+// M4h D261: the raw code of a PLK_* key's default place, and a key's name in capitals
+// (at most n - 1 bytes; "KEY 7F" for a key without one).
+u16  pl_key_code(u8 plk);
+void pl_key_name(Plat&, u16 raw, char* out, size_t n);
 void pl_log(Plat&, const char* line);
 void pl_shutdown(Plat&, int code);

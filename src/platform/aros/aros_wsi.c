@@ -67,6 +67,7 @@ static const char* aros_wsi_default_title = "CopperForge";
 struct ArosWsiSlot {
     VkSurfaceKHR surface;
     struct Window* win;
+    struct Screen* scr;      /* our own screen (M4g D255), or NULL in a window */
     int closing;
 };
 static struct ArosWsiSlot aros_wsi_slots[AROS_WSI_MAX_SURFACES];
@@ -79,16 +80,52 @@ static struct Window* window_of(VkSurfaceKHR surface) {
     return NULL;
 }
 
+struct Window* cf_aros_window(VkSurfaceKHR surf) { return window_of(surf); }
+
+/* M4g D255: our own screen in Workbench's mode, and a borderless backdrop window
+ * over all of it. The way AROS's own programs do it: SA_LikeWorkbench with
+ * WA_CustomScreen (developer/debug/test/cgxvideo/vlayerplay.c:218, :268) and the
+ * window flags of developer/debug/test/gl/glcustomscreen.c:83. No WA_Title: a
+ * title would bring a title bar. Left Amiga+M still goes to the next screen. */
+static struct Window* open_full(const char* title, struct Screen** out) {
+    struct Window* win;
+    struct Screen* scr = OpenScreenTags(NULL,
+        SA_LikeWorkbench, TRUE,
+        SA_Title, (IPTR)title,
+        SA_ShowTitle, FALSE,
+        SA_Quiet, TRUE,
+        TAG_DONE);
+    if (!scr) return NULL;
+    win = OpenWindowTags(NULL,
+        WA_CustomScreen, (IPTR)scr,
+        WA_Left, 0, WA_Top, 0,
+        WA_Width, scr->Width,
+        WA_Height, scr->Height,
+        WA_Flags, WFLG_ACTIVATE | WFLG_BACKDROP | WFLG_BORDERLESS | WFLG_RMBTRAP |
+                  WFLG_NOCAREREFRESH,
+        WA_IDCMP, IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS,
+        TAG_DONE);
+    if (!win) { CloseScreen(scr); return NULL; }
+    *out = scr;
+    return win;
+}
+
+static void close_display(struct Window* win, struct Screen* scr) {
+    CloseWindow(win);
+    if (scr) CloseScreen(scr);
+}
+
 VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
-                                unsigned w, unsigned h, const char* title,
+                                unsigned* w, unsigned* h, int* full, const char* title,
                                 VkSurfaceKHR* out) {
     VkAROSSurfaceCreateInfoAROS sci;
-    struct Window* win;
+    struct Window* win = NULL;
+    struct Screen* scr = NULL;
     VkResult r;
     int slot;
     PFN_vkCreateAROSSurfaceAROS create;
 
-    if (!gipa || !inst || !out) return VK_ERROR_INITIALIZATION_FAILED;
+    if (!gipa || !inst || !out || !w || !h || !full) return VK_ERROR_INITIALIZATION_FAILED;
     for (slot = 0; slot < AROS_WSI_MAX_SURFACES && aros_wsi_slots[slot].win; slot++)
         ;
     if (slot == AROS_WSI_MAX_SURFACES) return VK_ERROR_OUT_OF_HOST_MEMORY;
@@ -105,14 +142,21 @@ VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
     if (!IntuitionBase) {
         return VK_ERROR_INITIALIZATION_FAILED;
     }
-    win = OpenWindowTags(NULL,
+    if (!title || !*title) title = aros_wsi_default_title;
+    if (*full) {
+        win = open_full(title, &scr);
+        if (win) { *w = (unsigned)win->Width; *h = (unsigned)win->Height; }
+        else *full = 0;
+    }
+    if (!win) win = OpenWindowTags(NULL,
         WA_Left, 10, WA_Top, 10,
-        WA_InnerWidth, w ? (IPTR)w : 640,
-        WA_InnerHeight, h ? (IPTR)h : 480,
-        WA_Title, (IPTR)((title && *title) ? title : aros_wsi_default_title),
+        WA_InnerWidth, *w ? (IPTR)*w : 640,
+        WA_InnerHeight, *h ? (IPTR)*h : 480,
+        WA_Title, (IPTR)title,
         WA_Flags, WFLG_CLOSEGADGET | WFLG_DRAGBAR | WFLG_DEPTHGADGET |
-                  WFLG_ACTIVATE | WFLG_GIMMEZEROZERO | WFLG_NOCAREREFRESH,
-        WA_IDCMP, IDCMP_CLOSEWINDOW | IDCMP_RAWKEY,
+                  WFLG_ACTIVATE | WFLG_GIMMEZEROZERO | WFLG_NOCAREREFRESH |
+                  WFLG_RMBTRAP,
+        WA_IDCMP, IDCMP_CLOSEWINDOW | IDCMP_RAWKEY | IDCMP_MOUSEBUTTONS,
         TAG_DONE);
     if (!win) return VK_ERROR_INITIALIZATION_FAILED;
 
@@ -120,16 +164,18 @@ VkResult cf_aros_create_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
     sci.sType = VK_STRUCTURE_TYPE_AROS_SURFACE_CREATE_INFO_AROS;
     sci.window = win;
     create = (PFN_vkCreateAROSSurfaceAROS)gipa(inst, "vkCreateAROSSurfaceAROS");
-    if (!create) { CloseWindow(win); return VK_ERROR_EXTENSION_NOT_PRESENT; }
+    if (!create) { close_display(win, scr); return VK_ERROR_EXTENSION_NOT_PRESENT; }
     r = create(inst, &sci, NULL, out);
-    if (r != VK_SUCCESS) { CloseWindow(win); return r; }
+    if (r != VK_SUCCESS) { close_display(win, scr); return r; }
     aros_wsi_slots[slot].surface = *out;
     aros_wsi_slots[slot].win = win;
+    aros_wsi_slots[slot].scr = scr;
     aros_wsi_slots[slot].closing = 0;
     return VK_SUCCESS;
 }
 
-int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned* nkeys) {
+int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned* nkeys,
+                 int* mx, int* my) {
     struct Window* win = window_of(surf);
     struct IntuiMessage* msg;
     int i;
@@ -145,11 +191,20 @@ int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned
              * sees ESC/arrows. Low 7 bits are the rawkey code (rawkeycodes.h);
              * IECODE_UP_PREFIX marks a release, carried as bit 0x100 so the
              * platform layer maps both to PLK_* without the Intuition header. */
-            if (keys && n < max) {
+            if (keys && n < max && !(msg->Qualifier & IEQUALIFIER_REPEAT)) {   /* M4h D261 */
                 unsigned short k = (unsigned short)(msg->Code & 0x7Fu);
                 if (msg->Code & IECODE_UP_PREFIX) k |= 0x100u;
                 keys[n++] = k;
             }
+        } else if (msg->Class == IDCMP_MOUSEBUTTONS) {
+            /* The message counts from the window's corner, borders included. */
+            unsigned short k = (unsigned short)(msg->Code & 0x7Fu);
+            if (msg->Code & IECODE_UP_PREFIX) k |= 0x100u;
+            else {
+                if (mx) *mx = msg->MouseX - win->BorderLeft;
+                if (my) *my = msg->MouseY - win->BorderTop;
+            }
+            if (keys && n < max) keys[n++] = k;
         }
         ReplyMsg((struct Message*)msg);
     }
@@ -163,6 +218,16 @@ int cf_aros_poll(VkSurfaceKHR surf, unsigned short* keys, unsigned max, unsigned
     return 1;
 }
 
+/* A blank image, as rom/dosboot/bootscreen.c:129 does: position words, one empty
+ * row, end words. */
+void cf_aros_pointer(VkSurfaceKHR surf, int show) {
+    static const UWORD blank[6] = { 0, 0, 0, 0, 0, 0 };
+    struct Window* win = window_of(surf);
+    if (!win) return;
+    if (show) ClearPointer(win);
+    else SetPointer(win, (UWORD*)blank, 1, 16, 0, 0);
+}
+
 VkResult cf_aros_destroy_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst,
                                  VkSurfaceKHR surf) {
     PFN_vkDestroySurfaceKHR d;
@@ -173,8 +238,9 @@ VkResult cf_aros_destroy_surface(PFN_vkGetInstanceProcAddr gipa, VkInstance inst
     d(inst, surf, NULL);               /* vkDestroySurfaceKHR returns void */
     for (i = 0; i < AROS_WSI_MAX_SURFACES; i++)
         if (aros_wsi_slots[i].win && aros_wsi_slots[i].surface == surf) {
-            CloseWindow(aros_wsi_slots[i].win);
+            close_display(aros_wsi_slots[i].win, aros_wsi_slots[i].scr);
             aros_wsi_slots[i].win = NULL;
+            aros_wsi_slots[i].scr = NULL;
             aros_wsi_slots[i].surface = 0;
             aros_wsi_slots[i].closing = 0;
         }

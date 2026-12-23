@@ -78,12 +78,12 @@ struct ManEntry { int level; unsigned w, h; unsigned long ncol, bytes; uint64_t 
 // ---------------------------------------------------------------------------
 // D205 + D206: the four committed assets decode to what the manifest lists
 // ---------------------------------------------------------------------------
-static void asset_checks() {
+static void asset_checks(const char* dir) {
     ManEntry man[4];
     int nman = 0;
     char line[256];
-    std::FILE* mf = std::fopen("data/splash/manifest.txt", "r");
-    check(mf != 0, "D209: data/splash/manifest.txt reads");
+    std::FILE* mf = (std::snprintf(line, sizeof line, "data/%s/manifest.txt", dir), std::fopen(line, "r"));
+    check(mf != 0, "D209: the manifest reads");
     if (mf) {
         while (std::fgets(line, (int)sizeof line, mf) && nman < 4) {
             unsigned w = 0, h = 0, ncol = 0;
@@ -107,7 +107,7 @@ static void asset_checks() {
     for (int i = 0; i < nman; i++) {
         const ManEntry& m = man[i];
         char path[64];
-        std::snprintf(path, sizeof path, "data/splash/l%d.ksplash", m.level);
+        std::snprintf(path, sizeof path, "data/%s/l%d.ksplash", dir, m.level);
         size_t n = 0;
         bool got = read_file(path, g_data, sizeof g_data, &n);
         check(got, "D209: the asset reads");
@@ -125,7 +125,7 @@ static void asset_checks() {
 
         uint64_t h = splash_fnv1a64(g_out, cap);
         check(h == m.fnv, "D209: the decoded image hashes to the manifest's fnv1a64=");
-        std::printf("HASH splash.l%d %016llx\n", m.level, (unsigned long long)h);
+        std::printf("HASH %s.l%d %016llx\n", dir, m.level, (unsigned long long)h);
 
         // Decoding twice gives identical bytes.
         std::memcpy(g_ref, g_out, cap);
@@ -228,7 +228,8 @@ static void malformed_checks() {
 }
 
 int main() {
-    asset_checks();
+    asset_checks("splash");
+    asset_checks("menu");   // M4g D260: the menu's backgrounds
     truncation_checks();
     malformed_checks();
 

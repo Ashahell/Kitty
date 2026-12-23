@@ -121,6 +121,7 @@ struct RendCtx {
     char driver_info[256];
     VkPhysicalDeviceMemoryProperties memprops;
     VkSurfaceKHR surf;
+    u32 area_w, area_h;      // M4g D255: pl_wsi_extent when the swapchain was made
 
     VkSwapchainKHR sc;
     u32 sc_n;
@@ -165,6 +166,7 @@ struct RendCtx {
     VkImageView splash_view;
     u32 splash_w, splash_h;
     bool splash_bound;
+    bool splash_want;       // M4g D260: r_begin makes splash_bound follow this
 
     VkShaderModule vs;
     // M3i D162: fs[0..3] are the five base textures (FS_flat, FS_tex, FS_dither,
