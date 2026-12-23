@@ -1368,3 +1368,7 @@
 - Raw: raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md
 - Updated: Art bible
 - Updated: M4 implementation status
+
+## [2026-12-24] ingest | M4 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-23-m4k-era-prompt.md
