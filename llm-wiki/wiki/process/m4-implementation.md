@@ -1,7 +1,7 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md)
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23; M4f run, review and commit, 2026-12-23
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md); [M4f run, review and commit](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md)
 > Updated: 2026-12-23
 
 ## Overview
@@ -229,9 +229,9 @@ Dispatched on the local `basalt/qwen4`, pinned to `cd57cea`, host only
 - **Landed** ([review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md)): two review
   fixes (a room file that goes away during play; parser line numbers). All 10 gates pass, and all twelve
   ch1 rooms were played in one go with injected keys. Not tested: a physical keyboard, and AROS.
-- **Not built yet:** saving progress, and entering chapters from the hub.
+- **Not built yet:** entering chapters from the hub. Saving progress landed with M4f.
 
-## M4f — saved progress (dispatched 2026-12-23)
+## M4f — saved progress (landed 2026-12-23)
 
 Dispatched on the local `basalt/qwen4`, pinned to `4058581`, host only
 ([prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md)). The engine uses the two-slot save of M3a and M3b
@@ -243,6 +243,8 @@ for the first time.
   first room when all are won. The save root is `PROGDIR:` on AROS and the working folder on Linux, or
   `--save-root DIR`. A save that does not read is logged, and the chapter starts at its first room.
 - **Prototype:** all 10 gates pass; the round's gate fails on `main` and on three broken copies.
+- **Landed** ([review](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md)): nothing to fix, all
+  10 gates pass, and Chapter 1 resumed correctly after room 5 and after room 9.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

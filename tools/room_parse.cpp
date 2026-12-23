@@ -554,3 +554,26 @@ bool chapter_parse_file(const char* path, ChapterDef* out) {
     *out = r;
     return true;
 }
+
+// M4f (D253): which progress flag a room's win sets. Only the names ch1 to
+// ch5, exactly those, carry flags; a room past 11 — or one the chapter does
+// not have — is played but not remembered.
+int chapter_bit(const ChapterDef& c, u32 room) {
+    if (std::strlen(c.name) != 3 || c.name[0] != 'c' || c.name[1] != 'h') return -1;
+    int ch = c.name[2] - '0';
+    if (ch < 1 || ch > 5) return -1;
+    if (room > 11 || room >= c.count) return -1;
+    return (ch - 1) * 12 + (int)room;
+}
+
+// M4f (D253): the room a chapter resumes at — the first whose flag is not
+// set. A room before it without a flag bit ends the chapter's memory: the
+// resume is 0, as it is when every room is won.
+u32 chapter_resume(const ChapterDef& c, u64 flags) {
+    for (u32 i = 0; i < c.count; i++) {
+        int bit = chapter_bit(c, i);
+        if (bit < 0) return 0;
+        if (!((flags >> bit) & 1ull)) return i;
+    }
+    return 0;
+}

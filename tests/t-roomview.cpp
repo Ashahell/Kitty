@@ -762,6 +762,49 @@ static void test_chapter_parse() {
     chapter_refuses_text("ch_toomany.chapter", many, "more than 32 rooms is refused");
 }
 
+// --- the chapter's flags (D253) ------------------------------------------------
+// The flag functions read only the name and the count, so a def built by
+// hand is enough; the room paths stay empty.
+static ChapterDef chapter_named(const char* name, u32 rooms) {
+    ChapterDef c;
+    std::memset(&c, 0, sizeof c);
+    std::snprintf(c.name, sizeof c.name, "%s", name);
+    c.count = rooms;
+    return c;
+}
+
+static void test_chapter_flags() {
+    ChapterDef c1 = chapter_named("ch1", 12);
+    check(chapter_bit(c1, 0) == 0, "ch1 room 0 is bit 0");
+    check(chapter_bit(c1, 11) == 11, "ch1 room 11 is bit 11");
+    check(chapter_bit(chapter_named("ch2", 12), 0) == 12, "ch2 room 0 is bit 12");
+    check(chapter_bit(chapter_named("ch5", 12), 11) == 59, "ch5 room 11 is bit 59");
+    // A room the chapter does not have, room 12 of a longer chapter, and
+    // every name outside ch1..ch5: played, not remembered.
+    check(chapter_bit(chapter_named("ch1", 3), 3) == -1, "a room the chapter lacks has no bit");
+    check(chapter_bit(chapter_named("ch1", 13), 12) == -1, "room 12 of a longer chapter has no bit");
+    check(chapter_bit(chapter_named("ch0", 12), 0) == -1, "ch0 has no bits");
+    check(chapter_bit(chapter_named("ch6", 12), 0) == -1, "ch6 has no bits");
+    check(chapter_bit(chapter_named("ch12", 12), 0) == -1, "ch12 has no bits");
+    check(chapter_bit(chapter_named("ch", 12), 0) == -1, "ch has no bits");
+    check(chapter_bit(chapter_named("t1", 12), 0) == -1, "t1 has no bits");
+
+    // chapter_resume: the first room whose flag is not set.
+    check(chapter_resume(c1, 0ull) == 0, "no flags resume at room 0");
+    check(chapter_resume(c1, 0x7ull) == 3, "the first three won resume at room 3");
+    check(chapter_resume(c1, 0x5ull) == 1, "a gap (0 and 2 won) resumes at room 1");
+    check(chapter_resume(c1, 0xFFFull) == 0, "all won resumes at room 0");
+    // Another chapter's flags (all of ch2's rooms, bits 12 to 23) change
+    // nothing for ch1.
+    check(chapter_resume(c1, 0xFFFull << 12) == 0, "another chapter's flags change nothing");
+    // A chapter without flag bits resumes at room 0.
+    check(chapter_resume(chapter_named("ch9", 12), 0xFFFull) == 0,
+          "a chapter without flags resumes at 0");
+    // A 13-room ch1 with its first twelve won: room 12 has no bit, so 0.
+    check(chapter_resume(chapter_named("ch1", 13), 0xFFFull) == 0,
+          "a 13-room ch1 with twelve won resumes at 0");
+}
+
 // --- room_press (D250): room_retry's rule for any key -------------------------
 static void test_room_press() {
     bool down = false;
@@ -795,6 +838,7 @@ int main() {
     ghost_replay("r26_clone_lock", "tests/replays/r26_clone_lock.krpl");
     test_retry();
     test_chapter_parse();
+    test_chapter_flags();
     test_room_press();
     std::printf("t-roomview checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-roomview\n"); return 1; }

@@ -47,3 +47,13 @@ struct ChapterDef {
 // "Software Failure. <file>:<line>: <message>" and returns false, leaving
 // *out alone [C26].
 bool chapter_parse_file(const char* path, ChapterDef* out);
+
+// M4f (D253): which progress flag a room's win sets — for the names ch1 to
+// ch5, exactly those, and rooms 0 to 11 the chapter has: (chapter - 1) * 12
+// + room. Else -1: the room is played but not remembered; bits 60 to 63
+// stay free for the story.
+int chapter_bit(const ChapterDef& c, u32 room);
+
+// M4f (D253): the room a chapter resumes at — the first whose flag is not
+// set; 0 when a room before that has no flag bit, or when every room is won.
+u32 chapter_resume(const ChapterDef& c, u64 flags);

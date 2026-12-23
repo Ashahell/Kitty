@@ -19,6 +19,7 @@
 #include "hub.h"
 #include "hub_parse.h"
 #include "roomview.h"
+#include "save.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
 
@@ -61,6 +62,7 @@ struct Opts {
     const char* room;        // M3w D235: a room file to play (--room FILE)
     const char* room_log;    // M3w D235: a 4 B/tick record log to replay (--room-log FILE)
     const char* chapter;     // M4e D250: a chapter file to play (--chapter FILE)
+    const char* save_root;   // M4f D254: the chapter's save root (--save-root DIR)
 };
 
 static void usage(void) {
@@ -69,7 +71,7 @@ static void usage(void) {
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
                   "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
-                  "[--room FILE] [--room-log FILE] [--chapter FILE]");
+                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--save-root DIR]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -181,6 +183,11 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             o.chapter = argv[++i];
             continue;
         }
+        if (strcmp(a, "--save-root") == 0) {   // M4f D254
+            if (i + 1 >= argc) { usage(); return 2; }
+            o.save_root = argv[++i];
+            continue;
+        }
         if (strcmp(a, "--probe-candidate") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             o.probe_candidate = argv[++i];
@@ -235,6 +242,9 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     // M4e D250: --chapter plays a chapter's rooms and so conflicts with the
     // room, the probe, the bench and the cutscene.
     if (o.chapter && (o.room || o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
+    // M4f D254: --save-root names the root the chapter's progress saves to;
+    // only a chapter saves, so it needs --chapter.
+    if (o.save_root && !o.chapter) { usage(); return 2; }
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
@@ -341,6 +351,10 @@ struct RunArgs {
     u32 chapter_i;               // the current room's index in the chapter
     bool fire_down;              // the fire key is down (a held key counts once)
     bool chapter_end;            // the chapter_end line is logged (once)
+    // M4f D254: the chapter's progress save — the loaded Progress (flags,
+    // with stripes and authors kept as loaded) and the root it saves to.
+    Progress progress;
+    const char* save_root;
 };
 
 // M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
@@ -391,6 +405,21 @@ static void room_step(RunArgs& a) {
     } else {
         session_tick(s);
         if (s.retry) room_reset(a);
+    }
+    // M4f D254: a win in a chapter remembers the room — its flag is set
+    // once and the save written. A failure keeps the flag in memory, so the
+    // next win writes it too; a bit already set writes nothing.
+    if (s.world.player.win && a.chapter) {
+        int bit = chapter_bit(*a.chapter, a.chapter_i);
+        if (bit >= 0 && !((a.progress.flags >> bit) & 1ull)) {
+            a.progress.flags |= 1ull << (u32)bit;
+            if (sv_save(*a.plat, a.save_root, a.progress)) {
+                LOGF(*a.plat, "progress_saved flags=%016llx",
+                     (unsigned long long)a.progress.flags);
+            } else {
+                LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+            }
+        }
     }
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
 }
@@ -1034,20 +1063,44 @@ struct EngineState {
                 return 2;
             }
         }
-        // The first room loads as with --room: opened again — it cannot
-        // fail, every room was just opened — and loaded into the Session.
-        room_open(es->chap.room[0], es->ssrc, es->srb, es->ghost.w);
+        // M4f D254: the save root — --save-root DIR, or the platform's
+        // default — then the progress load. A refusal is not fatal: sv_load
+        // leaves the Progress alone, so it stays empty and the chapter
+        // starts at its first room.
+        const char* root = o.save_root;
+        if (!root) {
+#ifdef __AROS__
+            root = "PROGDIR:";
+#else
+            root = ".";
+#endif
+        }
+        es->ra.save_root = root;
+        SvError serr = {};
+        if (sv_load(plat, es->ra.save_root, &es->ra.progress, &serr)) {
+            LOGF(plat, "progress_loaded flags=%016llx",
+                 (unsigned long long)es->ra.progress.flags);
+        } else if (serr.line > 0) {
+            LOGF(plat, "progress_refused file=%s line=%u", serr.file, serr.line);
+        } else {
+            LOGF(plat, "progress_none");
+        }
+        // The first room loads as with --room: the resume room, opened
+        // again — it cannot fail, every room was just opened — and loaded
+        // into the Session.
+        u32 first = chapter_resume(es->chap, es->ra.progress.flags);
+        room_open(es->chap.room[first], es->ssrc, es->srb, es->ghost.w);
         session_load_room(sess, es->srb);
         sess.play = 1u;
         room_mode = true;
         es->ra.room_mode = true;
         es->ra.chapter = &es->chap;
-        es->ra.chapter_i = 0;
+        es->ra.chapter_i = first;
         es->ra.room_w = es->srb.w;
         es->ra.room_h = es->srb.h;
         LOGF(plat, "room name=%s size=%ux%u log=0", es->ssrc.name,
              es->ssrc.w, es->ssrc.h);
-        LOGF(plat, "chapter_room n=1 of=%u name=%s", es->chap.count,
+        LOGF(plat, "chapter_room n=%u of=%u name=%s", first + 1, es->chap.count,
              es->ssrc.name);
     }
 
