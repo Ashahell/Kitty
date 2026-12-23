@@ -309,21 +309,32 @@ struct RunArgs {
     u32 room_log_n;         // record count
     u32 room_log_i;         // the next record's index
     bool room_done;         // the replay is spent, or the room was won or lost
+    RoomGhost* ghost;       // M3x D237: the preview's state, in the EngineState
+    // M3x D238: R starts the room again.
+    RoomBin* room_bin;      // the engine's compiled room (R reloads it)
+    bool retry_down;        // the retry key is down (a held key counts once)
+    u32 retry_n;            // retries this run (the room_retry line's n)
 };
 
 // M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
 // draws nothing — the drawing trap: a frame without r_draw and r_overlay is
 // black with rc 0 and no validation message), one r_append_ui (the room, or
 // the settings menu alone while it is open), r_overlay, r_present.
-static void render_room(RendCtx& r, const RScene& scene, Session& sess, u32 w, u32 h,
-                        u32 tick, const MenuState* menu, const Settings* set) {
+// M3x D237: while a recording is open, the preview — a copy of the room at
+// the fork moment with the clone acting out the recorded lines — is drawn
+// instead of the real World; the Session and its World are never written.
+static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhost& ghost,
+                        u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set) {
     r_begin(r, 0, tick);
     r_draw(r, scene.dl, 1);
+    ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
+                 sess.forks, session_recording(sess));
+    const World& view = ghost.on ? ghost.w : sess.world;
     UiFrame uf;
     if (menu && menu->open && set) {
         menu_frame(*menu, *set, &uf);
         r_append_ui(r, uf);
-    } else if (room_frame(sess.world, w, h, session_recording(sess), &uf)) {
+    } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
         r_append_ui(r, uf);
     }
     UIRects ui;
@@ -352,6 +363,20 @@ static void room_step(RunArgs& a) {
         session_tick(s);
     }
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
+}
+
+// M3x D238: R starts the room again — after a win, after a loss, and while
+// recording. The session is re-initialised and the engine's compiled room
+// reloaded; the preview goes off and the replay flag clears. room_keys
+// keeps dropping the key, so the session never sees it.
+static void room_reset(RunArgs& a) {
+    Session& s = *a.session;
+    session_init(s);
+    session_load_room(s, *a.room_bin);
+    a.ghost->on = false;
+    a.room_done = false;
+    a.retry_n++;
+    LOGF(*a.plat, "room_retry n=%u", a.retry_n);
 }
 
 // M3o D191: feed already-polled platform events into the settings menu. Only
@@ -483,6 +508,9 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             // room, and while either shows the session's channel is zeroed
             // so no key sticks.
             bool paused = splash_now || (a.menu && a.menu->open);
+            // M3x D238: R starts the room again. Its state is followed while paused
+            // too, or a release behind the menu would swallow the next press.
+            bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
             if (paused) {
                 a.session->in.dir = 0;
                 a.session->in.fire = 0;
@@ -496,12 +524,13 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
+                if (retry) room_reset(a);
             }
             if (splash_now) {
                 render_splash(*a.r, i);
             } else {
-                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, sim_tick,
-                            a.menu, a.set);
+                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
+                            sim_tick, a.menu, a.set);
                 if (!paused && !a.room_done) {
                     room_step(a);
                     advance = true;
@@ -574,6 +603,9 @@ static void render_splash(RendCtx& r, u32 frame_i) {
         // menu or the splash shows, fed from the keys only without a log.
         if (a.room_mode) {
             bool paused = splash_now || (a.menu && a.menu->open);
+            // M3x D238: R starts the room again. Its state is followed while paused
+            // too, or a release behind the menu would swallow the next press.
+            bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
             if (paused) {
                 a.session->in.dir = 0;
                 a.session->in.fire = 0;
@@ -584,6 +616,7 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
+                if (retry) room_reset(a);
             }
         }
 
@@ -605,8 +638,8 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             // not burst through the paused wall time. M3w D235: in room mode
             // the paused frame is the room's (the menu alone, per D235).
             if (a.room_mode) {
-                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, (u32)ticks,
-                            a.menu, a.set);
+                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
+                            (u32)ticks, a.menu, a.set);
             } else {
                 render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             }
@@ -638,8 +671,8 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             if (a.room_mode) {
                 // M3w D235: draw, then step; the tick counter moves either
                 // way so the run ends (the windowed run is not tested here).
-                render_room(*a.r, *a.scene, *a.session, a.room_w, a.room_h, tick,
-                            a.menu, a.set);
+                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
+                            tick, a.menu, a.set);
                 if (!a.room_done) room_step(a);
                 ticks++;
             } else {
@@ -778,6 +811,7 @@ struct EngineState {
     SeqState seq;
     SeqDef seq_def;
     RunArgs ra;
+    RoomGhost ghost;   // M3x D237: the room preview's World (10 KB, off the stack)
 };
 
 [[gnu::noinline]] static int run_engine(Plat& plat, const Opts& o) {
@@ -1134,6 +1168,8 @@ struct EngineState {
     ra.seq_world = World{};
     ra.pie = &pie;
     ra.session = &sess;
+    ra.ghost = &es->ghost;   // M3x D237: the preview lives in the EngineState
+    ra.room_bin = &es->srb;   // M3x D238: R reloads the engine's compiled room
     ra.hub = &hub_state;
     ra.hf = &hub_fields;
     ra.hd = &hd;

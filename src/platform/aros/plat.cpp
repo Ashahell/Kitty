@@ -372,6 +372,7 @@ static u8 aros_plk(u8 raw) {
     case RAWKEY_LEFT: return PLK_LEFT;
     case RAWKEY_RIGHT: return PLK_RIGHT;
     case RAWKEY_SPACE: return PLK_FIRE;   /* M3w D234 */
+    case RAWKEY_R: return PLK_RETRY;   /* M3x D238: 0x13 in devices/rawkeycodes.h */
     default: return PLK_NONE;
     }
 }

@@ -1,6 +1,8 @@
 // roomview.cpp — M3w (D233/D234): the greybox room view. Pure: reads the
 // World, fills a UiFrame. No platform call, no Vulkan, no allocation, no
 // write to the World — the same discipline as the UI module (menu.h).
+// M3x (D237) adds the preview: a second World of the module's own (a
+// RoomGhost), written only inside ghost_update, never the session's.
 //
 // The palette indices are the renderer's 32-entry uniform (menu.h): 0 dark
 // panel (floor, a free pedestal), 1 wall, 2 block, 3 resolved, 5 clone and
@@ -168,16 +170,22 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
         }
     }
     u32 n = 1 + runs + 1 + 1 + 4;   // floor, wall runs, goal, Kitty, border
-    u32 gates = 0, reqs = 0, ents = 0, peds = 0, forkjoin = 0;
+    u32 gates = 0, reqs = 0, seals = 0, ents = 0, peds = 0, forkjoin = 0;
     for (u32 g = 0; g < MAX_GATES; g++) {
         if (w.gate[g].pos == 0) continue;
         gates++;
         if (w.gate[g].kind == G_FORKJOIN) forkjoin = 1;
     }
-    for (u32 i = 0; i < MAX_REQUESTERS; i++) if (w.req[i].id != 0) reqs++;
+    // M3x D239: a cancelled requester seals its cell with a wall; the seal
+    // adds at most one wall run, so one more quad per sealed requester.
+    for (u32 i = 0; i < MAX_REQUESTERS; i++) {
+        if (w.req[i].id == 0) continue;
+        reqs++;
+        if (w.req[i].seal != 0) seals++;
+    }
     for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind != E_NONE) ents++;
     for (u32 i = 2; i < 10; i++) if (w.pad[i].kind == K_PEDESTAL) peds++;
-    n += gates + reqs + ents + 2 * peds;
+    n += gates + reqs + ents + 2 * peds + seals;
     if (forkjoin) n += MAX_CLONES;
     if (forkjoin && (w.head.flags & WF_LOCKS)) n += 2 * MAX_CLONES;
     return n;
@@ -262,4 +270,57 @@ void room_keys(const PlatEvent* ev, u32 count, EventSink* out) {
         }
         sink_push(out, PEV_DIR, bit, e.b);
     }
+}
+
+// M3x (D237): the preview. While a recording is open, the engine draws the
+// preview's World — a copy of the room at the fork moment in which the
+// clone acts out the lines recorded so far, Kitty standing still. The
+// Session and its World are never written here; g.w is the preview's own
+// copy, and the lines come from the session's record (read-only).
+void ghost_update(RoomGhost& g, const World& w, ForkRec* forks,
+                  u32 slot, u32 len, u32 id, bool recording) {
+    if (!recording || slot >= MAX_CLONES) { g.on = false; return; }
+    if (!g.on || g.id != id || g.slot != slot || len < g.len) {
+        g.w = w;
+        g.len = 0;
+        g.on = true;
+        g.slot = slot;
+        g.id = id;
+        sim_clone_spawn(g.w, slot, w.head.tick, FORK_TICKS,
+                        (i32)(w.player.cell_x << 16), (i32)(w.player.cell_y << 16));
+    }
+    while (g.len < len) {
+        g.len++;
+        // Feed every active clone its line at its cursor, as the session's
+        // feed_clones does, then tick with an idle line: Kitty stands still.
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            CloneRec& c = g.w.clone[i];
+            if (!c.active || c.cursor >= c.length) continue;
+            InputLine in;
+            fork_read(forks[i], c.cursor, in);
+            sim_clone_feed(g.w, i, in);
+        }
+        InputLine idle = { 0, 0 };
+        tick(g.w, idle);
+        g.w.player.lose = 0;   // her death in the preview means nothing
+    }
+}
+
+// M3x (D238): R starts the room again. A held key arrives as repeated
+// presses with no release between them, so *down keeps the press state: a
+// press while *down is false is the one that counts, and a release makes
+// the next press count again.
+bool room_retry(const PlatEvent* ev, u32 count, bool* down) {
+    bool hit = false;
+    for (u32 i = 0; i < count; i++) {
+        const PlatEvent& e = ev[i];
+        if (e.kind != PEV_KEY || e.a != PLK_RETRY) continue;
+        if (e.b) {
+            if (!*down) hit = true;
+            *down = true;
+        } else {
+            *down = false;
+        }
+    }
+    return hit;
 }

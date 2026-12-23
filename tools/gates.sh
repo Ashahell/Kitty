@@ -208,10 +208,16 @@ total=$(grep -c '^GATE' "$O/census.txt"); pass=$(grep -c ' PASS' "$O/census.txt"
 line="CENSUS gates=$total pass=$pass fails=$((total-pass-blocked)) blocked=$blocked"
 echo "$line" >> "$O/census.txt"
 if [ $update = 1 ]; then
-    for f in hash_lines frames; do
-        [ -s "$O/$f.txt" ] || die "--update: this run made no $f.txt (logs in $O)"
-    done
-    mkdir -p "$base" && cp "$O/hash_lines.txt" "$O/frames.txt" "$base/" && echo "gates: baselines written to tests/gates/; check the diff"
+    # D240: no baseline when a gate of the run did not pass — say which
+    # files were left alone and why, and exit 1 (the final block does).
+    if [ "$total" != "$pass" ]; then
+        echo "gates: no baseline written: tests/gates/hash_lines.txt and tests/gates/frames.txt left alone; a gate did not pass (see the FAIL/BLOCKED lines above)"
+    else
+        for f in hash_lines frames; do
+            [ -s "$O/$f.txt" ] || die "--update: this run made no $f.txt (logs in $O)"
+        done
+        mkdir -p "$base" && cp "$O/hash_lines.txt" "$O/frames.txt" "$base/" && echo "gates: baselines written to tests/gates/; check the diff"
+    fi
 fi
 if [ -n "$out" ]; then mkdir -p "$out" && cp "$O"/*.log "$O"/*.txt "$out/"; where=$out; else where=$O; fi
 if [ "$total" = "$pass" ]; then

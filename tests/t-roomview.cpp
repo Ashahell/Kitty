@@ -4,6 +4,8 @@
 // the UI_QUAD_MAX guard, the gate shrink, the pedestal colours, the wait
 // lines, the borders, the key mapping and one replay of r22_fork_puzzle
 // through a Session (the t-session suite's shape, minus the HASH lines).
+// M3x adds (D237/D239): the seal bound, the preview's ticks and its replay
+// of the r22 and r26 logs, and the retry key (D238).
 #include <cstdio>
 #include <cstring>
 #include <cmath>
@@ -39,16 +41,17 @@ static const char* k_rooms[] = {
     "r01_corridor", "r02_detour", "r03_block", "r04_patrol", "r05_two_patrols",
     "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
-    "r23_fork_timing", "r24_lock", "r25_two_locks", "r31_join_intro",
-    "r32_join_wait", "r33_join_merge", "r43_forkjoin",
+    "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r43_forkjoin",
 };
 
 // The three exact pairs: quad count at tick 0 and the bound (D236).
+// M3x (D239): r12_mixed's bound counts its sealed requester's wall cell.
 struct Exact { const char* name; u32 count; u32 bound; };
 static const Exact k_exact[] = {
     { "r22_fork_puzzle", 15, 35 },
     { "r25_two_locks", 13, 17 },
-    { "r12_mixed", 15, 19 },
+    { "r12_mixed", 15, 20 },
 };
 
 static void test_rooms() {
@@ -84,6 +87,260 @@ static void test_rooms() {
             check(bound == e.bound, what);
         }
     }
+}
+
+// --- the seal bound (M3x D239) ------------------------------------------------
+// Cancelling every requester walls its seal cell. The count with the
+// recording border must stay within the bound taken before the cancels:
+// D239 counts one more quad per sealed requester, and one walled cell adds
+// at most one wall run.
+static void test_seal_bound() {
+    static RoomSource g_seal_src[1];        // static, not on the stack
+    static RoomBin g_seal_rb[1];
+    static World g_seal_w[1];
+    RoomSource& src = g_seal_src[0];
+    RoomBin& rb = g_seal_rb[0];
+    World& w = g_seal_w[0];
+    static const char* names[] = { "r10_requester", "r12_mixed" };
+    for (const char* name : names) {
+        char path[128];
+        std::snprintf(path, sizeof path, "tests/rooms/%s.room", name);
+        if (!room_parse_file(path, &src)) { check(false, "the seal room parses"); continue; }
+        room_compile(src, &rb, 0);
+        lv_world_from_room(w, rb);
+        u32 bound = room_quads_max(w, rb.w, rb.h);
+        u32 sealed = 0;
+        for (u32 i = 0; i < MAX_REQUESTERS; i++) {
+            if (w.req[i].id == 0) continue;
+            check(verb_commit(w, V_REQUESTER_CANCEL, i) == OK, "the cancel commits");
+            if (w.req[i].seal != 0) sealed++;
+        }
+        char what[160];
+        std::snprintf(what, sizeof what, "%s: the room has a sealed requester", name);
+        check(sealed > 0, what);
+        UiFrame uf;
+        bool ok = room_frame(w, rb.w, rb.h, true, &uf);   // the recording border
+        std::snprintf(what, sizeof what, "%s: the cancelled room draws", name);
+        check(ok, what);
+        std::snprintf(what, sizeof what, "%s: the count stays within the bound taken before", name);
+        check(uf.nquad <= bound, what);
+    }
+}
+
+// --- the preview's own ticks (M3x D237) ---------------------------------------
+// ghost_update on hand-made Worlds: off when not recording or the slot is
+// out of range; line by line equals all at once; another recording id
+// starts afresh; a patrol that walks over Kitty's cell does not stop it.
+
+// A hand-made World: Kitty at cell (2,0), a patrol sweeping (0,0)-(4,0)
+// with period 8, so it crosses her cell on tick 3.
+static void patrol_world_setup(World& w) {
+    std::memset(&w, 0, sizeof w);
+    w.ent[0].kind = E_PATROL;
+    w.ent[0].ax = 0;
+    w.ent[0].ay = 0;
+    w.ent[0].bx = (i32)(4 << 16);
+    w.ent[0].by = 0;
+    w.ent[0].period = 8;
+    w.ent[0].phase = 0;
+    w.player.cell_x = 2;
+    w.player.cell_y = 0;
+}
+
+static void test_ghost() {
+    static World g_gw[1];                 // the hand-made World
+    static World g_raw[1];                // the patrol World, ticked raw
+    static RoomGhost g_g[1], g_g2[1];     // static, not on the stack
+    static ForkRec g_forks[MAX_CLONES];   // the records (16 KB, static)
+    World& w = g_gw[0];
+    World& raw = g_raw[0];
+    RoomGhost& g = g_g[0];
+    RoomGhost& g2 = g_g2[0];
+
+    // off when not recording, and when the slot is out of range
+    std::memset(&g, 0, sizeof g);
+    ghost_update(g, w, g_forks, 0, 5, 1, false);
+    check(!g.on, "the preview is off when not recording");
+    ghost_update(g, w, g_forks, MAX_CLONES, 5, 1, true);
+    check(!g.on, "the preview is off for a slot past MAX_CLONES");
+
+    // ten lines east, line by line, then all at once: the same World
+    for (int i = 0; i < 10; i++) {
+        g_forks[0].input[i][0] = DIR_E;
+        g_forks[0].input[i][1] = 0;
+    }
+    std::memset(&g, 0, sizeof g);
+    std::memset(&g2, 0, sizeof g2);
+    ghost_update(g, w, g_forks, 0, 2, 1, true);
+    check(g.on && g.len == 2, "the preview is on after two lines");
+    ghost_update(g, w, g_forks, 0, 10, 1, true);
+    ghost_update(g2, w, g_forks, 0, 10, 1, true);
+    check(std::memcmp(&g.w, &g2.w, sizeof w) == 0, "line by line equals all at once");
+    check(g.w.head.tick == w.head.tick + 10, "ten ticks ran in the preview");
+    check(g.w.clone[0].cursor == 10, "the preview's clone consumed ten lines");
+    check(g.w.clone[0].cur_x == 1 && g.w.clone[0].cur_y == 0,
+          "the preview's clone walked east one cell");
+
+    // a second recording (another id) starts afresh: the same slot, ten
+    // lines south — the World equals a fresh preview, not a continued one
+    for (int i = 0; i < 10; i++) {
+        g_forks[0].input[i][0] = DIR_S;
+        g_forks[0].input[i][1] = 0;
+    }
+    ghost_update(g, w, g_forks, 0, 10, 2, true);
+    std::memset(&g2, 0, sizeof g2);
+    ghost_update(g2, w, g_forks, 0, 10, 2, true);
+    check(std::memcmp(&g.w, &g2.w, sizeof w) == 0, "another id starts afresh");
+    check(g.id == 2 && g.slot == 0 && g.len == 10, "the preview tracks the second recording");
+    check(g.w.clone[0].cur_y == 1, "the afresh preview's clone walked south");
+
+    // a patrol that walks over Kitty's cell does not stop it: the raw World
+    // dies on the crossing and goes inert; the preview clears the death and
+    // every tick runs. (The idle clone spawned on Kitty's cell dies on the
+    // patrol too; that is the preview's own business, not Kitty's.)
+    patrol_world_setup(raw);
+    patrol_world_setup(w);
+    InputLine idle = { 0, 0 };
+    for (int i = 0; i < 6; i++) tick(raw, idle);
+    check(raw.player.lose == 1, "the patrol crosses Kitty's cell in the raw World");
+    check(raw.head.tick < 6, "the inert World stops ticking");
+    std::memset(&g, 0, sizeof g);
+    std::memset(&g_forks[1], 0, sizeof g_forks[1]);   // the clone idles
+    ghost_update(g, w, g_forks, 1, 6, 1, true);
+    check(g.w.head.tick == w.head.tick + 6, "every preview tick ran");
+    check(g.w.player.lose == 0, "Kitty's death in the preview means nothing");
+}
+
+// --- the preview over a real log (M3x D237) -----------------------------------
+// Replays a room's log through a Session up to the commit, updating the
+// preview each tick: the Session's World is byte-identical before and after
+// every update. Then the Session gets as many idle lines as were recorded:
+// the real clone is in the preview's cell.
+static void ghost_replay(const char* room, const char* log) {
+    char path[128];
+    std::snprintf(path, sizeof path, "tests/rooms/%s.room", room);
+    static RoomSource g_pr_src[1];            // static, not on the stack
+    static RoomBin g_pr_rb[1];
+    static Session g_pr_sess[1];
+    static RoomGhost g_pr_ghost[1];
+    static u8 g_pr_before[sizeof(World)];
+    RoomSource& src = g_pr_src[0];
+    RoomBin& rb = g_pr_rb[0];
+    Session& s = g_pr_sess[0];
+    RoomGhost& g = g_pr_ghost[0];
+    char what[160];
+    if (!room_parse_file(path, &src)) {
+        std::snprintf(what, sizeof what, "%s: the preview room parses", room);
+        check(false, what);
+        return;
+    }
+    room_compile(src, &rb, 0);
+    session_init(s);
+    session_load_room(s, rb);
+    std::memset(&g, 0, sizeof g);
+    std::FILE* f = std::fopen(log, "rb");
+    if (!f) {
+        std::snprintf(what, sizeof what, "%s: the preview log opens", room);
+        check(false, what);
+        return;
+    }
+    bool committed = false, world_ok = true;
+    u32 nrec = 0;
+    for (;;) {
+        u8 rec[4];
+        size_t got = std::fread(rec, 1, 4, f);
+        if (got == 0) break;
+        if (got != 4) break;
+        nrec++;
+        if (nrec > 200) break;               // a safety cap, as in test_replay
+        bool rec_on = session_recording(s);
+        InputLine l;
+        l.dir = rec[0];
+        l.fire = rec[1];
+        session_tick_line(s, l);
+        if (rec[2]) verb_commit(s.world, (VerbId)rec[2], rec[3]);
+        std::memcpy(g_pr_before, &s.world, sizeof s.world);
+        ghost_update(g, s.world, s.store.fork, s.fork_slot, s.rec_len, s.forks,
+                     session_recording(s));
+        if (std::memcmp(g_pr_before, &s.world, sizeof s.world) != 0) world_ok = false;
+        if (rec_on && !session_recording(s)) { committed = true; break; }
+    }
+    std::fclose(f);
+    std::snprintf(what, sizeof what, "%s: the preview log reaches its commit", room);
+    check(committed, what);
+    std::snprintf(what, sizeof what, "%s: the preview leaves the Session's World's bytes", room);
+    check(world_ok, what);
+    if (!committed) return;
+    // Feed the Session as many idle lines as were recorded (the clone's
+    // length is the record's line count): the real clone is in the
+    // preview's cell.
+    u32 slot = g.slot;
+    u32 n = s.world.clone[slot].length;
+    InputLine idle = { 0, 0 };
+    for (u32 i = 0; i < n; i++) session_tick_line(s, idle);
+    std::snprintf(what, sizeof what, "%s: the recording had lines", room);
+    check(n > 0 && g.len >= n, what);
+    std::snprintf(what, sizeof what, "%s: the real clone is alive", room);
+    check(s.world.clone[slot].active == 1, what);
+    std::snprintf(what, sizeof what, "%s: the real clone is in the preview's cell", room);
+    check(s.world.clone[slot].cur_x == g.w.clone[slot].cur_x &&
+          s.world.clone[slot].cur_y == g.w.clone[slot].cur_y, what);
+}
+
+// --- the retry key (M3x D238) -------------------------------------------------
+// room_retry: press, repeated presses, release, press gives true, false,
+// false, true; other keys give false. And a room played, then
+// session_init and session_load_room, has the hash of a fresh one.
+static void test_retry() {
+    bool down = false;
+    PlatEvent press = { PEV_KEY, PLK_RETRY, 1, 0 };
+    PlatEvent release = { PEV_KEY, PLK_RETRY, 0, 0 };
+    PlatEvent up = { PEV_KEY, PLK_UP, 1, 0 };
+    PlatEvent dir = { PEV_DIR, DIR_E, 1, 0 };
+    check(room_retry(&press, 1, &down), "the first press counts");
+    check(!room_retry(&press, 1, &down), "a repeated press does not");
+    check(!room_retry(&release, 1, &down), "the release does not");
+    check(room_retry(&press, 1, &down), "the press after the release counts");
+    check(!room_retry(&up, 1, &down), "another key does not");
+    check(!room_retry(&dir, 1, &down), "a direction event does not");
+    check(down, "the key is still down");
+    check(!room_retry(&release, 0, &down), "an empty poll is false");
+    check(!room_retry(&release, 1, &down), "the release that lifts the key is false");
+    check(!down, "the key is up");
+    check(room_retry(&press, 1, &down), "the press counts again");
+
+    // a room played, then the reset, has the hash of a fresh one
+    static RoomSource g_rt_src[1];            // static, not on the stack
+    static RoomBin g_rt_rb[1];
+    static Session g_play[1], g_fresh[1];
+    RoomSource& src = g_rt_src[0];
+    RoomBin& rb = g_rt_rb[0];
+    Session& s = g_play[0];
+    Session& fresh = g_fresh[0];
+    if (!room_parse_file("tests/rooms/r01_corridor.room", &src)) {
+        check(false, "the retry room parses");
+        return;
+    }
+    room_compile(src, &rb, 0);
+    session_init(s);
+    session_load_room(s, rb);
+    session_init(fresh);
+    session_load_room(fresh, rb);
+    u32 fresh_hash = session_hash(fresh);
+    // play: hold Right for a few ticks — Kitty moves
+    EventSink ks;
+    std::memset(&ks, 0, sizeof ks);
+    PlatEvent right = { PEV_KEY, PLK_RIGHT, 1, 0 };
+    room_keys(&right, 1, &ks);
+    PlatEvents pe;
+    pe.sink = &ks;
+    session_poll(s, &pe);
+    for (u32 i = 0; i < 12; i++) session_tick(s);
+    check(session_hash(s) != fresh_hash, "playing moves the session's hash");
+    // the reset R performs: session_init, then the engine's compiled room
+    session_init(s);
+    session_load_room(s, rb);
+    check(session_hash(s) == fresh_hash, "the reset has the hash of a fresh one");
 }
 
 // --- the World's bytes are unchanged by room_frame --------------------------
@@ -393,6 +650,7 @@ static void test_replay() {
 int main() {
     test_layout();
     test_rooms();
+    test_seal_bound();
     test_world_untouched();
     test_cap();
     test_gate_shrink();
@@ -401,6 +659,10 @@ int main() {
     test_borders();
     test_keys();
     test_replay();
+    test_ghost();
+    ghost_replay("r22_fork_puzzle", "tests/replays/r22_fork_puzzle.krpl");
+    ghost_replay("r26_clone_lock", "tests/replays/r26_clone_lock.krpl");
+    test_retry();
     std::printf("t-roomview checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-roomview\n"); return 1; }
     std::printf("PASS t-roomview\n");

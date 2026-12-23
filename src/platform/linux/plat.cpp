@@ -179,6 +179,7 @@ u32 pl_poll_events(Plat& p, EventSink* sink) {
             case SDL_SCANCODE_RIGHT: plk = PLK_RIGHT; break;
             case SDL_SCANCODE_H: plk = PLK_H; break;   // M4d: toggle hub menu
             case SDL_SCANCODE_SPACE: plk = PLK_FIRE; break;   // M3w D234
+            case SDL_SCANCODE_R: plk = PLK_RETRY; break;   // M3x D238
             default: break;
             }
             kind = 1; a = plk; b = (u16)(e.type == SDL_KEYDOWN);
