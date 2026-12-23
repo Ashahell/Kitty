@@ -30,3 +30,20 @@ bool room_parse_file(const char* path, RoomSource* out);
 
 // Compile a validated source (CRC-32C over the content, §4.9).
 void room_compile(const RoomSource& src, RoomBin* out, u16 room_id);
+
+// M4e (D249): a chapter — the rooms played in order. CHAPTER name comes
+// first and once (the room parser's id rule); then ROOM path, 1 to 32
+// times. `;` starts a comment and blank lines are skipped.
+constexpr u32 CHAPTER_MAX_ROOMS = 32;
+constexpr u32 CHAPTER_PATH_LEN = 96;
+
+struct ChapterDef {
+    char name[24];
+    u32 count;
+    char room[CHAPTER_MAX_ROOMS][CHAPTER_PATH_LEN];
+};
+
+// Parse a chapter file. On any schema failure prints the Guru line
+// "Software Failure. <file>:<line>: <message>" and returns false, leaving
+// *out alone [C26].
+bool chapter_parse_file(const char* path, ChapterDef* out);

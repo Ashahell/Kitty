@@ -654,6 +654,130 @@ static void test_replay() {
     check(s.world.player.win == 1, "the r22 replay wins");
 }
 
+// --- the chapter parser (D249) ------------------------------------------------
+static bool write_text(const char* path, const char* text) {
+    std::FILE* f = std::fopen(path, "wb");
+    if (!f) return false;
+    std::fputs(text, f);
+    std::fclose(f);
+    return true;
+}
+
+// Parse `path`; require it to be refused and *out to be left alone (still
+// the 0xAB poison the caller filled it with).
+static void chapter_refused(const char* what, const char* path) {
+    ChapterDef poison;
+    std::memset(&poison, 0xAB, sizeof poison);
+    ChapterDef out = poison;
+    check(!chapter_parse_file(path, &out), what);
+    check(std::memcmp(&out, &poison, sizeof out) == 0, "the refusal leaves *out alone");
+}
+
+// Write `text` to build/tests/<name>, then require it to be refused.
+static void chapter_refuses_text(const char* name, const char* text, const char* what) {
+    char path[128];
+    std::snprintf(path, sizeof path, "build/tests/%s", name);
+    if (!write_text(path, text)) { check(false, "the refusal file writes"); return; }
+    chapter_refused(what, path);
+}
+
+static void test_chapter_parse() {
+    // ch1: twelve rooms, r01 first, r12 last, and every room parses.
+    ChapterDef ch;
+    std::memset(&ch, 0, sizeof ch);
+    check(chapter_parse_file("data/chapters/ch1.chapter", &ch), "ch1 parses");
+    check(std::strcmp(ch.name, "ch1") == 0, "ch1's name is ch1");
+    check(ch.count == 12, "ch1 lists 12 rooms");
+    check(std::strcmp(ch.room[0], "tests/rooms/r01_corridor.room") == 0, "r01 is first");
+    check(std::strcmp(ch.room[11], "tests/rooms/r12_mixed.room") == 0, "r12 is last");
+    bool all_parse = true;
+    for (u32 i = 0; i < ch.count; i++) {
+        RoomSource src;
+        if (!room_parse_file(ch.room[i], &src)) { all_parse = false; break; }
+    }
+    check(all_parse, "every ch1 room parses");
+
+    // Comments and blank lines are skipped; an inline comment is cut.
+    check(write_text("build/tests/ch_comments.chapter",
+                     "; a comment\nCHAPTER chx\n\n; another\n"
+                     "ROOM tests/rooms/r01_corridor.room\n\n"
+                     "ROOM tests/rooms/r02_detour.room ; inline\n"),
+          "the comment file writes");
+    ChapterDef cx;
+    std::memset(&cx, 0, sizeof cx);
+    check(chapter_parse_file("build/tests/ch_comments.chapter", &cx), "comments and blanks parse");
+    check(std::strcmp(cx.name, "chx") == 0, "the comment file's name");
+    check(cx.count == 2, "the comment file has 2 rooms");
+    check(std::strcmp(cx.room[0], "tests/rooms/r01_corridor.room") == 0, "the first room path");
+    check(std::strcmp(cx.room[1], "tests/rooms/r02_detour.room") == 0, "the inline comment is cut");
+
+    // A 95-char path is accepted; 96 is refused.
+    char p95[CHAPTER_PATH_LEN + 1], p96[CHAPTER_PATH_LEN + 2];
+    std::memset(p95, 'p', CHAPTER_PATH_LEN - 1); p95[CHAPTER_PATH_LEN - 1] = 0;
+    std::memset(p96, 'p', CHAPTER_PATH_LEN); p96[CHAPTER_PATH_LEN] = 0;
+    char f95[160], f96[160];
+    std::snprintf(f95, sizeof f95, "CHAPTER c\nROOM %s\n", p95);
+    std::snprintf(f96, sizeof f96, "CHAPTER c\nROOM %s\n", p96);
+    check(write_text("build/tests/ch_p95.chapter", f95), "the 95-path file writes");
+    ChapterDef c95;
+    std::memset(&c95, 0, sizeof c95);
+    check(chapter_parse_file("build/tests/ch_p95.chapter", &c95), "a 95-char path is accepted");
+    check(c95.count == 1, "the 95-path file has 1 room");
+    chapter_refuses_text("ch_p96.chapter", f96, "a 96-char path is refused");
+
+    // Every refusal of D249, each leaving *out alone.
+    chapter_refused("a missing file is refused", "build/tests/ch_no_such.chapter");
+
+    char long_text[260];
+    int lo = 0;
+    for (int i = 0; i < 200; i++) long_text[lo++] = 'x';
+    long_text[lo++] = '\n';
+    long_text[lo] = 0;
+    chapter_refuses_text("ch_long_line.chapter", long_text, "a line longer than its buffer is refused");
+
+    chapter_refuses_text("ch_chap_0.chapter", "CHAPTER\nROOM tests/rooms/r01_corridor.room\n",
+                         "CHAPTER with no value is refused");
+    chapter_refuses_text("ch_chap_2.chapter", "CHAPTER ch1 extra\nROOM tests/rooms/r01_corridor.room\n",
+                         "CHAPTER with two values is refused");
+    chapter_refuses_text("ch_room_0.chapter", "CHAPTER ch1\nROOM\n",
+                         "ROOM with no value is refused");
+    chapter_refuses_text("ch_unknown.chapter", "CHAPTER ch1\nBOGUS x\n",
+                         "an unknown word is refused");
+    chapter_refuses_text("ch_second.chapter",
+                         "CHAPTER a\nCHAPTER b\nROOM tests/rooms/r01_corridor.room\n",
+                         "a second CHAPTER is refused");
+    chapter_refuses_text("ch_room_first.chapter",
+                         "ROOM tests/rooms/r01_corridor.room\nCHAPTER a\n",
+                         "a ROOM before CHAPTER is refused");
+    chapter_refuses_text("ch_norooms.chapter", "CHAPTER a\n",
+                         "a chapter with no rooms is refused");
+
+    char many[1280];
+    int mo = std::snprintf(many, sizeof many, "CHAPTER a\n");
+    for (int i = 0; i < 33; i++) {
+        mo += std::snprintf(many + mo, sizeof many - (size_t)mo,
+                            "ROOM tests/rooms/r01_corridor.room\n");
+    }
+    many[mo] = 0;
+    chapter_refuses_text("ch_toomany.chapter", many, "more than 32 rooms is refused");
+}
+
+// --- room_press (D250): room_retry's rule for any key -------------------------
+static void test_room_press() {
+    bool down = false;
+    PlatEvent fire_press = { PEV_KEY, PLK_FIRE, 1, 0 };
+    PlatEvent fire_release = { PEV_KEY, PLK_FIRE, 0, 0 };
+    PlatEvent retry_press = { PEV_KEY, PLK_RETRY, 1, 0 };
+    check(room_press(&fire_press, 1, PLK_FIRE, &down), "a press counts");
+    check(down, "the press sets down");
+    check(!room_press(&fire_press, 1, PLK_FIRE, &down), "a held key's repeat does not");
+    check(!room_press(&fire_release, 1, PLK_FIRE, &down), "a release does not");
+    check(!down, "the release lifts the key");
+    check(room_press(&fire_press, 1, PLK_FIRE, &down), "a second press counts");
+    check(!room_press(&retry_press, 1, PLK_FIRE, &down), "another key does not");
+    check(down, "another key leaves the fire key down");
+}
+
 int main() {
     test_layout();
     test_rooms();
@@ -670,6 +794,8 @@ int main() {
     ghost_replay("r22_fork_puzzle", "tests/replays/r22_fork_puzzle.krpl");
     ghost_replay("r26_clone_lock", "tests/replays/r26_clone_lock.krpl");
     test_retry();
+    test_chapter_parse();
+    test_room_press();
     std::printf("t-roomview checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-roomview\n"); return 1; }
     std::printf("PASS t-roomview\n");

@@ -60,6 +60,7 @@ struct Opts {
     const char* skin;        // M3s D214: a .kskin skin package to draw the kitties from, or 0
     const char* room;        // M3w D235: a room file to play (--room FILE)
     const char* room_log;    // M3w D235: a 4 B/tick record log to replay (--room-log FILE)
+    const char* chapter;     // M4e D250: a chapter file to play (--chapter FILE)
 };
 
 static void usage(void) {
@@ -68,7 +69,7 @@ static void usage(void) {
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
                   "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
-                  "[--room FILE] [--room-log FILE]");
+                  "[--room FILE] [--room-log FILE] [--chapter FILE]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -104,11 +105,23 @@ static void write_frame(Plat& p, RendCtx& r, const char* dir, u32 f, const u8* p
 static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu, const Settings* set, HubState* hub, HubDef* hd, HubFields* hf, bool in_hub) {
     (void)hf;
     if (in_hub) {
-        // M4d: render hub instead of scene
+        // M4e D251: the hub draws like the scene branch — r_begin, r_draw,
+        // one r_append_ui (the menu frame while the menu is open, else the
+        // hub frame), r_overlay and r_present — so the frame is not black
+        // and an open menu is drawn.
         r_begin(r, 0, tick);
+        r_draw(r, s.dl, 1);
         UiFrame uf;
-        hub_frame(hub, hd, &uf);
+        if (menu && menu->open && set) {
+            menu_frame(*menu, *set, &uf);
+        } else {
+            hub_frame(hub, hd, &uf);
+        }
         r_append_ui(r, uf);
+        UIRects ui;
+        memset(&ui, 0, sizeof ui);
+        ui.quads = 1;
+        r_overlay(r, ui, 1);
         r_present(r);
     } else {
         m0_scene_animate(&s, tick);
@@ -163,6 +176,11 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
             else o.room_log = v;
             continue;
         }
+        if (strcmp(a, "--chapter") == 0) {   // M4e D250
+            if (i + 1 >= argc) { usage(); return 2; }
+            o.chapter = argv[++i];
+            continue;
+        }
         if (strcmp(a, "--probe-candidate") == 0) {
             if (i + 1 >= argc) { usage(); return 2; }
             o.probe_candidate = argv[++i];
@@ -214,6 +232,9 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     // bench and the cutscene; a --room-log without a --room is a usage error.
     if (o.room_log && !o.room) { usage(); return 2; }
     if (o.room && (o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
+    // M4e D250: --chapter plays a chapter's rooms and so conflicts with the
+    // room, the probe, the bench and the cutscene.
+    if (o.chapter && (o.room || o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
@@ -312,8 +333,14 @@ struct RunArgs {
     RoomGhost* ghost;       // M3x D237: the preview's state, in the EngineState
     // M3x D238: R starts the room again.
     RoomBin* room_bin;      // the engine's compiled room (R reloads it)
+    RoomSource* room_src;   // M4e D250: the engine's parsed room (chapter_room's name)
     bool retry_down;        // the retry key is down (a held key counts once)
     u32 retry_n;            // retries this run (the room_retry line's n)
+    // M4e D250: the chapter the engine plays (--chapter FILE), or 0.
+    const ChapterDef* chapter;   // the chapter's rooms, in order
+    u32 chapter_i;               // the current room's index in the chapter
+    bool fire_down;              // the fire key is down (a held key counts once)
+    bool chapter_end;            // the chapter_end line is logged (once)
 };
 
 // M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
@@ -368,6 +395,22 @@ static void room_step(RunArgs& a) {
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
 }
 
+// M4e D250: open a room — parse, layout, compile with id 0 and the quad
+// bound (REQ_QUADS beside the bound for a room that has a requester). The
+// scratch World is filled from the compiled room for the bound; it is the
+// preview's World, never one on the stack. Returns 0, or the refusal's
+// reason: parse, size or quads.
+static const char* room_open(const char* path, RoomSource& src, RoomBin& bin, World& scratch) {
+    if (!room_parse_file(path, &src)) return "parse";
+    RoomLayout lay;
+    if (!room_layout(src.w, src.h, &lay)) return "size";
+    room_compile(src, &bin, 0);
+    lv_world_from_room(scratch, bin);
+    u32 dialog = scratch.req[0].id != 0 ? REQ_QUADS : 0u;
+    if (room_quads_max(scratch, src.w, src.h) + dialog > UI_QUAD_MAX) return "quads";
+    return 0;
+}
+
 // M3x D238: R starts the room again — after a win, after a loss, and while
 // recording. The session is re-initialised and the engine's compiled room
 // reloaded; the preview goes off and the replay flag clears. room_keys
@@ -379,6 +422,37 @@ static void room_reset(RunArgs& a) {
     a.room_done = false;
     a.retry_n++;
     LOGF(*a.plat, "room_retry n=%u", a.retry_n);
+}
+
+// M4e D250: a win in a chapter starts the next room — open it, restart the
+// session on its bin, the preview goes off, the room's done flag clears and
+// its size updates. After the last room the chapter ends once, and nothing
+// more happens.
+static void room_next(RunArgs& a) {
+    const ChapterDef& ch = *a.chapter;
+    if (a.chapter_i + 1 >= ch.count) {
+        if (!a.chapter_end) {
+            a.chapter_end = true;
+            LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
+        }
+        return;
+    }
+    a.chapter_i++;
+    // Every room was opened before the window opened; a file that went away
+    // since ends the chapter here, and the finished room stays.
+    const char* why = room_open(ch.room[a.chapter_i], *a.room_src, *a.room_bin, a.ghost->w);
+    if (why) {
+        LOGF(*a.plat, "room_refused path=%s reason=%s", ch.room[a.chapter_i], why);
+        a.chapter = 0;
+        return;
+    }
+    session_restart(*a.session, *a.room_bin);
+    a.ghost->on = false;
+    a.room_done = false;
+    a.room_w = a.room_bin->w;
+    a.room_h = a.room_bin->h;
+    LOGF(*a.plat, "chapter_room n=%u of=%u name=%s", a.chapter_i + 1, ch.count,
+         a.room_src->name);
 }
 
 // M3o D191: feed already-polled platform events into the settings menu. Only
@@ -513,6 +587,11 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             // M3x D238: R starts the room again. Its state is followed while paused
             // too, or a release behind the menu would swallow the next press.
             bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
+            // M4e D250: in a chapter a fresh fire press after the room is
+            // done starts the next room — or the same one after a loss. Its
+            // state is followed while paused too, or a fire held since
+            // before the win would count.
+            bool fire = a.chapter && room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
             if (paused) {
                 a.session->in.dir = 0;
                 a.session->in.fire = 0;
@@ -527,6 +606,10 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
                 if (retry) room_reset(a);
+                else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
+                    if (a.session->world.player.win) room_next(a);
+                    else room_reset(a);
+                }
             }
             if (splash_now) {
                 render_splash(*a.r, i);
@@ -554,7 +637,8 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                     LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
                 }
             } else if (a.in_hub) {
-                hub_tick(*a.hub, *a.hf);
+                // M4e D251: an open menu pauses the hub like the sim.
+                if (!a.menu || !a.menu->open) hub_tick(*a.hub, *a.hf);
             } else if (!a.menu || !a.menu->open) {
                 advance = true;
             }
@@ -608,6 +692,9 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             // M3x D238: R starts the room again. Its state is followed while paused
             // too, or a release behind the menu would swallow the next press.
             bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
+            // M4e D250: the chapter's fire press, as in run_frames — its
+            // state is followed while paused too.
+            bool fire = a.chapter && room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
             if (paused) {
                 a.session->in.dir = 0;
                 a.session->in.fire = 0;
@@ -619,6 +706,10 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
                 if (retry) room_reset(a);
+                else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
+                    if (a.session->world.player.win) room_next(a);
+                    else room_reset(a);
+                }
             }
         }
 
@@ -657,8 +748,6 @@ static void render_splash(RendCtx& r, u32 frame_i) {
             if (a.seq->done) {
                 LOGF(*a.plat, "seq=done ticks=%u", a.seq->tick);
             }
-        } else if (a.in_hub) {
-            hub_tick(*a.hub, *a.hf);
         } else if (!due) {
             plat_sleep_us(500);
             continue;
@@ -678,6 +767,9 @@ static void render_splash(RendCtx& r, u32 frame_i) {
                 if (!a.room_done) room_step(a);
                 ticks++;
             } else {
+                // M4e D251: the hub steps once per due tick — and not at
+                // all when no tick is due (the loop above waits for one).
+                if (a.in_hub) hub_tick(*a.hub, *a.hf);
                 ticks++;
                 render_frame(*a.r, *a.scene, tick, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             }
@@ -809,6 +901,7 @@ struct EngineState {
     World hworld;
     RoomBin srb;
     RoomSource ssrc;
+    ChapterDef chap;       // M4e D250: the chapter's rooms (--chapter), in order
     World seq_world;
     SeqState seq;
     SeqDef seq_def;
@@ -881,31 +974,19 @@ struct EngineState {
         return 2;
     }
 
-    // M3w D235: --room FILE [--room-log FILE]: parse, compile with id 0 and
-    // load into the engine's Session before any Vulkan object exists. A
-    // refusal logs room_refused and ends with rc 2.
+    // M3w D235: --room FILE [--room-log FILE]: open the room (M4e D250's
+    // room_open) and load it into the engine's Session before any Vulkan
+    // object exists. A refusal logs room_refused and ends with rc 2.
     bool room_mode = false;
     if (o.room) {
-        if (!room_parse_file(o.room, &es->ssrc)) {
-            LOGF(plat, "room_refused path=%s reason=parse", o.room);
+        const char* why = room_open(o.room, es->ssrc, es->srb, es->ghost.w);
+        if (why) {
+            LOGF(plat, "room_refused path=%s reason=%s", o.room, why);
             pl_shutdown(plat, 2);
             return 2;
         }
-        RoomLayout lay;
-        if (!room_layout(es->ssrc.w, es->ssrc.h, &lay)) {
-            LOGF(plat, "room_refused path=%s reason=size", o.room);
-            pl_shutdown(plat, 2);
-            return 2;
-        }
-        room_compile(es->ssrc, &es->srb, 0);
         session_load_room(sess, es->srb);
         sess.play = o.room_log ? 0u : 1u;
-        u32 dialog = sess.world.req[0].id != 0 ? REQ_QUADS : 0u;
-        if (room_quads_max(sess.world, es->ssrc.w, es->ssrc.h) + dialog > UI_QUAD_MAX) {
-            LOGF(plat, "room_refused path=%s reason=quads", o.room);
-            pl_shutdown(plat, 2);
-            return 2;
-        }
         u32 rec_n = 0;
         if (o.room_log) {
             Buf lbuf;
@@ -933,6 +1014,41 @@ struct EngineState {
         es->ra.room_h = es->srb.h;
         LOGF(plat, "room name=%s size=%ux%u log=%u", es->ssrc.name,
              es->ssrc.w, es->ssrc.h, rec_n);
+    }
+
+    // M4e D250: --chapter FILE — the chapter's rooms in order. A bad file
+    // logs chapter_refused and ends with rc 2; then every room is opened
+    // once, so a bad one ends the run with room_refused before the window
+    // opens; then the first room loads as with --room.
+    if (o.chapter) {
+        if (!chapter_parse_file(o.chapter, &es->chap)) {
+            LOGF(plat, "chapter_refused path=%s", o.chapter);
+            pl_shutdown(plat, 2);
+            return 2;
+        }
+        for (u32 i = 0; i < es->chap.count; i++) {
+            const char* why = room_open(es->chap.room[i], es->ssrc, es->srb, es->ghost.w);
+            if (why) {
+                LOGF(plat, "room_refused path=%s reason=%s", es->chap.room[i], why);
+                pl_shutdown(plat, 2);
+                return 2;
+            }
+        }
+        // The first room loads as with --room: opened again — it cannot
+        // fail, every room was just opened — and loaded into the Session.
+        room_open(es->chap.room[0], es->ssrc, es->srb, es->ghost.w);
+        session_load_room(sess, es->srb);
+        sess.play = 1u;
+        room_mode = true;
+        es->ra.room_mode = true;
+        es->ra.chapter = &es->chap;
+        es->ra.chapter_i = 0;
+        es->ra.room_w = es->srb.w;
+        es->ra.room_h = es->srb.h;
+        LOGF(plat, "room name=%s size=%ux%u log=0", es->ssrc.name,
+             es->ssrc.w, es->ssrc.h);
+        LOGF(plat, "chapter_room n=1 of=%u name=%s", es->chap.count,
+             es->ssrc.name);
     }
 
     LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
@@ -1174,6 +1290,7 @@ struct EngineState {
     ra.session = &sess;
     ra.ghost = &es->ghost;   // M3x D237: the preview lives in the EngineState
     ra.room_bin = &es->srb;   // M3x D238: R reloads the engine's compiled room
+    ra.room_src = &es->ssrc;  // M4e D250: chapter_room's name comes from it
     ra.hub = &hub_state;
     ra.hf = &hub_fields;
     ra.hd = &hd;

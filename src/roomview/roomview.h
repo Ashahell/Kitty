@@ -70,3 +70,8 @@ void ghost_update(RoomGhost& g, const World& w, ForkRec* forks,
 // date, so a held key — repeated presses with no release between them —
 // counts once. room_keys keeps dropping the key.
 bool room_retry(const PlatEvent* ev, u32 count, bool* down);
+
+// M4e (D250): room_retry's rule for any key: true when the events hold a
+// fresh press of `plk` while *down is false; *down is kept up to date, so
+// a held key counts once and a release makes the next press count again.
+bool room_press(const PlatEvent* ev, u32 count, u8 plk, bool* down);

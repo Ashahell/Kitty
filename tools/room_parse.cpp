@@ -96,6 +96,7 @@ static bool id_taken(const RoomSource& r, const char* name) {
 
 bool room_parse_file(const char* path, RoomSource* out) {
     g_file = path ? path : "?";
+    g_line = 0;
     std::FILE* f = std::fopen(path, "rb");
     if (!f) return fail("cannot open room file");
     RoomSource r;
@@ -483,4 +484,73 @@ void room_compile(const RoomSource& src, RoomBin* out, u16 room_id) {
     }
     rb.crc32c = crc32c_update(0, (const u8*)&rb + 16, sizeof(RoomBin) - 16);
     *out = rb;
+}
+
+// M4e (D249): the chapter grammar — CHAPTER name first and once (the id
+// rule above), then ROOM path, 1 to 32 times. `;` starts a comment and
+// blank lines are skipped. A refusal carries the Guru line and leaves *out
+// alone; the definition is built in a static copy, not on the stack
+// (ChapterDef is 3 KB and the AROS stack is small).
+bool chapter_parse_file(const char* path, ChapterDef* out) {
+    g_file = path ? path : "?";
+    g_line = 0;
+    std::FILE* f = std::fopen(path, "rb");
+    if (!f) return fail("cannot open chapter file");
+    static ChapterDef r;
+    std::memset(&r, 0, sizeof r);
+    bool ok = true;
+    bool seen = false;
+    char raw[128];
+    while (ok && std::fgets(raw, sizeof raw, f)) {
+        g_line++;
+        size_t n = std::strlen(raw);
+        if (n + 1 >= sizeof raw && raw[n - 1] != '\n') {
+            // The buffer filled without a newline: the line is longer than
+            // it unless it ends exactly here (no trailing newline at EOF).
+            int c = std::fgetc(f);
+            if (c != '\n' && c != EOF) { ok = fail("line too long"); break; }
+        }
+        char* nl = std::strchr(raw, '\n');
+        if (nl) *nl = 0;
+        char* semi = std::strchr(raw, ';');       // the only comment form
+        if (semi) *semi = 0;
+        // tokenize (the room parser's shape)
+        char* tok[8];
+        int nt = 0;
+        char* p = raw;
+        while (*p && nt < 8) {
+            while (*p == ' ' || *p == '\t' || *p == '\r') p++;
+            if (!*p) break;
+            tok[nt++] = p;
+            while (*p && *p != ' ' && *p != '\t' && *p != '\r') p++;
+            if (*p) *p++ = 0;
+        }
+        if (nt == 0) continue;
+        if (std::strcmp(tok[0], "CHAPTER") == 0) {
+            if (seen) { ok = fail("second CHAPTER"); break; }
+            seen = true;
+            if (nt != 2) { ok = fail("CHAPTER takes name"); break; }
+            if (!parse_id(tok[1], r.name, sizeof r.name)) {
+                ok = fail("CHAPTER name is not an id");
+                break;
+            }
+        } else if (std::strcmp(tok[0], "ROOM") == 0) {
+            if (!seen) { ok = fail("ROOM before CHAPTER"); break; }
+            if (nt != 2) { ok = fail("ROOM takes path"); break; }
+            if (r.count >= CHAPTER_MAX_ROOMS) { ok = fail("too many rooms"); break; }
+            if (std::strlen(tok[1]) >= CHAPTER_PATH_LEN) {
+                ok = fail("room path too long");
+                break;
+            }
+            std::snprintf(r.room[r.count++], CHAPTER_PATH_LEN, "%s", tok[1]);
+        } else {
+            ok = fail("unknown word '%s'", tok[0]);
+            break;
+        }
+    }
+    std::fclose(f);
+    if (!ok) return false;
+    if (r.count == 0) return fail("chapter has no rooms");
+    *out = r;
+    return true;
 }

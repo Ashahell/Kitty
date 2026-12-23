@@ -1307,3 +1307,9 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-2f41055.md
+
+## [2026-12-23] ingest | M4 implementation status
+- Disposition: Update; Outdated
+- Raw: raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md
+- Raw: raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md
+- Updated: M3 implementation status

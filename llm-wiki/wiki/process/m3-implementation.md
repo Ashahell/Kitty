@@ -518,6 +518,10 @@ M3v, which landed while it ran; its r22 and r33 reference values predate `e2126f
   262,144. The state now lives in one allocated `EngineState`.
 - **Hub screen (from the code):** the hub path calls neither `r_draw` nor `r_overlay`, so it draws
   nothing. Open.
+
+> **Status: Outdated** (2026-12-23)
+> The hub draws since M4e ([M4 page](m4-implementation.md)).
+
 - **Open for the owner:** r03, r06, r09, r10, r11 and r12 cannot be won from live input, because no
   gesture commits JUMP, FORBID, a plain mutex claim or a requester button.
 
@@ -581,6 +585,9 @@ Dispatched on `nvidia/qwen/qwen4-35b-a3b`, pinned to `6d9b28b`, host only
 - **AROS harness script:** `run_m2.aros` lacked nine rooms (r21 to r26, r31 to r33); regenerated.
 - **Open:** some test objects do not depend on `session.h` in the Makefile, so after a change to
   `Session` t-fuzz can report false rewind failures until a clean build.
+
+> **Status: Outdated** (2026-12-23)
+> Fixed in M4e, D252 ([M4 page](m4-implementation.md)).
 
 ## Real hardware: Dell E6320 (2026-12-10)
 

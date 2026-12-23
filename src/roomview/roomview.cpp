@@ -307,15 +307,15 @@ void ghost_update(RoomGhost& g, const World& w, ForkRec* forks,
     }
 }
 
-// M3x (D238): R starts the room again. A held key arrives as repeated
-// presses with no release between them, so *down keeps the press state: a
-// press while *down is false is the one that counts, and a release makes
-// the next press count again.
-bool room_retry(const PlatEvent* ev, u32 count, bool* down) {
+// M4e (D250): room_retry's rule for any key. A held key arrives as
+// repeated presses with no release between them, so *down keeps the press
+// state: a press while *down is false is the one that counts, and a
+// release makes the next press count again.
+bool room_press(const PlatEvent* ev, u32 count, u8 plk, bool* down) {
     bool hit = false;
     for (u32 i = 0; i < count; i++) {
         const PlatEvent& e = ev[i];
-        if (e.kind != PEV_KEY || e.a != PLK_RETRY) continue;
+        if (e.kind != PEV_KEY || e.a != plk) continue;
         if (e.b) {
             if (!*down) hit = true;
             *down = true;
@@ -324,4 +324,10 @@ bool room_retry(const PlatEvent* ev, u32 count, bool* down) {
         }
     }
     return hit;
+}
+
+// M3x (D238): R starts the room again — room_press's rule for the retry
+// key, so a held key counts once.
+bool room_retry(const PlatEvent* ev, u32 count, bool* down) {
+    return room_press(ev, count, PLK_RETRY, down);
 }

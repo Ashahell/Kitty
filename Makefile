@@ -727,6 +727,15 @@ build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M4e (D252): the test objects do not list the headers they include (the
+# t-roomview rule's shape), so a header change would not rebuild them. This
+# recipe-less rule adds the dependency: the compile rules above keep the
+# commands, and make merges the prerequisites of both rules.
+TEST_HDRS := $(wildcard src/*/*.h src/platform/*/*.h tools/*.h)
+$(addsuffix .o,$(TESTS)) build/tests/obj/sim.o build/tests/obj/snapshot.o \
+build/tests/obj/input.o build/tests/obj/level.o build/tests/obj/session.o \
+build/tests/obj/roomview.o: $(TEST_HDRS)
+
 # M3r (D209): the splash test links splash.o — no platform object, no Vulkan:
 # the .ksplash decoder is pure data.
 build/tests/obj/splash.o: src/ui/splash.cpp src/include/splash.h

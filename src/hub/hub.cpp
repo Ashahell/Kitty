@@ -162,6 +162,24 @@ void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out) {
     constexpr u32 OFFSET_X = 40;
     constexpr u32 OFFSET_Y = 38;
 
+    // M4e (D251): the backdrop and the plaza floor first, so the hub covers
+    // the frame the scene drew under it: a backdrop 0,0 to 320,256 in
+    // palette 0, then the plaza floor in palette 1 from cell 1,1 to the end
+    // of cell 10,7. Both count in nrect and nquad.
+    UiQuad* bg = &out->quads[out->nquad++];
+    bg->x0 = 0; bg->y0 = 0; bg->x1 = 320; bg->y1 = 256;
+    bg->u0 = 0; bg->v0 = 0; bg->u1 = 0; bg->v1 = 0;
+    bg->pal = 0; bg->pad[0] = bg->pad[1] = bg->pad[2] = 0;
+    out->nrect++;
+    UiQuad* fl = &out->quads[out->nquad++];
+    fl->x0 = (float)(OFFSET_X + CELL);        // cell 1,1 ...
+    fl->y0 = (float)(OFFSET_Y + CELL);
+    fl->x1 = (float)(OFFSET_X + 11 * CELL);   // ... to the end of cell 10,7
+    fl->y1 = (float)(OFFSET_Y + 8 * CELL);
+    fl->u0 = 0; fl->v0 = 0; fl->u1 = 0; fl->v1 = 0;
+    fl->pal = 1; fl->pad[0] = fl->pad[1] = fl->pad[2] = 0;
+    out->nrect++;
+
     // Draw places as squares
     for (u32 i = 0; i < hd->place_count; i++) {
         const HubPlace& p = hd->place[i];
