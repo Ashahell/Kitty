@@ -1291,3 +1291,7 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-4d9042a.md
+
+## [2026-12-23] ingest | M3 implementation status
+- Disposition: Update; Outdated
+- Raw: raw/dispatch/2026-12-23-m3z-room-controls-prompt.md
