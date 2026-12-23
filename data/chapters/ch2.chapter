@@ -1,0 +1,5 @@
+; M4i (D264): chapter 2, the Mirror: FORK. More rooms go at the end (D253: a flag is a position).
+CHAPTER ch2
+ROOM tests/rooms/r21_fork_intro.room
+ROOM tests/rooms/r22_fork_puzzle.room
+ROOM tests/rooms/r23_fork_timing.room

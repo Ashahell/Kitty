@@ -1,0 +1,5 @@
+; M4i (D264): chapter 4, the Garden: MUTEX. More rooms go at the end (D253: a flag is a position).
+CHAPTER ch4
+ROOM tests/rooms/r24_lock.room
+ROOM tests/rooms/r25_two_locks.room
+ROOM tests/rooms/r26_clone_lock.room

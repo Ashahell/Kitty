@@ -577,3 +577,12 @@ u32 chapter_resume(const ChapterDef& c, u64 flags) {
     }
     return 0;
 }
+
+u32 chapter_won(const ChapterDef& c, u64 flags) {
+    u32 n = 0;
+    for (u32 i = 0; i < c.count; i++) {
+        int bit = chapter_bit(c, i);
+        if (bit >= 0 && ((flags >> bit) & 1ull)) n++;
+    }
+    return n;
+}

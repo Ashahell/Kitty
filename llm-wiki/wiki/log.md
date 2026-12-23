@@ -1337,3 +1337,8 @@
 ## [2026-12-23] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-23-main-push-cc6a1f1.md
+
+## [2026-12-23] ingest | M4 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-23-m4i-hub-prompt.md
+- Raw: raw/reviews/2026-12-23-m4i-hub-run-finish-and-commit.md

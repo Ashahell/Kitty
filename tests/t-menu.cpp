@@ -649,6 +649,56 @@ static void hint_checks() {
     check(!hint_frame(&f) && quads_equal(f, before), "D259: a frame with glyphs is left alone");
 }
 
+// M4i D267: the WORKBENCH row, and D266: the hub's two lines.
+static void workbench_checks() {
+    Settings s = settings_default();
+    for (u32 i = 0; i < 4; i++) {
+        bool saves = (i & 1) != 0, hub = (i & 2) != 0;
+        MenuState m = opened(saves);
+        m.hub = hub;
+        u8 want[MENU_ITEMS];
+        u32 n = 0;
+        want[n++] = MENU_CONTINUE;
+        if (hub) want[n++] = MENU_WORKBENCH;
+        if (saves) { want[n++] = MENU_LOAD_GAME; want[n++] = MENU_NEW_GAME; }
+        want[n++] = MENU_CONTROLS;
+        want[n++] = MENU_SETTINGS_ROW;
+        want[n++] = MENU_QUIT;
+        bool ok = menu_rows(m) == n;
+        for (u32 r = 0; r < n; r++) ok = ok && menu_item(m, r) == want[r];
+        check(ok, "D267: MAIN's rows for each mix of saves and hub");
+        for (u32 r = 0; r < n; r++) {
+            MenuState q = m;
+            q.sel = (u8)r;
+            menu_key(q, s, PLK_FIRE, 0);
+            if (want[r] == MENU_WORKBENCH) check(!q.open && q.act == MENU_DO_HUB, "D267: WORKBENCH asks for the hub");
+            if (!q.open || q.page == MENU_MAIN) continue;
+            menu_key(q, s, PLK_ESC, 0);
+            check(q.open && q.page == MENU_MAIN && q.sel == r, "D267: ESC leads back to the row");
+        }
+        UiFrame f;
+        menu_frame(m, s, &f);
+        float low = 0.0f;
+        for (u32 k = f.nrect; k < f.nquad; k++)
+            if (f.quads[k].y1 > low && f.quads[k].y0 < 198.0f) low = f.quads[k].y1;
+        check(f.nquad < UI_QUAD_MAX && low <= 194.0f, "D267: the rows stay above the hints");
+    }
+    UiFrame f;
+    std::memset(&f, 0, sizeof f);
+    caption_frame("shop 1/3", "fire: enter", &f);
+    check(f.nrect == 0 && f.nquad == 19, "D266: glyphs only");
+    u32 tx = 0, ty = 0;
+    font_cell((u8)'S', &tx, &ty);
+    const UiQuad& q = f.quads[0];
+    check(q.x0 == 128.0f && q.y0 == 208.0f && q.pal == 13 && q.u0 == (float)tx / (float)FONT_ATLAS_W &&
+          q.v0 == (float)ty / (float)FONT_ATLAS_H, "D266: centred, in capitals");
+    check(f.quads[8].x0 == 116.0f && f.quads[8].y0 == 222.0f, "D266: the second line below");
+    f.nquad = UI_QUAD_MAX - 2;
+    caption_frame("shop 1/3", "", &f);
+    check(f.nquad == UI_QUAD_MAX, "D266: a full frame stays in bounds");
+    caption_frame("a", "b", 0);    // must not dereference
+}
+
 int main() {
     font_checks();
     settings_helper_checks();
@@ -658,6 +708,7 @@ int main() {
     menu_frame_checks();
     requester_checks();
     hint_checks();
+    workbench_checks();
 
     std::printf("t-menu checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-menu\n" : "PASS t-menu\n");

@@ -803,6 +803,26 @@ static void test_chapter_flags() {
     // A 13-room ch1 with its first twelve won: room 12 has no bit, so 0.
     check(chapter_resume(chapter_named("ch1", 13), 0xFFFull) == 0,
           "a 13-room ch1 with twelve won resumes at 0");
+
+    // chapter_won (D264).
+    check(chapter_won(c1, 0ull) == 0 && chapter_won(c1, 0x805ull) == 3, "chapter_won counts the set flags");
+    check(chapter_won(c1, ~0ull) == 12 && chapter_won(c1, 0xFFFull << 12) == 0, "and only the chapter's own");
+    check(chapter_won(chapter_named("ch2", 3), 0xF000ull) == 3, "ch2's three rooms are bits 12 to 14");
+    check(chapter_won(chapter_named("ch1", 13), ~0ull) == 12, "a room without a flag never counts");
+}
+
+// --- the chapter files of the game (D264) --------------------------------------
+static void test_game_chapters() {
+    static const char* const first[] = { "r01_corridor", "r21_fork_intro", "r31_join_intro", "r24_lock" };
+    for (u32 i = 0; i < 4; i++) {
+        char path[64], room[64];
+        std::snprintf(path, sizeof path, "data/chapters/ch%u.chapter", i + 1);
+        std::snprintf(room, sizeof room, "tests/rooms/%s.room", first[i]);
+        ChapterDef c;
+        check(chapter_parse_file(path, &c), path);
+        check(c.count == (i ? 3u : 12u) && !std::strcmp(c.room[0], room), "D264: its rooms");
+        check(chapter_bit(c, 0) == (int)i * 12, "D264: its name gives it its own flags");
+    }
 }
 
 // --- room_press (D250): room_retry's rule for any key -------------------------
@@ -839,6 +859,7 @@ int main() {
     test_retry();
     test_chapter_parse();
     test_chapter_flags();
+    test_game_chapters();
     test_room_press();
     std::printf("t-roomview checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-roomview\n"); return 1; }

@@ -57,3 +57,7 @@ int chapter_bit(const ChapterDef& c, u32 room);
 // M4f (D253): the room a chapter resumes at — the first whose flag is not
 // set; 0 when a room before that has no flag bit, or when every room is won.
 u32 chapter_resume(const ChapterDef& c, u64 flags);
+
+// M4i (D264): how many of the chapter's rooms are won. A chapter is finished when
+// that is c.count.
+u32 chapter_won(const ChapterDef& c, u64 flags);

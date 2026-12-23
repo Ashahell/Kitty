@@ -31,7 +31,7 @@ static constexpr float kFooterY0 = 198.0f;
 static constexpr float kFooterStep = 10.0f;
 
 static const char* const kItems[MENU_ITEMS] = { "CONTINUE", "LOAD GAME", "NEW GAME", "CONTROLS",
-                                                "SETTINGS", "QUIT GAME" };
+                                                "SETTINGS", "QUIT GAME", "WORKBENCH" };
 static const char* const kSettings[SET_COUNT] = { "FOG", "POINT LIGHTS", "RESOLUTION", "DISPLAY" };
 static const char* const kKeys[KEY_COUNT] = { "UP", "DOWN", "LEFT", "RIGHT", "FIRE", "RESTART" };
 static const char* const kTitles[] = { "MENU", "LOAD GAME", "NEW GAME", "START OVER?", "CONTROLS",
@@ -58,12 +58,14 @@ u32 menu_rows(const MenuState& m) {
     case MENU_ERASE: return 2;
     case MENU_KEYS: return KEY_COUNT + 2;          // DEFAULTS, BACK
     case MENU_SETTINGS: return SET_COUNT + 1;      // BACK
-    default: return m.saves ? MENU_ITEMS : MENU_ITEMS - 2;
+    default: return 4u + (m.saves ? 2u : 0u) + (m.hub ? 1u : 0u);
     }
 }
 
 u8 menu_item(const MenuState& m, u32 row) {
-    return (u8)(m.saves || row == 0 ? row : row + 2u);
+    if (row == 0) return MENU_CONTINUE;
+    if (m.hub && row == 1) return MENU_WORKBENCH;
+    return (u8)(row - (m.hub ? 1u : 0u) + (m.saves ? 0u : 2u));
 }
 
 // Another page, on the row it is normally entered at.
@@ -83,7 +85,9 @@ static void back(MenuState& m) {
     case MENU_SETTINGS: item = MENU_SETTINGS_ROW; break;
     default: m.open = 0; return;
     }
-    go(m, MENU_MAIN, (u8)(m.saves || item == MENU_CONTINUE ? item : item - 2));
+    u8 row = 0;
+    while (menu_item(m, row) != item) row++;       // item is one of MAIN's rows
+    go(m, MENU_MAIN, row);
 }
 
 // The game is asked for something, and play goes on.
@@ -123,6 +127,7 @@ static void choose(MenuState& m) {
     case MENU_CONTROLS: go(m, MENU_KEYS, 0); break;
     case MENU_SETTINGS_ROW: go(m, MENU_SETTINGS, 0); break;
     case MENU_QUIT: m.quit = 1; break;
+    case MENU_WORKBENCH: ask(m, MENU_DO_HUB); break;
     default: break;
     }
 }
@@ -294,6 +299,18 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out) {
     if (m.page == MENU_SETTINGS) hint[1] = "L/R: CHANGE";
     if (m.wait) { hint[0] = "PRESS A NEW KEY"; hint[1] = ""; hint[2] = "ESC: CANCEL"; }
     for (u32 i = 0; i < 3u; i++) centred(kFooterY0 + (float)i * kFooterStep, hint[i]);
+}
+
+void caption_frame(const char* line1, const char* line2, UiFrame* out) {
+    if (!out) return;
+    const char* line[2] = { line1, line2 };
+    for (u32 i = 0; i < 2u; i++) {
+        char t[40] = {};
+        put(t, sizeof t, line[i]);
+        for (char* c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+        frame_text(out, ((float)UI_W - (float)(text_len(t) * FONT_GLYPH_W)) / 2.0f, 208.0f + 14.0f * (float)i, t,
+                   MENU_PAL_TEXT);
+    }
 }
 
 void requester_frame(u32 sel, UiFrame* out) {

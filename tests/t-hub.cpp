@@ -12,6 +12,7 @@
 #include "platform.h"
 #include "solve.h"
 #include "flowfield.h"
+#include "menu.h"
 
 static int g_fail = 0;
 static int g_checks = 0;
@@ -481,6 +482,82 @@ static void init_refusals() {
     check(!hub_init(h, hf, d, w, 6, 3), "hub_init refuses a resident with no stops");
 }
 
+// ---------------------------------------------------------------------------
+// M4i D265: Kitty in the hub
+// ---------------------------------------------------------------------------
+static void walk(HubKitty& k, const World& w, u32 ticks, u8 dirs) {
+    for (u32 i = 0; i < ticks; i++) hub_kitty_tick(k, w, 12, 9, dirs);
+}
+
+static void hub_kitty_case() {
+    static HubDef d;
+    static RoomBin rb;
+    static World w;
+    static HubState h;
+    static HubFields hf;
+    check(hub_parse_file("tests/hub/hub_v0.hub", &d) && room_compile_file(d.room, &rb, 0), "D265: the hub loads");
+    lv_world_from_room(w, rb);
+    check(hub_init(h, hf, d, w, rb.w, rb.h), "D265: hub_init");
+    HubKitty k;
+    hub_kitty_init(k, d, 0);
+    check(k.x == 2 && k.y == 2 && k.timer == 0 && hub_kitty_place(k, d) == 0, "D265: she starts at the clock");
+    walk(k, w, 5, 0);
+    check(k.x == 2 && k.y == 2 && k.timer == 0, "D265: no key, no step");
+    walk(k, w, 1, DIR_E);
+    check(k.x == 3 && k.timer == TICKS_PER_CELL && k.dir == 1 && hub_kitty_place(k, d) == -1, "D265: a step starts at once");
+    walk(k, w, 7, 0);
+    check(k.x == 3 && k.timer == 1, "D265: and goes on without the key");
+    walk(k, w, 1, 0);
+    check(k.timer == 0 && k.x == 3, "D265: for 8 ticks");
+    hub_kitty_init(k, d, 0);
+    walk(k, w, 24, DIR_E);
+    check(k.x == 5 && k.timer == 1, "D265: a held key takes 8 ticks a cell");
+    walk(k, w, 25, DIR_E);
+    check(k.x == 9 && hub_kitty_place(k, d) == -1, "D265: a place does not count during the step");
+    walk(k, w, 7, 0);
+    check(k.timer == 1 && hub_kitty_place(k, d) == -1, "D265: until its last tick");
+    walk(k, w, 1, 0);
+    check(hub_kitty_place(k, d) == 1, "D265: then she is at the shop");
+    walk(k, w, 80, DIR_E);
+    check(k.x == 10 && k.y == 2 && k.timer == 0, "D265: the wall stops her");
+    walk(k, w, 1, (u8)(DIR_N | DIR_E | DIR_S | DIR_W));
+    check(k.x == 10 && k.y == 1 && k.dir == 0, "D265: north comes first");
+    walk(k, w, 9, DIR_N);
+    check(k.y == 1 && k.timer == 0, "D265: the wall in the north too");
+    HubKitty edge = { 0, 0, 0, 0 };
+    static World open;
+    std::memset(&open, 0, sizeof open);
+    hub_kitty_tick(edge, open, 1, 1, DIR_N); hub_kitty_tick(edge, open, 1, 1, DIR_E);
+    hub_kitty_tick(edge, open, 1, 1, DIR_S); hub_kitty_tick(edge, open, 1, 1, DIR_W);
+    check(edge.x == 0 && edge.y == 0 && edge.timer == 0, "D265: the edge of the room stops her");
+
+    // The picture.
+    HubGame g;
+    std::memset(&g, 0, sizeof g);
+    g.count = 3;
+    g.ch[0].open = g.ch[1].open = 1;
+    hub_kitty_init(g.kitty, d, 1);
+    static UiFrame base, f;
+    u64 before = hub_hash(h);
+    hub_frame(&h, &d, &base);
+    hub_game_frame(h, d, g, &f);
+    check(f.nrect == f.nquad && f.nquad == base.nquad + 2 && f.nquad <= UI_QUAD_MAX, "D265: two rects more, no text");
+    check(f.quads[2].pal == 4 && f.quads[3].pal == 4 && f.quads[4].pal == 12 && f.quads[5].pal == 12,
+          "D265: a closed place, or one without a chapter, is dark");
+    const UiQuad& out = f.quads[base.nquad];
+    const UiQuad& in = f.quads[base.nquad + 1];
+    check(out.x0 == 223.0f && out.y0 == 81.0f && out.x1 == 237.0f && out.y1 == 95.0f && out.pal == 13 &&
+          in.x0 == 225.0f && in.y0 == 83.0f && in.x1 == 235.0f && in.y1 == 93.0f && in.pal == 7, "D265: Kitty in her cell");
+    g.kitty.timer = 4;
+    g.kitty.dir = 1;
+    hub_game_frame(h, d, g, &f);
+    check(f.quads[base.nquad].x0 == 213.0f && f.quads[base.nquad].y0 == 81.0f, "D265: half a step back, from the west");
+    g.kitty.dir = 0;
+    hub_game_frame(h, d, g, &f);
+    check(f.quads[base.nquad].x0 == 223.0f && f.quads[base.nquad].y0 == 91.0f, "D265: or from the south");
+    check(hub_hash(h) == before, "D265: the residents are untouched");
+}
+
 int main() {
     bad_fixtures();
     golden_corridor();
@@ -488,6 +565,7 @@ int main() {
     golden_walled();
     init_refusals();
     hub_v0_case();
+    hub_kitty_case();
 
     std::printf("t-hub checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-hub\n" : "PASS t-hub\n");

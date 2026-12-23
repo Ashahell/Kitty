@@ -63,6 +63,7 @@ struct Opts {
     const char* room_log;    // M3w D235: a 4 B/tick record log to replay (--room-log FILE)
     const char* chapter;     // M4e D250: a chapter file to play (--chapter FILE)
     const char* save_root;   // M4f D254: the chapter's save root (--save-root DIR)
+    bool game;               // M4i D266: the whole game (--game, or no arguments at all)
 };
 
 static void usage(void) {
@@ -71,7 +72,7 @@ static void usage(void) {
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
                   "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
-                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--save-root DIR]");
+                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--game] [--save-root DIR]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -151,6 +152,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     o.seconds = -1;
     o.overdraw = 1;
     o.out = ".";
+    o.game = argc <= 1;
     o.present_dump = -1;
     o.lp_threads = -1;
     o.plant_alpha = -1.0f;   // D173: the alpha override is unset until --plant-alpha (a value in 0..1)
@@ -169,6 +171,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         if (strcmp(a, "--plant-key-off") == 0) { o.plant_key_off = true; continue; }  // D163
         if (strcmp(a, "--plant-alpha-off") == 0) { o.plant_alpha_off = true; continue; }  // D173 (debug)
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
+        if (strcmp(a, "--game") == 0) { o.game = true; continue; }   // M4i D266
         if (strcmp(a, "--menu-open") == 0) { o.menu_open = true; continue; }
         if (strcmp(a, "--seq") == 0) { o.seq = argv[++i]; continue; }   // M3o D191
         if (strcmp(a, "--room") == 0 || strcmp(a, "--room-log") == 0) {   // M3w D235
@@ -243,8 +246,9 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     // room, the probe, the bench and the cutscene.
     if (o.chapter && (o.room || o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
     // M4f D254: --save-root names the root the chapter's progress saves to;
-    // only a chapter saves, so it needs --chapter.
-    if (o.save_root && !o.chapter) { usage(); return 2; }
+    // only a chapter saves, so it needs --chapter or --game.
+    if (o.game && (o.chapter || o.room || o.tier_probe || o.bench || o.seq)) { usage(); return 2; }
+    if (o.save_root && !o.chapter && !o.game) { usage(); return 2; }
 
     if (o.tier_probe && (o.headless || o.windowed)) { usage(); return 2; }
     if (o.tier_probe) {
@@ -359,6 +363,12 @@ struct RunArgs {
     u32 chapter_i;               // the current room's index in the chapter
     bool fire_down;              // the fire key is down (a held key counts once)
     bool chapter_end;            // the chapter_end line is logged (once)
+    // M4i D266: the whole game: its chapters (0 without --game), and what the hub shows.
+    // chapter then points into chaps, and in_hub says whether Kitty is in the hub.
+    const ChapterDef* chaps;
+    u32 chap_n;
+    HubGame hub_game;
+    const World* hub_world;
     // M4f D254: the chapter's progress save — the loaded Progress (flags,
     // with stripes and authors kept as loaded) and the root it saves to.
     Progress progress;
@@ -391,7 +401,7 @@ static void hint_start(RunArgs& a) {
 // instead of the real World; the Session and its World are never written.
 static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhost& ghost,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        bool hint, bool art) {
+                        bool hint, bool art, const RunArgs* hub) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
     r_splash_want(r, back);
     r_begin(r, 0, tick);
@@ -405,6 +415,18 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
     if (menu && menu->open && set) {
         menu_frame(*menu, *set, &uf);
         r_append_ui(r, uf);
+    } else if (hub) {
+        const HubGame& g = hub->hub_game;
+        hub_game_frame(*hub->hub, *hub->hd, g, &uf);
+        if (hint) hint_frame(&uf);
+        int p = hub_kitty_place(g.kitty, *hub->hd);
+        if (p >= 0 && (u32)p < g.count) {
+            char line[HUB_NAME_LEN + 12];
+            if (g.ch[p].open) rt_fmt(line, sizeof line, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
+            else rt_fmt(line, sizeof line, "%s closed", hub->hd->place[p].name);
+            caption_frame(line, g.ch[p].open ? "fire: enter" : "", &uf);
+        }
+        r_append_ui(r, uf);
     } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         else if (hint) hint_frame(&uf);
@@ -415,6 +437,12 @@ static void render_room(RendCtx& r, const RScene& scene, Session& sess, RoomGhos
     ui.quads = 1;
     r_overlay(r, ui, 1);
     r_present(r);
+}
+
+// The room, or the hub while Kitty is in it.
+static void render_play(RunArgs& a, u32 tick) {
+    render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h, tick, a.menu, a.set,
+                a.hint != 0, a.art, a.in_hub ? &a : 0);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -457,6 +485,35 @@ static void room_step(RunArgs& a) {
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
 }
 
+// M4i D266: what the hub shows, from the progress.
+static void hub_fill(RunArgs& a) {
+    HubGame& g = a.hub_game;
+    g.count = a.chap_n;
+    for (u32 i = 0; i < a.chap_n; i++) {
+        g.ch[i].rooms = (u8)a.chaps[i].count;
+        g.ch[i].won = (u8)chapter_won(a.chaps[i], a.progress.flags);
+        g.ch[i].open = i == 0 || g.ch[i - 1].won == g.ch[i - 1].rooms;
+    }
+}
+
+// Kitty in the hub, at the first open chapter that is not finished (the last one when
+// all are).
+static void hub_enter(RunArgs& a) {
+    hub_fill(a);
+    u32 at = 0;
+    while (at + 1 < a.chap_n && a.hub_game.ch[at].won == a.hub_game.ch[at].rooms) at++;
+    hub_kitty_init(a.hub_game.kitty, *a.hd, at);
+    a.in_hub = true;
+    LOGF(*a.plat, "hub=open at=%s", a.hd->place[at].name);
+}
+
+// One tick of the hub.
+static void hub_step(RunArgs& a) {
+    hub_tick(*a.hub, *a.hf);
+    hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
+    if (a.hint) a.hint--;
+}
+
 // M4e D250: open a room — parse, layout, compile with id 0 and the quad
 // bound (REQ_QUADS beside the bound for a room that has a requester). The
 // scratch World is filled from the compiled room for the bound; it is the
@@ -496,7 +553,8 @@ static void room_goto(RunArgs& a, u32 i) {
     const char* why = room_open(ch.room[a.chapter_i], *a.room_src, *a.room_bin, a.ghost->w);
     if (why) {
         LOGF(*a.plat, "room_refused path=%s reason=%s", ch.room[a.chapter_i], why);
-        a.chapter = 0;
+        if (a.chaps) hub_enter(a);   // M4i D266: the game goes on in the hub
+        else a.chapter = 0;
         return;
     }
     session_restart(*a.session, *a.room_bin);
@@ -520,9 +578,28 @@ static void room_next(RunArgs& a) {
             a.chapter_end = true;
             LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
         }
+        if (a.chaps) hub_enter(a);
         return;
     }
     room_goto(a, a.chapter_i + 1);
+}
+
+// M4i D266: a fresh fire press in the hub enters the open chapter Kitty stands at.
+static void hub_fire(RunArgs& a) {
+    int p = hub_kitty_place(a.hub_game.kitty, *a.hd);
+    if (p < 0 || (u32)p >= a.chap_n || !a.hub_game.ch[p].open) return;
+    a.in_hub = false;
+    a.chapter = &a.chaps[p];
+    LOGF(*a.plat, "hub=close chapter=%s", a.chapter->name);
+    room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
+}
+
+// M4i D266: the game from its progress: the first room when nothing is won, else the hub.
+static void game_start(RunArgs& a) {
+    a.chapter = &a.chaps[0];
+    a.in_hub = false;
+    if (a.progress.flags) hub_enter(a);
+    else room_goto(a, 0);
 }
 
 // M3o D191: feed already-polled platform events into the settings menu. Only
@@ -547,22 +624,25 @@ static void menu_fill(RunArgs& a) {
     MenuState& m = *a.menu;
     for (u8 i = 0; i < KEY_COUNT; i++) pl_key_name(*a.plat, a.keys->raw[i], m.key[i], sizeof m.key[i]);
     m.saves = a.chapter && a.save_root && chapter_bit(*a.chapter, 0) >= 0 ? 1 : 0;
+    m.hub = a.chaps && !a.in_hub ? 1 : 0;
     if (!m.saves) return;
     const ChapterDef& ch = *a.chapter;
     m.game = (u8)a.game;
     m.rooms = (u8)ch.count;
     rt_fmt(m.chapter, sizeof m.chapter, "CH%c", ch.name[2]);
+    if (a.chaps) {                       // M4i D267: the whole game's rooms
+        rt_fmt(m.chapter, sizeof m.chapter, "ALL");
+        m.rooms = 0;
+        for (u32 i = 0; i < a.chap_n; i++) m.rooms = (u8)(m.rooms + a.chaps[i].count);
+    }
     for (u32 g = 0; g < SV_GAMES; g++) {
         Progress p = {};
         SvError err = {};
         bool ok = sv_load(*a.plat, a.save_root, &p, &err, g);
         if (g == a.game) { p = a.progress; ok = ok || p.flags; }
         m.state[g] = ok ? (p.flags ? MENU_GAME_USED : MENU_GAME_EMPTY) : err.line ? MENU_GAME_BAD : MENU_GAME_EMPTY;
-        m.won[g] = 0;
-        for (u32 i = 0; i < ch.count; i++) {
-            int bit = chapter_bit(ch, i);
-            if (bit >= 0 && ((p.flags >> bit) & 1ull)) m.won[g]++;
-        }
+        m.won[g] = a.chaps ? 0 : (u8)chapter_won(ch, p.flags);
+        for (u32 i = 0; i < a.chap_n; i++) m.won[g] = (u8)(m.won[g] + chapter_won(a.chaps[i], p.flags));
     }
 }
 
@@ -578,6 +658,7 @@ static void menu_do(RunArgs& a) {
         menu_fill(a);
         return;
     }
+    if (act == MENU_DO_HUB && a.chaps && !a.in_hub) { hub_enter(a); return; }   // M4i D267
     if ((act != MENU_DO_LOAD && act != MENU_DO_NEW) || !a.chapter || m.arg >= SV_GAMES) return;
     Progress p = {};
     if (act == MENU_DO_LOAD) {
@@ -595,7 +676,8 @@ static void menu_do(RunArgs& a) {
     if (!sv_set_current(*a.plat, a.save_root, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
     LOGF(*a.plat, "game_%s n=%u flags=%016llx", act == MENU_DO_LOAD ? "load" : "new", a.game + 1,
          (unsigned long long)p.flags);
-    room_goto(a, chapter_resume(*a.chapter, p.flags));
+    if (a.chaps) game_start(a);
+    else room_goto(a, chapter_resume(*a.chapter, p.flags));
 }
 
 // True when the menu had any of these events: they are not the room's.
@@ -809,7 +891,8 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (retry) room_reset(a);
+                if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
+                else if (retry) room_reset(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
                     if (a.session->world.player.win) room_next(a);
                     else room_reset(a);
@@ -818,9 +901,11 @@ static void menu_art(RunArgs& a) {
             if (splash_now) {
                 render_splash(*a.r, i);
             } else {
-                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                            sim_tick, a.menu, a.set, a.hint != 0, a.art);
-                if (!paused && !a.room_done) {
+                render_play(a, sim_tick);
+                if (!paused && a.in_hub) {
+                    hub_step(a);
+                    advance = true;
+                } else if (!paused && !a.room_done) {
                     room_step(a);
                     advance = true;
                 }
@@ -910,7 +995,8 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (retry) room_reset(a);
+                if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
+                else if (retry) room_reset(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
                     if (a.session->world.player.win) room_next(a);
                     else room_reset(a);
@@ -936,8 +1022,7 @@ static void menu_art(RunArgs& a) {
             // not burst through the paused wall time. M3w D235: in room mode
             // the paused frame is the room's (the menu alone, per D235).
             if (a.room_mode) {
-                render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                            (u32)ticks, a.menu, a.set, a.hint != 0, a.art);
+                render_play(a, (u32)ticks);
             } else {
                 render_frame(*a.r, *a.scene, (u32)ticks, a.menu, a.set, a.hub, a.hd, a.hf, a.in_hub);
             }
@@ -970,9 +1055,9 @@ static void menu_art(RunArgs& a) {
             if (a.room_mode) {
                 // M3w D235: draw, then step; the tick counter moves either
                 // way so the run ends (the windowed run is not tested here).
-                if (show) render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h,
-                                      tick, a.menu, a.set, a.hint != 0, a.art);
-                if (!a.room_done) room_step(a);
+                if (show) render_play(a, tick);
+                if (a.in_hub) hub_step(a);
+                else if (!a.room_done) room_step(a);
                 ticks++;
             } else {
                 // M4e D251: the hub steps once per due tick — and not at
@@ -1103,7 +1188,7 @@ struct EngineState {
     World hworld;
     RoomBin srb;
     RoomSource ssrc;
-    ChapterDef chap;       // M4e D250: the chapter's rooms (--chapter), in order
+    ChapterDef chap[HUB_MAX_PLACES];   // M4e D250: --chapter's rooms; M4i D266: --game's chapters
     World seq_world;
     SeqState seq;
     SeqDef seq_def;
@@ -1224,19 +1309,32 @@ struct EngineState {
     // logs chapter_refused and ends with rc 2; then every room is opened
     // once, so a bad one ends the run with room_refused before the window
     // opens; then the first room loads as with --room.
-    if (o.chapter) {
-        if (!chapter_parse_file(o.chapter, &es->chap)) {
-            LOGF(plat, "chapter_refused path=%s", o.chapter);
-            pl_shutdown(plat, 2);
-            return 2;
-        }
-        for (u32 i = 0; i < es->chap.count; i++) {
-            const char* why = room_open(es->chap.room[i], es->ssrc, es->srb, es->ghost.w);
-            if (why) {
-                LOGF(plat, "room_refused path=%s reason=%s", es->chap.room[i], why);
+    // M4i D266: --game does the same for data/chapters/ch1 to ch4, one per hub place.
+    if (o.chapter || o.game) {
+        u32 chap_n = o.game ? hd.place_count : 1u;
+        for (u32 c = 0; c < chap_n; c++) {
+            ChapterDef& chap = es->chap[c];
+            char path[40];
+            rt_fmt(path, sizeof path, "data/chapters/ch%u.chapter", c + 1u);
+            const char* file = o.game ? path : o.chapter;
+            if (!chapter_parse_file(file, &chap)) {
+                LOGF(plat, "chapter_refused path=%s", file);
                 pl_shutdown(plat, 2);
                 return 2;
             }
+            for (u32 i = 0; i < chap.count; i++) {
+                const char* why = room_open(chap.room[i], es->ssrc, es->srb, es->ghost.w);
+                if (why) {
+                    LOGF(plat, "room_refused path=%s reason=%s", chap.room[i], why);
+                    pl_shutdown(plat, 2);
+                    return 2;
+                }
+            }
+        }
+        const ChapterDef& first_chap = es->chap[0];
+        if (o.game) {
+            es->ra.chaps = es->chap;
+            es->ra.chap_n = chap_n;
         }
         // M4f D254: the save root — --save-root DIR, or the platform's
         // default — then the progress load. A refusal is not fatal: sv_load
@@ -1265,20 +1363,21 @@ struct EngineState {
         // The first room loads as with --room: the resume room, opened
         // again — it cannot fail, every room was just opened — and loaded
         // into the Session.
-        u32 first = chapter_resume(es->chap, es->ra.progress.flags);
-        room_open(es->chap.room[first], es->ssrc, es->srb, es->ghost.w);
+        u32 first = chapter_resume(first_chap, es->ra.progress.flags);
+        room_open(first_chap.room[first], es->ssrc, es->srb, es->ghost.w);
         session_load_room(sess, es->srb);
         sess.play = 1u;
         room_mode = true;
         es->ra.room_mode = true;
-        es->ra.chapter = &es->chap;
+        es->ra.chapter = &first_chap;
         es->ra.chapter_i = first;
         es->ra.room_w = es->srb.w;
         es->ra.room_h = es->srb.h;
         LOGF(plat, "room name=%s size=%ux%u log=0", es->ssrc.name,
              es->ssrc.w, es->ssrc.h);
-        LOGF(plat, "chapter_room n=%u of=%u name=%s", first + 1, es->chap.count,
-             es->ssrc.name);
+        if (!o.game || !es->ra.progress.flags)
+            LOGF(plat, "chapter_room n=%u of=%u name=%s", first + 1, first_chap.count,
+                 es->ssrc.name);
     }
 
     LookLoad loaded = {};   // M3i D160: value-initialised (no --look leaves p/lk zero, lit 0)
@@ -1516,7 +1615,6 @@ struct EngineState {
     memset(&sink, 0, sizeof sink);
     ra.menu = &menu;
     ra.keys = &keys;
-    if (menu.open) menu_fill(ra);
     ra.menu_level = o.look ? loaded.p.level : 1u;
     ra.set = &set;
     ra.sink = &sink;
@@ -1532,7 +1630,10 @@ struct EngineState {
     ra.hub = &hub_state;
     ra.hf = &hub_fields;
     ra.hd = &hd;
+    ra.hub_world = &hworld;
     ra.in_hub = false;
+    if (ra.chaps && ra.progress.flags) hub_enter(ra);   // M4i D266
+    if (menu.open) menu_fill(ra);
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);
 

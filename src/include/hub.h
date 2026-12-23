@@ -84,6 +84,31 @@ struct HubState {
 struct UiFrame;
 void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out);
 
+// M4i D265: Kitty in the hub. She walks from cell to cell like a resident, but by the
+// player's direction keys, and passes through residents. Outside HubState, so hub_hash
+// is unchanged. dir is the last step's index (N, E, S, W).
+struct HubKitty { u32 x, y, timer, dir; };
+
+// Kitty on a place's cell, standing still.
+void hub_kitty_init(HubKitty& k, const HubDef& hd, u32 place);
+
+// One tick: a step under way goes on (TICKS_PER_CELL ticks); when none is, the first
+// set bit of dirs in N, E, S, W order starts one, unless a wall or the edge is there.
+void hub_kitty_tick(HubKitty& k, const World& w, u32 rw, u32 rh, u8 dirs);
+
+// The place whose cell Kitty stands still on, or -1.
+int hub_kitty_place(const HubKitty& k, const HubDef& hd);
+
+// M4i D266: what the hub shows of the game: place i is chapter i + 1.
+struct HubGame {
+    HubKitty kitty;
+    u32 count;                                   // chapters, 1..HUB_MAX_PLACES
+    struct { u8 open, won, rooms; } ch[HUB_MAX_PLACES];
+};
+
+// hub_frame, with closed places dark, and Kitty (rects only).
+void hub_game_frame(const HubState& h, const HubDef& hd, const HubGame& g, UiFrame* out);
+
 // Build one cached field per place (place order, goal = the place's cell).
 // False when the definition is out of range or a field add is refused; the
 // cache is then left empty.

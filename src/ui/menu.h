@@ -45,15 +45,15 @@ struct UiFrame {
 };
 
 // M4h D263: the menu's pages. MAIN lists what the game can do (LOAD and NEW only while
-// a chapter with saves plays); ESC on any other page leads back to it.
+// a chapter with saves plays, WORKBENCH after CONTINUE only while hub is set); ESC on any other page leads back to it.
 enum MenuPage : u8 { MENU_MAIN = 0, MENU_LOAD, MENU_NEW, MENU_ERASE, MENU_KEYS, MENU_SETTINGS };
 enum MenuEntry : u8 { MENU_CONTINUE = 0, MENU_LOAD_GAME, MENU_NEW_GAME, MENU_CONTROLS, MENU_SETTINGS_ROW,
-                     MENU_QUIT, MENU_ITEMS };
+                     MENU_QUIT, MENU_WORKBENCH, MENU_ITEMS };
 constexpr u8 MENU_ROWS_MAX = KEY_COUNT + 2;
 
 // What the menu asks the game to do; the game does it and sets act back to MENU_DO_NONE.
 // LOAD and NEW name the game (0..2) in arg. MENU_DO_KEYS puts the default keys back.
-enum MenuAct : u8 { MENU_DO_NONE = 0, MENU_DO_LOAD, MENU_DO_NEW, MENU_DO_KEYS };
+enum MenuAct : u8 { MENU_DO_NONE = 0, MENU_DO_LOAD, MENU_DO_NEW, MENU_DO_KEYS, MENU_DO_HUB };
 enum MenuGame : u8 { MENU_GAME_EMPTY = 0, MENU_GAME_USED, MENU_GAME_BAD };
 
 struct MenuState {
@@ -65,6 +65,7 @@ struct MenuState {
     u8 wait;            // MENU_KEYS: 1 waits for the release, 2 for the key to use
     // Shown only; the game fills them in when the menu opens.
     u8 saves;           // 1: a chapter with saves plays
+    u8 hub;             // M4i D267: 1: a room of the whole game plays, and WORKBENCH leaves it
     u8 game;            // the game being played, 0..2
     u8 state[3];        // MenuGame
     u8 won[3], rooms;   // rooms won in each game, of the chapter's
@@ -102,6 +103,10 @@ bool menu_click(MenuState& m, Settings& s, float x, float y, u8* field);
 // builds the same panel so the layout is deterministic and testable either
 // way. The frame is clamped to UI_QUAD_MAX quads.
 void menu_frame(const MenuState& m, const Settings& s, UiFrame* out);
+
+// M4i (D266): two centred lines under the hub, letters shown as capitals. Added after a
+// frame's last rect.
+void caption_frame(const char* line1, const char* line2, UiFrame* out);
 
 // M3z (D246): add the requester dialog to a frame that holds rects only.
 constexpr u32 REQ_QUADS = 32;
