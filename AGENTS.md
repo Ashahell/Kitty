@@ -1,5 +1,8 @@
 # Agent instructions — Kitty (AROS game development)
 
+Starting a new session? Read `llm-wiki/wiki/process/handoff.md` first: the state, what comes next, the owner's
+rules and the known traps.
+
 ## Target: 64-bit AROS ABIv1 only
 
 ABIv11 is no longer a target for this or any other AROS project (owner decision,

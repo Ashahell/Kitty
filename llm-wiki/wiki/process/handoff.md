@@ -20,10 +20,10 @@ contents at the next handoff; the details live in the linked pages.
 
 Proposed order; none of it is approved yet.
 
-1. **Arrow keys in 3D.** The owner tries them first. The right arrow moves Kitty down and right on the screen.
+1. **Arrow keys in 3D.** The owner tries them first; this plays Chapter 1 in 3D. The right arrow moves Kitty down and right on the screen.
 
    ```bash
-   cd ~/Work/Kitty && VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json build/linux/kitty --windowed --iso --look build/look/l3.lookbin --room tests/rooms/r02_detour.room
+   cd ~/Work/Kitty && VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json build/linux/kitty --windowed --iso --look build/look/l3.lookbin --chapter data/chapters/ch1.chapter --save-root /tmp/kitty-keys
    ```
 
 2. **Speed of look 4**, the slowest on the Dell ([record](../../raw/reviews/2026-12-24-m4m-on-the-dell.md)).
@@ -53,11 +53,15 @@ Questions for the owner are in [open questions](open-questions.md).
 
 ## Traps
 
+- **Dell, before a run:** on 2026-12-24 it was left with the Vulkan4AROS driver (`v4a.hidd`) loaded. A run on the software
+  renderer then needs a reboot first; check which driver is loaded and ask the owner.
 - **Dell:** it is shared with the Vulkan4AROS sessions. Ask them first, check the spool is empty, delete only your own
   folder in `RAM:`, and say when you are done. Never fill its memory or run `Avail FLUSH`: only the owner can reset
   it. See [Verification and CI](verification-and-ci.md).
 - **Linux tests:** draw with lavapipe only, never on the NVIDIA card. `kitty` without options plays full screen; use
   `SDL_VIDEODRIVER=offscreen` in scripts.
+- **Gates:** `tools/gates.sh` tests the last commit. For uncommitted work, stage new files with `git add -N`, write
+  `git diff --binary HEAD` to a file and pass it with `--patch FILE`.
 - **AROS builds:** source `Docs/Development/aros-env.sh` first.
 
 ## See Also
