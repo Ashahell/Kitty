@@ -7,6 +7,8 @@
 #include <cmath>
 #include "roomiso.h"
 #include "room_parse.h"
+#include "hub_parse.h"
+#include "solve.h"
 
 static int g_fail = 0;
 static int g_checks = 0;
@@ -92,7 +94,7 @@ static const char* k_rooms[] = {
     "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
-    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r43_forkjoin",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin",
 };
 
 static void test_rooms() {
@@ -368,7 +370,98 @@ static void test_border() {
     check(border_ok(uf, 6), "won comes before lost");
 }
 
+// --- the hub (D282) --------------------------------------------------------------
+static bool box_of(const IsoScene& s, const IsoDraw& d, float* x, float* y) {
+    float lo[2] = { 1e9f, 1e9f }, hi[2] = { -1e9f, -1e9f };
+    for (u32 i = d.first; i < d.first + d.count; i++) {
+        const IsoVert& v = s.v[s.ix[i]];
+        for (u32 k = 0; k < 2; k++) {
+            float p = (v.p[k] - (k ? s.oy : s.ox)) / s.scale;
+            if (p < lo[k]) lo[k] = p;
+            if (p > hi[k]) hi[k] = p;
+        }
+    }
+    *x = (lo[0] + hi[0]) / 2;
+    *y = (lo[1] + hi[1]) / 2;
+    return d.count > 0;
+}
+static u32 of_pal(const IsoScene& s, u8 pal) {
+    u32 n = 0;
+    for (u32 i = 0; i < s.nv; i++) n += s.v[i].c[0] == pal;
+    return n;
+}
+
+static void test_hub() {
+    static HubDef d;
+    static RoomBin rb;
+    static World w;
+    static HubState h;
+    static HubFields hf;
+    check(hub_parse_file("tests/hub/hub_v0.hub", &d) && room_compile_file(d.room, &rb, 0), "D282: the hub loads");
+    lv_world_from_room(w, rb);
+    check(hub_init(h, hf, d, w, rb.w, rb.h), "D282: hub_init");
+    HubGame g;
+    std::memset(&g, 0, sizeof g);
+    g.count = 4;
+    for (u32 i = 0; i < 4; i++) g.ch[i].rooms = 3;
+    g.ch[0].open = g.ch[1].open = 1;
+    g.ch[0].won = 3;
+    hub_kitty_init(g.kitty, d, 1);
+    IsoScene s;
+    scene_init(s);
+    check(iso_hub(w, h, hf, d, g, 0, 0, &s) && s.ndraw == 2, "D282: the hub draws, Kitty last");
+    u32 dark = of_pal(s, 12), lit = of_pal(s, 4);
+    check(dark > 0 && lit > 0, "D282: two buildings are lit and two are dark");
+    float x = 0, y = 0;
+    check(box_of(s, s.draw[1], &x, &y) && std::fabs(x - 9.5f) < 0.01f && std::fabs(y - 2.5f) < 0.01f,
+          "D282: she stands at the shop");
+    g.kitty.timer = 4;
+    g.kitty.dir = 1;
+    scene_init(s);
+    iso_hub(w, h, hf, d, g, 0, 0, &s);
+    check(box_of(s, s.draw[1], &x, &y) && std::fabs(x - 9.0f) < 0.01f && std::fabs(y - 2.5f) < 0.01f,
+          "D282: halfway a step she is between the cells");
+    g.ch[2].open = g.ch[3].open = 1;
+    scene_init(s);
+    iso_hub(w, h, hf, d, g, 0, 0, &s);
+    check(of_pal(s, 12) == 0 && of_pal(s, 4) > lit, "D282: all open, none is dark");
+    u32 nv = s.nv, ni = s.ni;
+    u64 before = hub_hash(h);
+    for (u32 t = 0; t < 500; t++) {
+        hub_tick(h, hf);
+        scene_init(s);
+        if (!iso_hub(w, h, hf, d, g, 0, t, &s) || s.nv != nv || s.ni != ni) { check(false, "D282: every tick draws the same parts"); break; }
+    }
+    check(hub_hash(h) != before, "D282: the residents walk");
+    scene_init(s);
+    s.capv = nv - 1;
+    check(!iso_hub(w, h, hf, d, g, 0, 0, &s) && s.nv < nv, "D282: too little room is refused");
+}
+
+// --- the marks of a counted gate (D281) --------------------------------------------
+static void test_count_marks() {
+    RoomSource src;
+    RoomBin rb;
+    check(room_parse_file("tests/rooms/r34_join_two.room", &src), "D281: r34 parses");
+    room_compile(src, &rb, 0);
+    static World w;
+    lv_world_from_room(w, rb);
+    IsoScene s;
+    u32 green[3] = {}, red[3] = {};
+    for (u32 n = 0; n < 3; n++) {
+        if (n) sim_clone_spawn(w, n - 1, 0, 1, 5 << 16, 2 << 16);
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s);
+        green[n] = of_pal(s, 6);
+        red[n] = of_pal(s, 14);
+    }
+    check(red[0] == 24 && red[1] == 12 && red[2] == 0, "D281: a red mark for each clone still missing");
+    check(green[1] == green[0] + 12 && green[2] == green[0] + 24, "D281: a green one for each that is there");
+}
+
 int main() {
+    test_hub();
+    test_count_marks();
     test_place();
     test_exact();
     test_rooms();

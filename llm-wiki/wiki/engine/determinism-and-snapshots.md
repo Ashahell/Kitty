@@ -1,8 +1,8 @@
 # Determinism and snapshots
 
-> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09; Engine design delta proposal, 2026-12-10; M4a run, 2026-12-14
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md)
-> Updated: 2026-12-14
+> Sources: Engine design rev 5, 2026-10-30; Engine design rev 4 critique, 2026-10-29; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M1 review fixes, 2026-12-09; Engine design delta proposal, 2026-12-10; M4a run, 2026-12-14; Owner decisions, 2026-12-24; M4m round, 2026-12-24
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M1 review fixes](../../raw/reviews/2026-12-09-m1-review-fixes.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [Owner decisions of 2026-12-24](../../raw/project/2026-12-24-stretch-hub-join-count-rewind-decisions.md); [M4m round](../../raw/reviews/2026-12-24-m4m-owner-decisions-round.md)
+> Updated: 2026-12-24
 
 ## Overview
 
@@ -84,6 +84,13 @@ Budgets stay provisional until M0 measures entity counts. Q07 defaults to full k
 ## Flowfields as derived state (proposed, 2026-12-10)
 
 The proposed flowfields are integer BFS fields with a fixed N, E, S, W tie order. They live outside `World`, so `World` stays 10296 B and the hash is unchanged. They are rebuilt after every `World` restore, so a cache can never carry a timeline that a rewind discarded. See [Splat maps and flowfields](splat-maps-and-flowfields.md).
+
+## Rewind after a JOIN (2026-12-24, D280)
+
+The input log alone is not enough for a rewind in play, because joins, forks and the player's verbs change the World
+between two ticks. `session_rewind` keeps a journal of them (512 events, 40 joins with their threads) and does them
+again while it replays from the keyframe, feeding the clones as the live session does. `restore_to_tick` is unchanged
+and still serves a World without a Session.
 
 ## See Also
 

@@ -70,7 +70,7 @@ static i32 kf_before(const SnapRing& r, TickId target) {
 // back over them; their tick is also poisoned in case the cursor had wrapped.
 static const TickId KF_STALE = 0xFFFFFFFFu;
 
-static void truncate_after(SnapRing& r, TickId target) {
+void snap_truncate(SnapRing& r, TickId target) {
     u32 n = r.keyframes < RING_KEYFRAMES ? r.keyframes : RING_KEYFRAMES;
     u32 stale = 0;
     for (u32 i = 0; i < n; i++) {
@@ -85,7 +85,11 @@ static void truncate_after(SnapRing& r, TickId target) {
     snap_discard_recordings_after(r, target);
 }
 
-bool restore_to_tick(SnapRing& r, TickId target, World& w) {
+// The keyframe a rewind to target starts from, in w and *from. False when the input
+// lines in between are gone (w untouched), or when target is older than the ring: w is
+// then the oldest keyframe, and *from its tick, past target.
+bool snap_restore_base(SnapRing& r, TickId target, World& w, TickId* from_out) {
+    *from_out = target;
     if (!r.slot || r.keyframes == 0) return false;
     i32 kf = kf_before(r, target);
     if (kf < 0) {
@@ -97,15 +101,25 @@ bool restore_to_tick(SnapRing& r, TickId target, World& w) {
             if (r.tick_of[i] < oldest_tick) { oldest = i; oldest_tick = r.tick_of[i]; }
         }
         w = r.slot[oldest];
-        truncate_after(r, oldest_tick);
+        *from_out = oldest_tick;
         return false;
     }
     TickId from = r.tick_of[kf];
     // The replay needs every line in [from, target); refuse before touching w.
     if (target > from && (from < r.log_start || target > r.log_start + r.log_len)) return false;
     w = r.slot[kf];
+    *from_out = from;
+    return true;
+}
+
+bool restore_to_tick(SnapRing& r, TickId target, World& w) {
+    TickId from;
+    if (!snap_restore_base(r, target, w, &from)) {
+        if (from > target) snap_truncate(r, from);
+        return false;
+    }
     for (TickId t = from; t < target; t++) tick(w, r.log[t % r.log_cap]);
-    truncate_after(r, target);
+    snap_truncate(r, target);
     return true;
 }
 

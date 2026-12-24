@@ -357,7 +357,9 @@ struct RenderLook { u32 w, h; u32 pw, ph; u8 linear; u8 lit = 0; u8 points = 0; 
 // win_h, and nothing else: one small pure function so the renderer and the
 // test check the same numbers. Nearest (linear == 0) takes the largest integer
 // k >= 1 that fits the displayed size w*pw/m by h*ph/m (m = min(pw, ph),
-// look_resolve's rule); linear takes the largest centred rectangle of that
+// look_resolve's rule), but a 512-line picture that would cover less than 7/8 of
+// what fits is stretched to fit instead (D279: looks 2 and 3 on a 768-line
+// screen); linear takes the largest centred rectangle of that
 // displayed aspect that fits the window, rounding down. Both are centred, and
 // both refuse (false, the rectangle zeroed) a zero window or a zero-sized look.
 struct LookRect { u32 x, y, w, h; };

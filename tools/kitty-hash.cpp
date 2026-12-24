@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     // InputLine is handed to session_tick_line; a nonzero verb is committed at
     // the tick boundary, exactly as the record's own replay rule says.
     if (session_mode) {
-        Session sess;
+        static Session sess;                  // about 300 KB: not on an AROS stack
         session_init(sess);
         session_load_room(sess, rb);
         std::FILE* vf = std::fopen(log_path, "rb");

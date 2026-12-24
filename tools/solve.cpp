@@ -50,6 +50,7 @@ struct ThreadSpec {
 // fire state the one before it left. In any other room this stays false and the
 // search is exactly as before.
 static bool g_lock_room = false;
+static bool g_counted = false;           // a join gate asks for a number of clones (D281)
 constexpr u8 TMV_TAP = 5;                // a thread's pedestal tap: fire down, fire up
 
 // mv 1..4 maps onto the direction bits N/E/S/W in order.
@@ -262,6 +263,41 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
 }
 
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
+
+// D281: ticks that must still go into recordings before a join gate that asks for clones
+// opens. 0 unless every way to the goal leads through one that is short of clones. A fork is
+// made beside the gate, so its thread has a move in it: hold, one cell, press. Clones never
+// come from anywhere else, so the bound is admissible.
+u32 clones_due(const World& w) {
+    u32 live = 0;
+    for (u32 i = 0; i < MAX_CLONES; i++) live += w.clone[i].active ? 1u : 0u;
+    u32 due = 0;
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        const GateRec& gr = w.gate[g];
+        if (gr.pos == 0 || gr.kind != G_FORKJOIN || gr.count <= live) continue;
+        static u8 seen[GRID_W * GRID_H];
+        static u16 todo[GRID_W * GRID_H];
+        std::memset(seen, 0, sizeof seen);
+        u32 n = 0, shut = (gr.pos >> 16) * GRID_W + (gr.pos & 0xFFFFu);
+        u32 goal = w.pad[0].y * GRID_W + w.pad[0].x;
+        u32 from = w.player.cell_y * GRID_W + w.player.cell_x;
+        seen[shut] = 1;
+        seen[from] = 1;
+        todo[n++] = (u16)from;
+        for (u32 i = 0; i < n && !seen[goal]; i++) {
+            u32 x = todo[i] % GRID_W, y = todo[i] / GRID_W;
+            const u32 nx[4] = { x + 1, x - 1, x, x }, ny[4] = { y, y, y + 1, y - 1 };
+            for (u32 d = 0; d < 4; d++) {
+                if (nx[d] >= GRID_W || ny[d] >= GRID_H || sim_wall_at(w, nx[d], ny[d])) continue;
+                u32 cell = ny[d] * GRID_W + nx[d];
+                if (!seen[cell]) { seen[cell] = 1; todo[n++] = (u16)cell; }
+            }
+        }
+        u32 need = (gr.count - live) * (PIE_HOLD_TICKS + TICKS_PER_CELL + 1u);
+        if (!seen[goal] && need > due) due = need;
+    }
+    return due;
+}
 
 // D131: the FORK edge. The World is handed to a Session, the 25-tick fire hold
 // opens the recording, the thread's lines are appended while the World is
@@ -514,6 +550,15 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
 static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
                         ThreadSpec& t, u32 depth) {
     if (depth == t.n) {
+        // Too long a thread for the bound: walk would refuse the state after it, so the
+        // session need not run it (its cost is apply_fork's, Kitty stands still).
+        u32 ends = cost + PIE_HOLD_TICKS + thread_lines(t) + (g_lock_room ? PIE_HOLD_TICKS + 1u : 1u) +
+                   goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
+        if (g_counted) {
+            u32 due = clones_due(w), one = PIE_HOLD_TICKS + TICKS_PER_CELL + 1u;
+            if (due > one) ends += due - one;
+        }
+        if (ends > c.bound || (c.best.found && ends > c.best.ticks)) return;
         u32 mcost = 0, mverbs = 0, slot = 0;
         World& next = g_stack_worlds[c.cur_len];
         if (!apply_fork(w, next, c.thr[c.cur_len], t, &slot, &mcost, &mverbs)) return;
@@ -558,7 +603,9 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
     // worth walking. Pruned before the memo, so no unwinnable state takes a
     // memo slot; the order of the states that survive is unchanged.
     u32 h = goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
-    if (h == GF_NO_BOUND || cost + h > c.bound) return false;
+    if (h == GF_NO_BOUND) return false;
+    if (g_counted) h += clones_due(w);
+    if (cost + h > c.bound) return false;
     if (c.best.found && cost + h > c.best.ticks) return false;
     u64 key;
     state_key(w, c.thr[c.cur_len], &key);
@@ -735,6 +782,10 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     World w;
     lv_world_from_room(w, rb);
     g_lock_room = g_session_mode && (w.head.flags & WF_LOCKS) != 0;
+    g_counted = false;
+    for (u32 g = 0; g < src.gate_count; g++) {
+        if (src.gate[g].kind == G_FORKJOIN && src.gate[g].n > 0) g_counted = true;
+    }
     goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
     walk(*c, w, 0, 0);
     std::memset(out, 0, sizeof *out);

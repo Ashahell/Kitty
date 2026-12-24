@@ -308,7 +308,7 @@ void caption_frame(const char* line1, const char* line2, UiFrame* out) {
         char t[40] = {};
         put(t, sizeof t, line[i]);
         for (char* c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
-        frame_text(out, ((float)UI_W - (float)(text_len(t) * FONT_GLYPH_W)) / 2.0f, 208.0f + 14.0f * (float)i, t,
+        frame_text(out, ((float)UI_W - (float)(text_len(t) * FONT_GLYPH_W)) / 2.0f, 216.0f + 13.0f * (float)i, t,
                    MENU_PAL_TEXT);
     }
 }

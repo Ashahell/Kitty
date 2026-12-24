@@ -11,6 +11,15 @@
 
 enum { SESSION_NO_SLOT = 0xFFFFFFFFu };
 
+// D280: what changed the World outside tick(), so a rewind can do it again: every verb the
+// session committed, with the tick it followed. A JOIN also keeps its thread, because a later
+// recording can take the same slot. Sized for the ring's reach (475 ticks): a press takes two
+// ticks and a fork 25, so at most 238 verbs or 19 joins, plus one older thread per slot.
+constexpr u32 SESS_EVENTS = 512;
+constexpr u32 SESS_JOINS  = 40;
+struct SessEvent { u32 tick; u8 verb, arg; u16 pad; u32 join; };     // join: SessJoin.seq
+struct SessJoin  { u32 seq, slot, start, len; i32 x, y; ForkRec rec; };
+
 struct Session {
     SnapStore store;                  // fixed arenas (§5.3 BUDGET, unchanged)
     SnapRing  ring;
@@ -36,6 +45,10 @@ struct Session {
     u32       req_open;               // 1 + the requester whose dialog shows, 0 = none
     u32       req_sel;                // 0 = Retry, 1 = Cancel
     u32       retry;                  // the player chose Retry: the engine starts the room again
+    // D280: the journal of the rewind. ev_head counts every event, ev_len those still held.
+    u32       ev_head, ev_len, join_n;
+    SessEvent ev[SESS_EVENTS];
+    SessJoin  join[SESS_JOINS];
 };
 
 void session_init(Session& s);
@@ -52,6 +65,9 @@ void session_tick(Session& s);
 void session_tick_line(Session& s, const InputLine& line);
 bool session_fork_open(Session& s);   // the FORK gesture (D122)
 bool session_join(Session& s);        // the JOIN gesture (D123)
+// D280: back to the moment tick `target` ended, before the verbs that followed it. A JOIN after
+// it is undone; clones that had joined stand where they stood and go on with their threads. An
+// open recording is dropped. False when target is too old: the World is then the oldest one held.
 bool session_rewind(Session& s, TickId target);
 u32  session_hash(const Session& s);
 bool session_recording(const Session& s);

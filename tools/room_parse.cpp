@@ -284,6 +284,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             }
             if (!ok) break;
             if (!have_pos) { ok = fail("GATE needs pos="); break; }
+            if (k == G_FORKJOIN && n > JOIN_COUNT_MAX) { ok = fail("forkjoin n= must be 1 to 4"); break; }   // D281
             if (gx >= r.w || gy >= r.h) { ok = fail("GATE pos out of bounds"); break; }
             if (!floor_at(r, gx, gy)) { ok = fail("GATE pos not on floor"); break; }
             if (r.gate_count + r.req_count >= MAX_GATES + MAX_REQUESTERS) { ok = fail("too many gates"); break; }

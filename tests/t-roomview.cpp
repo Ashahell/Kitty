@@ -42,7 +42,7 @@ static const char* k_rooms[] = {
     "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
-    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r43_forkjoin",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin",
 };
 
 // The three exact pairs: quad count at tick 0 and the bound (D236).
@@ -820,7 +820,7 @@ static void test_game_chapters() {
         std::snprintf(room, sizeof room, "tests/rooms/%s.room", first[i]);
         ChapterDef c;
         check(chapter_parse_file(path, &c), path);
-        check(c.count == (i ? 3u : 12u) && !std::strcmp(c.room[0], room), "D264: its rooms");
+        check(c.count == (i == 0 ? 12u : i == 2 ? 4u : 3u) && !std::strcmp(c.room[0], room), "D264: its rooms");
         check(chapter_bit(c, 0) == (int)i * 12, "D264: its name gives it its own flags");
     }
 }

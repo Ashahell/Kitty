@@ -1407,3 +1407,13 @@
 ## [2026-12-24] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-24-main-push-3a38a81.md
+
+## [2026-12-24] ingest | M4 — Fork/Join + Chapters 2–3
+- Disposition: Update
+- Raw: raw/project/2026-12-24-stretch-hub-join-count-rewind-decisions.md
+- Raw: raw/reviews/2026-12-24-m4m-owner-decisions-round.md
+- Updated: Open questions
+- Updated: Renderer
+- Updated: Determinism and snapshots
+- Updated: Room format
+- Updated: Kitty project overview

@@ -2,6 +2,7 @@
 // roomiso.h: M4j (D268 to D270): the room in isometric 3D, as the GDD's camera asks.
 // Pure like roomview: it reads the World and fills vertex and index arrays the caller owns.
 #include "assets.h"
+#include "hub.h"
 #include "menu.h"
 #include "sim_types.h"
 
@@ -24,5 +25,8 @@ bool iso_place(u32 w, u32 h, IsoScene* s);
 // The whole room. False when the room cannot be shown or something did not fit in the arrays;
 // never writes past capv or capi. `cat` may be 0.
 bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoScene* s);
+// D282: the hub of the game, the same way: buildings, residents and Kitty (always the last draw).
+bool iso_hub(const World& w, const HubState&, const HubFields&, const HubDef&, const HubGame&,
+             const AsMesh* cat, u32 tick, IsoScene* s);
 // The state border around the screen; an empty frame when there is none.
 void iso_border(const World& w, bool recording, UiFrame* out);

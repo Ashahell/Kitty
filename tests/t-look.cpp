@@ -776,6 +776,17 @@ static const BlitRow k_blit[] = {
       { 640, 512, 1, 1, 0 }, 1280, 1024, 0, 0, 1280, 1024 },
     { "D154: L3 blits to 1280x1024 in a 1920x1080 window",
       { 640, 512, 1, 1, 0 }, 1920, 1080, 320, 28, 1280, 1024 },
+    // D279: 512 lines on a 768-line screen fill the height; L1 keeps whole steps
+    { "D279: L1 blits to 960x768 in a 1366x768 window",
+      { 320, 256, 1, 1, 0 }, 1366, 768, 203, 0, 960, 768 },
+    { "D279: L2 fills the height of a 1366x768 window",
+      { 640, 256, 1, 2, 0 }, 1366, 768, 203, 0, 960, 768 },
+    { "D279: L3 fills the height of a 1366x768 window",
+      { 640, 512, 1, 1, 0 }, 1366, 768, 203, 0, 960, 768 },
+    { "D279: L3 fills the height of a 2560x1440 window",
+      { 640, 512, 1, 1, 0 }, 2560, 1440, 380, 0, 1800, 1440 },
+    { "D279: L1 keeps whole steps in an 800x600 window",
+      { 320, 256, 1, 1, 0 }, 800, 600, 80, 44, 640, 512 },
     // L4: linear, the largest centred rectangle of the displayed aspect
     { "D154: L4 blits to 1280x1024 in a 1280x1024 window",
       { 640, 512, 1, 1, 1 }, 1280, 1024, 0, 0, 1280, 1024 },

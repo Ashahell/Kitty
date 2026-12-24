@@ -147,18 +147,43 @@ void draw_waits(IsoRoom& r) {
     }
 }
 
+// The floor and the walls of a room, and of the hub.
+void add_ground(IsoRoom& r, u32 w_, u32 h_) {
+    const World& w = r.w;
+    // 1. floor: a top at z 0 on every open cell, row by row — shade 255
+    // when x + y is odd, else 215.
+    for (u32 y = 0; y < h_; y++) {
+        for (u32 x = 0; x < w_; x++) {
+            if (sim_wall_at(w, x, y)) continue;
+            u8 shade = ((x + y) & 1u) ? 255 : 215;
+            add_top(r, (float)x, (float)y, (float)x + 1.0f, (float)y + 1.0f, 0.0f, 0, shade);
+        }
+    }
+    // 2. walls: a box over the whole cell, row by row — 1.0 in column 0 or
+    // row 0, else 0.2 in the last column or row, else 0.4.
+    for (u32 y = 0; y < h_; y++) {
+        for (u32 x = 0; x < w_; x++) {
+            if (!sim_wall_at(w, x, y)) continue;
+            float hgt = 0.4f;
+            if (x == 0 || y == 0) hgt = 1.0f;
+            else if (x == w_ - 1 || y == h_ - 1) hgt = 0.2f;
+            add_box(r, (float)x, (float)y, (float)x + 1.0f, (float)y + 1.0f, 0.0f, hgt, 1);
+        }
+    }
+}
+
 // One actor's draw — a clone or Kitty — at cell (cx, cy): the mesh when the
 // skin holds one (every vertex of cat, p and q each moved by
 // (cx + 0.5, cy + 0.5, -0.25) in cells before the scale; palette
 // pal + pal_off, shade from the vertex; the mesh's own indices plus the
 // base), else a block of 4/8 from 0 to 0.8. w is the mesh's key blend,
 // (tick % 48) / 48.
-void add_actor(IsoRoom& r, const AsMesh* cat, u32 cx, u32 cy, u8 pal, u32 tick) {
+void add_actor(IsoRoom& r, const AsMesh* cat, float cx, float cy, u8 pal, u32 tick) {
     IsoScene* s = r.s;
     u32 ib = s->ni;
     float w = (float)(tick % 48u) / 48.0f;
-    float ax = (float)cx + 0.5f;
-    float ay = (float)cy + 0.5f;
+    float ax = cx + 0.5f;
+    float ay = cy + 0.5f;
     if (cat) {
         if (s->nv + cat->nv <= s->capv && s->ni + cat->ni <= s->capi &&
             s->nv + cat->nv <= 65535) {
@@ -200,26 +225,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     s->ndraw = 0;
     if (!iso_place(w_, h_, s)) return false;
     IsoRoom r = { w, s, false };
-    // 1. floor: a top at z 0 on every open cell, row by row — shade 255
-    // when x + y is odd, else 215.
-    for (u32 y = 0; y < h_; y++) {
-        for (u32 x = 0; x < w_; x++) {
-            if (sim_wall_at(w, x, y)) continue;
-            u8 shade = ((x + y) & 1u) ? 255 : 215;
-            add_top(r, (float)x, (float)y, (float)x + 1.0f, (float)y + 1.0f, 0.0f, 0, shade);
-        }
-    }
-    // 2. walls: a box over the whole cell, row by row — 1.0 in column 0 or
-    // row 0, else 0.2 in the last column or row, else 0.4.
-    for (u32 y = 0; y < h_; y++) {
-        for (u32 x = 0; x < w_; x++) {
-            if (!sim_wall_at(w, x, y)) continue;
-            float hgt = 0.4f;
-            if (x == 0 || y == 0) hgt = 1.0f;
-            else if (x == w_ - 1 || y == h_ - 1) hgt = 0.2f;
-            add_box(r, (float)x, (float)y, (float)x + 1.0f, (float)y + 1.0f, 0.0f, hgt, 1);
-        }
-    }
+    add_ground(r, w_, h_);
     // 3. goal (pad[0], K_GOAL): block 6/8, 0 to 0.08.
     if (w.pad[0].kind == K_GOAL) {
         add_block(r, (float)w.pad[0].x + 0.5f, (float)w.pad[0].y + 0.5f, 6,
@@ -234,6 +240,13 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         u32 gy = gr.pos >> 16;
         float z1 = gate_open(w, g) ? 0.05f : 0.7f;
         add_block(r, (float)gx + 0.5f, (float)gy + 0.5f, 8, 0.0f, z1, gate_pal(gr.kind));
+        if (gr.kind != G_FORKJOIN || gr.count == 0) continue;
+        // D281: over a join gate that asks for clones, one mark for each: green once it is there.
+        u32 here = gate_clones(w, g);
+        for (u32 i = 0; i < gr.count; i++) {
+            float mx = (float)gx + 0.5f + ((float)i - (float)(gr.count - 1) / 2.0f) * 0.55f;
+            add_block(r, mx, (float)gy + 0.5f, 3, 1.3f, 1.6f, i < here ? 6 : 14);
+        }
     }
     // 5. pedestals (pad[2..9], K_PEDESTAL): block 8/8 from 0 to 0.12, then
     // on it block 6/8 from 0.12 to 0.16 — free 0, held by Kitty 7, held by
@@ -276,9 +289,69 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     // each with w = (tick % 48) / 48.
     for (u32 c = 0; c < MAX_CLONES; c++) {
         if (!w.clone[c].active) continue;
-        add_actor(r, cat, w.clone[c].cur_x, w.clone[c].cur_y, 5, tick);
+        add_actor(r, cat, (float)w.clone[c].cur_x, (float)w.clone[c].cur_y, 5, tick);
     }
-    add_actor(r, cat, w.player.cell_x, w.player.cell_y, 7, tick);
+    add_actor(r, cat, (float)w.player.cell_x, (float)w.player.cell_y, 7, tick);
+    return !r.full;
+}
+
+// D282: a hub building at its cell (x, y): thin, along the cell's far edge, so Kitty stands in
+// front of it. The four are a clock tower, a shop, a well and a gate, in the hub file's order.
+static void add_building(IsoRoom& r, u32 kind, float x, float y, u8 pal, u8 trim) {
+    if (kind == 0) {
+        add_box(r, x + 0.2f, y, x + 0.8f, y + 0.3f, 0.0f, 2.0f, pal);
+        add_box(r, x + 0.1f, y, x + 0.9f, y + 0.36f, 2.0f, 2.15f, trim);
+        add_box(r, x + 0.32f, y + 0.3f, x + 0.68f, y + 0.32f, 1.45f, 1.85f, 7);
+    } else if (kind == 1) {
+        add_box(r, x - 0.3f, y, x + 1.3f, y + 0.25f, 0.0f, 1.1f, pal);
+        add_box(r, x + 0.3f, y + 0.25f, x + 0.7f, y + 0.27f, 0.0f, 0.7f, 0);
+        add_box(r, x - 0.35f, y, x + 1.35f, y + 0.5f, 1.1f, 1.22f, trim);
+    } else if (kind == 2) {
+        add_box(r, x + 0.1f, y, x + 0.9f, y + 0.3f, 0.0f, 0.45f, pal);
+        add_box(r, x + 0.12f, y + 0.1f, x + 0.2f, y + 0.18f, 0.45f, 1.1f, pal);
+        add_box(r, x + 0.8f, y + 0.1f, x + 0.88f, y + 0.18f, 0.45f, 1.1f, pal);
+        add_box(r, x, y, x + 1.0f, y + 0.3f, 1.1f, 1.25f, trim);
+    } else {
+        add_box(r, x - 0.2f, y, x + 0.05f, y + 0.25f, 0.0f, 1.5f, pal);
+        add_box(r, x + 0.95f, y, x + 1.2f, y + 0.25f, 0.0f, 1.5f, pal);
+        add_box(r, x - 0.3f, y, x + 1.3f, y + 0.3f, 1.5f, 1.75f, trim);
+    }
+}
+
+bool iso_hub(const World& w, const HubState& h, const HubFields& f, const HubDef& hd,
+             const HubGame& g, const AsMesh* cat, u32 tick, IsoScene* s) {
+    static const float dx[4] = { 0.0f, 1.0f, 0.0f, -1.0f }, dy[4] = { -1.0f, 0.0f, 1.0f, 0.0f };   // N E S W
+    s->nv = 0;
+    s->ni = 0;
+    s->ndraw = 0;
+    if (!iso_place(f.rw, f.rh, s)) return false;
+    IsoRoom r = { w, s, false };
+    add_ground(r, f.rw, f.rh);
+    for (u32 i = 0; i < hd.place_count; i++) {
+        bool open = i < g.count && g.ch[i].open;
+        bool won = open && g.ch[i].won == g.ch[i].rooms;
+        float x = (float)hd.place[i].x, y = (float)hd.place[i].y;
+        if (open) add_block(r, x + 0.5f, y + 0.5f, 6, 0.0f, 0.04f, won ? 6 : 13);   // the doormat
+        add_building(r, i, x, y, open ? 4 : 12, !open ? 12 : won ? 6 : 13);
+    }
+    // Residents: a step under way is drawn between its two cells.
+    for (u32 i = 0; i < h.res_count; i++) {
+        const HubResident& q = h.res[i];
+        float x = (float)q.x + 0.5f, y = (float)q.y + 0.5f;
+        if (q.mode == HUB_WALK && q.stop < q.stops && q.route[q.stop].place < f.cache.count) {
+            u32 d = ff_dir(f.cache.f[q.route[q.stop].place], q.x, q.y);
+            float part = (float)q.timer / (float)TICKS_PER_CELL;
+            for (u32 k = 0; k < 4; k++) if (d == 1u << k) { x += dx[k] * part; y += dy[k] * part; }
+        }
+        add_block(r, x, y, 3, 0.0f, 0.4f, q.mode == HUB_DWELL ? 13 : 11);
+    }
+    s->draw[0].first = 0;
+    s->draw[0].count = s->ni;
+    s->draw[0].w = 0.0f;
+    s->ndraw = 1;
+    float back = (float)g.kitty.timer / (float)TICKS_PER_CELL;
+    u32 d = g.kitty.dir & 3u;
+    add_actor(r, cat, (float)g.kitty.x - dx[d] * back, (float)g.kitty.y - dy[d] * back, 7, tick);
     return !r.full;
 }
 

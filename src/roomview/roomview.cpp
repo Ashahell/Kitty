@@ -123,6 +123,18 @@ void draw_waits(RoomView& v) {
     }
 }
 
+// D281: above a join gate that asks for clones, one mark for each: green once it is there.
+void draw_counts(RoomView& v) {
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        const GateRec& gr = v.w.gate[g];
+        if (gr.pos == 0 || gr.kind != G_FORKJOIN) continue;
+        u32 here = gr.count ? gate_clones(v.w, g) : 0;
+        float x = ccx(v, gr.pos & 0xFFFFu) - (float)gr.count * 3.0f + 1.0f;
+        float y = (float)(v.oy + (gr.pos >> 16) * v.cell) - 6.0f;
+        for (u32 i = 0; i < gr.count; i++, x += 6.0f) add_rect(v, x, y, x + 4.0f, y + 4.0f, i < here ? 6 : 14);
+    }
+}
+
 // The border (D233 table row 11): win, else lose, else recording, else
 // none. Four rects from 4 to 1 pixels outside the room: top and bottom over
 // the full width with corners, then left and right between them.
@@ -175,7 +187,7 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
     for (u32 g = 0; g < MAX_GATES; g++) {
         if (w.gate[g].pos == 0) continue;
         gates++;
-        if (w.gate[g].kind == G_FORKJOIN) forkjoin = 1;
+        if (w.gate[g].kind == G_FORKJOIN) { forkjoin = 1; gates += w.gate[g].count; }   // D281: the marks
     }
     // M3x D239: a cancelled requester seals its cell with a wall; the seal
     // adds at most one wall run, so one more quad per sealed requester.
@@ -249,6 +261,7 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out) {
     add_mark(v, ccx(v, v.w.player.cell_x), ccy(v, v.w.player.cell_y), 4, 7);
     // 10. wait lines, only with WF_LOCKS
     if (v.w.head.flags & WF_LOCKS) draw_waits(v);
+    draw_counts(v);
     // 11. border
     draw_border(v, w_, h_, recording);
     return !v.full;

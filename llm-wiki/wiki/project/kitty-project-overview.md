@@ -20,7 +20,7 @@ The repo is now `~/Work/Kitty` itself (no `repo/` subdirectory); dispatch prompt
 > M2a is committed (`7446904`, corpus restamped in `dadf22d`, all 9 gates PASS). The prompt pins `dadf22d`; M2b (the guest run) waits on the owner's boot grant (M2a committed, 2026-12-10).
 
 > **Status: Outdated** (2026-12-24)
-> The game is playable from start to end of what exists: 21 rooms in Chapters 1 to 4, a hub, a main menu, three saved
+> The game is playable from start to end of what exists: 22 rooms in Chapters 1 to 4, a hub, a main menu, three saved
 > games, on Linux and on AROS (`b2b7db6`). `src` holds 15415 lines against the 23k cap. The chapters differ in look,
 > and rooms are 3D from Chapter 3 ([record](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md)). See
 > [M4 implementation status](../process/m4-implementation.md) and [open questions](../process/open-questions.md).

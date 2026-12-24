@@ -17,6 +17,7 @@
 static u64 g_seed = 0;                 // --seed S (default 0)
 static u32 g_plays = 300;              // --plays N (default 300)
 static const char* g_room = nullptr;   // --room NAME: only that room
+static u32 g_live = 0;                 // --live: the player's gestures commit verbs
 static long g_play = -1;               // --play K: only that play (0-based)
 
 // --- suite counters (D243) ----------------------------------------------------
@@ -51,6 +52,7 @@ static const RoomEntry k_rooms[] = {
     { "r31_join_intro",  true  },
     { "r32_join_wait",   true  },
     { "r33_join_merge",  true  },
+    { "r34_join_two",    true  },
     { "r43_forkjoin",    true  },
 };
 
@@ -146,7 +148,7 @@ static const char* const k_ck_names[] = {
 };
 
 struct RoomState {
-    u32 wins, losses, joins, rewinds, refused, skipped;
+    u32 wins, losses, joins, rewinds, refused, joined;
     u32 best_lines;          // fewest lines to a win in the room, 0 = none
     u32 best_play;           // the play index of the best win
     bool printed[5];         // one print slot per check (D242)
@@ -261,6 +263,7 @@ static void play_one(u32 ri, const RoomEntry& re, u32 play, const RoomBin& rb,
     static Session s1[1];                   // Session is 234 KB: static
     session_init(*s1);
     session_load_room(*s1, rb);
+    s1->play = g_live;
     u32 bound = room_quads_max(s1->world, rb.w, rb.h);   // before the first line
     u32 fed = 0;
     for (u32 i = 0; i < nlines; i++) {
@@ -283,30 +286,33 @@ static void play_one(u32 ri, const RoomEntry& re, u32 play, const RoomBin& rb,
         rs.losses++;
     }
 
-    // D242.5 rewind target: a random earlier tick, at most 400 back. Only
-    // when no clone has joined (the known defect, below).
-    bool do_rewind = (s1->joins == 0);
+    // D242.5 rewind target: a random earlier tick, at most 400 back. Since D280 also
+    // when clones have joined.
     u32 target = 0;
-    if (do_rewind && ticks > 0) {
+    if (ticks > 0) {
         u32 span = ticks < 400 ? ticks : 400;
         target = ticks - (1 + rnd(rng, span));
     }
 
+    // A rewind goes to the moment a tick ended, before any verb that followed it, so the
+    // reference is the last tick up to the target that no verb followed.
     static Session s2[1];
+    struct { Input in; u32 prev_fire, prev_dir, fire_spent, req_open, req_sel; } ref = {};
     session_init(*s2);
     session_load_room(*s2, rb);
-    u32 hash_target = 0;
-    bool have_target = false;
-    if (do_rewind && target == 0) {         // tick 0: the loaded World
-        hash_target = session_hash(*s2);
-        have_target = true;
-    }
+    s2->play = g_live;
+    u32 hash_target = session_hash(*s2), at_tick = 0, at_line = 0, seen_tick = 0;
     for (u32 i = 0; i < nlines; i++) {
         session_tick_line(*s2, lines[i]);
-        if (!have_target && do_rewind && s2->world.head.tick == target) {
+        u32 t = s2->world.head.tick;
+        bool verb = s2->ev_len && s2->ev[(s2->ev_head - 1) % SESS_EVENTS].tick == t;
+        if (t != seen_tick && t <= target && !verb) {
             hash_target = session_hash(*s2);
-            have_target = true;
+            at_tick = t;
+            at_line = i + 1;
+            ref = { s2->in, s2->prev_fire, s2->prev_dir, s2->fire_spent, s2->req_open, s2->req_sel };
         }
+        seen_tick = t;
         if (s2->world.player.win || s2->world.player.lose) break;
     }
 
@@ -318,35 +324,39 @@ static void play_one(u32 ri, const RoomEntry& re, u32 play, const RoomBin& rb,
         fail(rs, CK_SAME, re.name, play, fed, seen);
     }
 
-    // D242.5 rewind (at the end, only when no clone has joined). The known
-    // defect (the M3y facts): restore_to_tick replays only the World's own
-    // input log — the join and the clones' recorded lines are not in it — so
-    // once a clone has joined the rewound World can be wrong (2,900 to 3,800
-    // of 20,000 plays in each forkjoin room). Those plays are skipped and
-    // counted here, not failed; no rule for the fix is decided.
-    char seen[96];
-    if (s1->joins != 0) {
-        rs.skipped++;
-    } else if (do_rewind && have_target) {
-        if (!session_rewind(*s1, target)) {
-            rs.refused++;                   // a refusal is counted, not failed
-        } else {
-            g_checks++;
-            u32 hr = session_hash(*s1);
-            if (hr != hash_target) {
-                std::snprintf(seen, sizeof seen, "target=%u want=%#x got=%#x",
-                              target, hash_target, hr);
-                fail(rs, CK_REWIND, re.name, play, fed, seen);
-            } else {
-                rs.rewinds++;
-            }
-        }
-    } else if (do_rewind) {
-        // Only reachable when the two sessions disagree (the same check has
-        // already failed): pass 2 ended before the target tick, so there is
-        // no reference hash. Counted as a refusal.
-        rs.refused++;
+    // D242.5 rewind: the World is the one of that tick, and the same keys from there on
+    // lead to the same end (the clones' threads are the right ones too).
+    if (!session_rewind(*s1, at_tick)) {
+        rs.refused++;                       // older than the first keyframe: counted, not failed
+        return;
     }
+    char seen[96];
+    g_checks++;
+    u32 hr = session_hash(*s1);
+    if (hr != hash_target) {
+        std::snprintf(seen, sizeof seen, "target=%u want=%#x got=%#x", at_tick, hash_target, hr);
+        fail(rs, CK_REWIND, re.name, play, fed, seen);
+        return;
+    }
+    s1->in = ref.in;                       // the player's keys as they were then
+    s1->prev_fire = ref.prev_fire;
+    s1->prev_dir = ref.prev_dir;
+    s1->fire_spent = ref.fire_spent;
+    s1->req_open = ref.req_open;
+    s1->req_sel = ref.req_sel;
+    for (u32 i = at_line; i < nlines; i++) {
+        session_tick_line(*s1, lines[i]);
+        if (s1->world.player.win || s1->world.player.lose) break;
+    }
+    g_checks++;
+    hr = session_hash(*s1);
+    if (hr != h2) {
+        std::snprintf(seen, sizeof seen, "again from=%u want=%#x got=%#x", at_tick, h2, hr);
+        fail(rs, CK_REWIND, re.name, play, fed, seen);
+        return;
+    }
+    rs.rewinds++;
+    if (s2->joins) rs.joined++;
 }
 
 // --- one room (D241/D243) ----------------------------------------------------
@@ -397,9 +407,9 @@ static void run_room(u32 ri, const RoomEntry& re) {
     if (rs.best_lines != 0) std::snprintf(best, sizeof best, "%u", rs.best_lines);
     else std::snprintf(best, sizeof best, "-");
     std::printf("fuzz room=%s plays=%u wins=%u losses=%u joins=%u rewinds=%u "
-                "refused=%u skipped=%u best=%s\n",
+                "refused=%u after_join=%u best=%s\n",
                 re.name, played, rs.wins, rs.losses, rs.joins, rs.rewinds,
-                rs.refused, rs.skipped, best);
+                rs.refused, rs.joined, best);
     // D243: a win in fewer lines than the committed log — news, not a
     // failure; once per room, for the best one.
     if (rs.best_lines != 0 && rs.best_lines < log_n) {
@@ -412,7 +422,8 @@ static void run_room(u32 ri, const RoomEntry& re) {
 int main(int argc, char** argv) {
     // D241 options: --plays N, --seed S, --room NAME, --play K.
     for (int i = 1; i < argc; i++) {
-        if (std::strcmp(argv[i], "--plays") == 0 && i + 1 < argc) {
+        if (std::strcmp(argv[i], "--live") == 0) g_live = 1;
+        else if (std::strcmp(argv[i], "--plays") == 0 && i + 1 < argc) {
             g_plays = (u32)std::strtoul(argv[++i], nullptr, 10);
         } else if (std::strcmp(argv[i], "--seed") == 0 && i + 1 < argc) {
             g_seed = (u64)std::strtoull(argv[++i], nullptr, 10);

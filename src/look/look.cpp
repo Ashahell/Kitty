@@ -430,18 +430,26 @@ bool look_blit_rect(const RenderLook& lk, u32 win_w, u32 win_h, LookRect* out) {
     u32 m = lk.pw < lk.ph ? lk.pw : lk.ph;
     u32 dw = lk.w * lk.pw / m;
     u32 dh = lk.h * lk.ph / m;
+    u32 fit_w = win_h * dw / dh;
+    u32 fit_h = win_w * dh / dw;
+    if (win_w < fit_w) fit_w = win_w;
+    if (win_h < fit_h) fit_h = win_h;
     u32 rw = 0, rh = 0;
     if (lk.linear) {
-        u32 fit_w = win_h * dw / dh;
-        u32 fit_h = win_w * dh / dw;
-        rw = win_w < fit_w ? win_w : fit_w;
-        rh = win_h < fit_h ? win_h : fit_h;
+        rw = fit_w;
+        rh = fit_h;
     } else {
         u32 k = win_w / dw;
         if (win_h / dh < k) k = win_h / dh;
         if (k < 1u) k = 1u;                                // at least 1, as before
         rw = dw * k;
         rh = dh * k;
+        // D279: a 512-line picture (looks 2 and 3) fills the window when whole
+        // steps would leave it under 7/8 of the size that fits.
+        if (dh >= 512u && rh < fit_h && rh * 8u < fit_h * 7u) {
+            rw = fit_w;
+            rh = fit_h;
+        }
     }
     out->w = rw;
     out->h = rh;

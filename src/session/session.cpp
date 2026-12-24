@@ -50,6 +50,34 @@ static void feed_clones(Session& s) {
     }
 }
 
+// D280: remember a verb that changed the World at this tick's boundary.
+static void note(Session& s, u32 verb, u32 arg, u32 join) {
+    SessEvent& e = s.ev[s.ev_head % SESS_EVENTS];
+    e.tick = s.world.head.tick;
+    e.verb = (u8)verb;
+    e.arg = (u8)arg;
+    e.pad = 0;
+    e.join = join;
+    s.ev_head++;
+    if (s.ev_len < SESS_EVENTS) s.ev_len++;
+}
+
+static bool commit(Session& s, VerbId v, u32 arg) {
+    if (verb_commit(s.world, v, (Arg)arg) != OK) return false;
+    note(s, v, arg, 0);
+    return true;
+}
+
+// The thread of join `seq` goes back into its slot. When the journal has dropped it, no
+// later join took its place there, and the slot still holds it.
+static const SessJoin* thread_back(Session& s, u32 seq) {
+    const SessJoin& j = s.join[seq % SESS_JOINS];
+    if (j.seq != seq) return 0;
+    s.store.fork[j.slot] = j.rec;
+    s.fed[j.slot] = 1;
+    return &j;
+}
+
 void session_init(Session& s) {
     std::memset(&s, 0, sizeof s);
     // snap_ring_init wires the pointers but never zeroes the arenas, so the
@@ -75,6 +103,9 @@ void session_load_room(Session& s, const RoomBin& r) {
     s.req_open = 0;
     s.req_sel = 0;
     s.retry = 0;
+    s.ev_head = 0;
+    s.ev_len = 0;
+    s.join_n = 0;
 }
 
 void session_restart(Session& s, const RoomBin& r) {
@@ -130,7 +161,7 @@ static void play_gestures(Session& s, u32 dir, bool press) {
         if (press) {
             s.fire_spent = 1;
             if (s.req_sel == 0) { s.retry = 1; return; }
-            verb_commit(w, V_REQUESTER_CANCEL, s.req_open - 1);
+            commit(s, V_REQUESTER_CANCEL, s.req_open - 1);
             s.req_open = 0;
         }
         return;
@@ -138,12 +169,12 @@ static void play_gestures(Session& s, u32 dir, bool press) {
     if (press) {
         if (on_pedestal(w)) return;                   // the lock step took the press
         u32 g = mutex_beside(w);
-        if (g < MAX_GATES) { verb_commit(w, V_MUTEX_CLAIM, g); s.fire_spent = 1; }
-        else verb_commit(w, V_JUMP, 0);
+        if (g < MAX_GATES) { commit(s, V_MUTEX_CLAIM, g); s.fire_spent = 1; }
+        else commit(s, V_JUMP, 0);
         return;
     }
     if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent && !w.tasks.frozen) {
-        verb_commit(w, V_FORBID_HOLD, 0);
+        commit(s, V_FORBID_HOLD, 0);
     }
 }
 
@@ -173,6 +204,9 @@ bool session_fork_open(Session& s) {
     if (s.fork_slot != SESSION_NO_SLOT) return false;         // one at a time
     if (!s.has_world || s.world.player.win || s.world.player.lose) return false;
     bool locks = (s.world.head.flags & WF_LOCKS) != 0;
+    for (u32 g = 0; g < MAX_GATES; g++) {                     // D281: a gate that counts clones
+        if (s.world.gate[g].kind == G_FORKJOIN && s.world.gate[g].count > 0) locks = true;
+    }
     u32 slot = SESSION_NO_SLOT;
     for (u32 i = 0; i < MAX_CLONES; i++) {
         if (s.ring.fork_live[i]) continue;
@@ -207,31 +241,66 @@ bool session_join(Session& s) {
     // The fork-moment player position, from the stashed fork_base keyframe
     // (a World inside the store; SnapRing::fork_base is its wired pointer).
     const PlayerRec& fp = s.store.fork_base.player;
-    sim_clone_spawn(s.world, slot, start, len,
-                    (i32)(fp.cell_x << 16), (i32)(fp.cell_y << 16));
+    SessJoin& j = s.join[s.join_n % SESS_JOINS];
+    j.seq = s.join_n++;
+    j.slot = slot;
+    j.start = start;
+    j.len = len;
+    j.x = (i32)(fp.cell_x << 16);
+    j.y = (i32)(fp.cell_y << 16);
+    j.rec = s.store.fork[slot];
+    note(s, V_JOIN_WAIT, 0, j.seq);
+    sim_clone_spawn(s.world, slot, start, len, j.x, j.y);
     s.fed[slot] = 1;                              // Step 3 replays it
     snap_fork_end(s.ring, slot);
     s.joins++;
     return true;
 }
 
-// The rewind path (the pie's E). M1's rules: the rewind truncates the
-// abandoned future and closes any recording opened after the target tick, so
-// a rewind during a recording discards it.
+// The rewind (D280). The World's input log alone is not enough: a join, a fork and the player's
+// verbs change the World between two ticks. So the ticks since the keyframe run again as
+// session_tick ran them: the verbs that followed tick t, the clones' lines, then the tick.
 bool session_rewind(Session& s, TickId target) {
     if (!s.has_world) return false;
-    if (!restore_to_tick(s.ring, target, s.world)) return false;
-    // M1's rule lives in the snapshot layer: restore_to_tick -> truncate_after
-    // -> snap_discard_recordings_after closes every recording opened after the
-    // target. The session only forgets its own slot beside it.
-    if (s.fork_slot != SESSION_NO_SLOT &&
-        s.ring.fork_start[s.fork_slot] > target) {
+    TickId from;
+    bool ok = snap_restore_base(s.ring, target, s.world, &from);
+    if (!ok && from <= target) return false;                  // nothing was touched
+    if (!ok) target = from;                                   // clamped to the oldest keyframe
+
+    if (s.fork_slot != SESSION_NO_SLOT) {                     // the World stood still since it opened
+        snap_fork_end(s.ring, s.fork_slot);
         s.fork_slot = SESSION_NO_SLOT;
         s.rec_len = 0;
     }
-    // A joined clone restored into existence keeps its World cursor (R8) and
-    // so keeps replaying its record from where the snapshot left it.
-    return true;
+    while (s.ev_len && s.ev[(s.ev_head - 1) % SESS_EVENTS].tick >= target) {
+        s.ev_head--;
+        s.ev_len--;
+        if (s.ev[s.ev_head % SESS_EVENTS].verb == V_JOIN_WAIT) s.join_n--;
+    }
+    std::memset(s.fed, 0, sizeof s.fed);
+    for (u32 i = 0; i < MAX_CLONES; i++) s.fed[i] = s.world.clone[i].active;
+    u32 i = s.ev_head - s.ev_len;
+    for (; i != s.ev_head && s.ev[i % SESS_EVENTS].tick < from; i++) {
+        const SessEvent& e = s.ev[i % SESS_EVENTS];
+        if (e.verb == V_JOIN_WAIT) thread_back(s, e.join);
+    }
+    for (TickId t = from; t < target; t++) {
+        for (; i != s.ev_head && s.ev[i % SESS_EVENTS].tick == t; i++) {
+            const SessEvent& e = s.ev[i % SESS_EVENTS];
+            verb_commit(s.world, (VerbId)e.verb, e.arg);
+            const SessJoin* j = e.verb == V_JOIN_WAIT ? thread_back(s, e.join) : 0;
+            if (j) sim_clone_spawn(s.world, j->slot, j->start, j->len, j->x, j->y);
+        }
+        feed_clones(s);
+        tick(s.world, s.ring.log[t % s.ring.log_cap]);
+    }
+    snap_truncate(s.ring, target);
+    // Keys that are down stay down, but the press that asked for the rewind is spent.
+    s.prev_fire = s.in.fire & FIRE_BIT;
+    s.fire_spent = s.prev_fire;
+    s.prev_dir = s.in.dir;
+    s.req_open = 0;
+    return ok;
 }
 
 u32 session_hash(const Session& s) {
@@ -343,6 +412,6 @@ void session_tick(Session& s) {
     // that ended a recording is still down (fire_spent).
     if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent &&
         room_has_forkjoin(s.world)) {
-        if (verb_commit(s.world, V_FORK_COMMIT, 0) == OK) session_fork_open(s);
+        if (commit(s, V_FORK_COMMIT, 0)) session_fork_open(s);
     }
 }

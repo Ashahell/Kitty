@@ -17,6 +17,7 @@ struct FlowField {
 // D106 exports (the round's WRITE list does not include sim_types.h, so the
 // two declarations the flowfield needs live here next to the module).
 u32  gate_at(const World&, u32 x, u32 y);    // gate index, MAX_GATES if none
+u32  gate_clones(const World&, u32 gi);      // live clones standing on it (D281)
 bool gate_open(const World&, u32 gi);        // semaphore/mutex/forkjoin state
 
 // Build a multi-source field from n goals packed x | y<<16. Refused (out and

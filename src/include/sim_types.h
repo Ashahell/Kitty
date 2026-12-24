@@ -59,6 +59,7 @@ constexpr u32 MAX_WINDOWS   = 8;
 constexpr u32 MAX_REQUESTERS = 8;
 constexpr u32 MAX_GATES     = 8;
 constexpr u32 MAX_PADS      = 32;
+constexpr u32 JOIN_COUNT_MAX = 4;                    // clones a forkjoin gate can ask for (D281)
 constexpr u32 RING_KEYFRAMES = 19;                  // ceil(450/25)+1
 constexpr u32 KEYFRAME_PERIOD = 25;                 // 0.5 s
 constexpr u32 REWIND_TICKS  = 450;                  // 9 s [S1 NINE LIVES]
@@ -148,7 +149,8 @@ constexpr u32 REQ_RETRY = 1u << 2;
 constexpr u32 REQ_CANCEL = 1u << 3;
 struct RequesterRec { u32 id, x, y, state, seal, pad; };   // seal = x | y<<16
 // GateRec.pos packs the cell (x | y<<16). holders doubles as the forkjoin
-// open flag (1 = every live clone has arrived), count as the semaphore count.
+// open flag (1 = every live clone has arrived), count as the semaphore count. On a
+// forkjoin gate count is the number of clones it asks for (D281), 0 = every live one.
 struct GateRec { u32 kind, holders, count, pos; };
 struct TaskState { u32 frozen, starvation, forbid_ticks, pad; };
 struct PadRec { u32 x, y, kind, state; };
@@ -356,6 +358,8 @@ bool lock_deadlock(const World& w);                       // a cycle in the wait
 void ring_push(SnapRing&, const TickRecord&);
 void keyframe(SnapRing&, const World&);
 bool restore_to_tick(SnapRing&, TickId, World&);
+bool snap_restore_base(SnapRing&, TickId target, World&, TickId* from);   // D280: its two halves,
+void snap_truncate(SnapRing&, TickId target);                             // for the session's rewind
 void fork_open(ForkRec&, const World&, TickId);
 void fork_read(ForkRec&, TickId, InputLine&);
 

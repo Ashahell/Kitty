@@ -779,7 +779,8 @@ build/tests/t-roomiso.o: tests/t-roomiso.cpp src/roomiso/roomiso.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -Isrc/roomiso -c $< -o $@
 
-build/tests/t-roomiso: build/tests/t-roomiso.o build/tests/obj/roomiso.o \
+build/tests/t-roomiso: build/tests/t-roomiso.o build/tests/obj/roomiso.o build/tests/obj/flowfield.o build/tests/obj/hub.o build/tools/obj/hub_parse.o \
+                        build/tools/obj/solve.o build/tools/obj/goalfield.o \
                         build/tests/obj/session.o build/tests/obj/sim.o \
                         build/tests/obj/snapshot.o build/tests/obj/input.o \
                         build/tests/obj/level.o build/tools/obj/room_parse.o
@@ -824,6 +825,8 @@ build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
 # recipe-less rule adds the dependency: the compile rules above keep the
 # commands, and make merges the prerequisites of both rules.
 TEST_HDRS := $(wildcard src/*/*.h src/platform/*/*.h tools/*.h)
+# What holds a Session has its size built in: rebuild it when a header changes.
+build/tools/obj/kitty-hash.o build/tools/obj/solve.o build/tests/t-session.o build/tests/t-fuzz.o build/tests/t-roomview.o build/tests/t-roomiso.o: $(TEST_HDRS)
 $(addsuffix .o,$(TESTS)) build/tests/obj/sim.o build/tests/obj/snapshot.o \
 build/tests/obj/input.o build/tests/obj/level.o build/tests/obj/session.o \
 build/tests/obj/roomview.o build/tests/obj/roomiso.o build/tests/obj/roomart.o: $(TEST_HDRS)
@@ -1718,7 +1721,9 @@ test-ubsan:
 	    -o build/tests-ubsan/obj/roomiso.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
 	    -Isrc/roomiso -c tests/t-roomiso.cpp -o build/tests-ubsan/t-roomiso.o
-	g++ build/tests-ubsan/t-roomiso.o build/tests-ubsan/obj/roomiso.o \
+	g++ build/tests-ubsan/t-roomiso.o build/tests-ubsan/obj/roomiso.o build/tests-ubsan/obj/flowfield.o \
+	    build/tests-ubsan/obj/hub.o build/tests-ubsan/obj/hub_parse.o \
+	    build/tests-ubsan/obj/solve.o build/tests-ubsan/obj/goalfield.o \
 	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/sim.o \
 	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
 	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \

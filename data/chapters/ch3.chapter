@@ -3,3 +3,4 @@ CHAPTER ch3
 ROOM tests/rooms/r31_join_intro.room
 ROOM tests/rooms/r32_join_wait.room
 ROOM tests/rooms/r33_join_merge.room
+ROOM tests/rooms/r34_join_two.room

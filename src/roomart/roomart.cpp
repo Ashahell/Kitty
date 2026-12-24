@@ -192,6 +192,15 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
         draw_sprite(v, cell_x(v, c.cur_x), cell_y(v, c.cur_y), k_kitty, 26 + i % 5, ec);
     }
     draw_sprite(v, cell_x(v, w.player.cell_x), cell_y(v, w.player.cell_y), k_kitty, ec.a, ec);
+    // D281: a join gate that asks for clones shows one mark for each.
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        const GateRec& gr = w.gate[g];
+        if (gr.pos == 0 || gr.kind != G_FORKJOIN) continue;
+        u32 here = gr.count ? gate_clones(w, g) : 0;
+        u32 x = cell_x(v, gr.pos & 0xFFFFu) + v.cell / 2 - gr.count * 3 + 1;
+        u32 y = cell_y(v, gr.pos >> 16) - 6;
+        for (u32 i = 0; i < gr.count; i++, x += 6) add_rect(v, x, y, x + 4, y + 4, i < here ? 29 : 24);
+    }
     // 6. border, as draw_border: won, else lost, else recording, else frozen.
     u8 pal;
     if (w.player.win) pal = 29;

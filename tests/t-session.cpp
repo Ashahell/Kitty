@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstring>
 #include "session.h"
+#include "flowfield.h"
 #include "room_parse.h"
 
 static int g_fail = 0;
@@ -317,6 +318,120 @@ static void test_play_dialog() {
     check(!g_ps.world.tasks.frozen, "D246: the confirming press, held on, does not freeze");
     feed(g_ps, "-*1 W*40");
     check(g_ps.world.player.cell_x == 3, "D248: Cancel closed the corridor behind her");
+}
+
+// --- D281: a join gate that asks for two clones ---------------------------------
+static u32 h_now() { return session_hash(g_ps); }
+
+static void test_join_count() {
+    // r34: from (4,2) the gate is one cell east. Fork, one step, commit.
+    const char* one = "E*24 S*8 -!*25 -*1 E*8 -*1 -!*1 -*1";
+    const char* more = "-!*25 -*1 E*8 -*1 -!*1 -*1";
+    play("r34_join_two", one, 0);
+    feed(g_ps, "-*16");
+    check(g_ps.joins == 1 && gate_clones(g_ps.world, 0) == 1 && !gate_open(g_ps.world, 0),
+          "D281: one clone does not open a gate that asks for two");
+    feed(g_ps, "E*16");
+    check(g_ps.world.player.cell_x == 4, "D281: and Kitty stays out");
+    feed(g_ps, "-*1");
+    feed(g_ps, more);
+    check(g_ps.world.clone[0].active && g_ps.world.clone[1].active,
+          "D281: the second clone does not take the first one's place");
+    feed(g_ps, "-*16");
+    check(gate_clones(g_ps.world, 0) == 2 && gate_open(g_ps.world, 0), "D281: two clones open it");
+    World w = g_ps.world;
+    w.clone[2] = w.clone[0];
+    w.clone[2].cur_x = 1;
+    check(gate_open(w, 0), "D281: a third one elsewhere does not matter");
+    w.clone[1].active = 0;
+    check(!gate_open(w, 0), "D281: a lost one shuts it");
+    w.clone[2].cur_x = w.clone[0].cur_x;
+    check(gate_open(w, 0), "D281: and another can take its place");
+    feed(g_ps, "E*16 N*8 E*40");
+    check(g_ps.world.player.win == 1, "D281: the room is won");
+}
+
+// --- D280: a rewind past joins, forks and the player's verbs --------------------
+static void test_rewind_joins() {
+    const char* more = "-!*25 -*1 E*8 -*1 -!*1 -*1";
+    // The state at three moments: before the first fork, between the joins, after both.
+    play("r34_join_two", "E*24 S*8", 0);
+    u32 t0 = g_ps.world.head.tick, h0 = h_now();
+    feed(g_ps, more);
+    feed(g_ps, "-*4");                                   // the first clone is halfway its step
+    u32 t1 = g_ps.world.head.tick, h1 = h_now();
+    feed(g_ps, "-*20");
+    feed(g_ps, more);
+    feed(g_ps, "-*3");
+    u32 t2 = g_ps.world.head.tick, h2 = h_now();
+    feed(g_ps, "-*30");
+    u32 t3 = g_ps.world.head.tick, h3 = h_now();
+    static Session end;
+    end = g_ps;
+    check(session_rewind(g_ps, t2) && h_now() == h2, "D280: back to just after the second join");
+    feed(g_ps, "-*30");
+    check(g_ps.world.head.tick == t3 && h_now() == h3, "D280: the clones go on with their threads");
+    check(session_rewind(g_ps, t1) && h_now() == h1, "D280: back to between the joins");
+    check(g_ps.world.clone[0].active && !g_ps.world.clone[1].active, "D280: the second clone is gone");
+    feed(g_ps, "-*20");
+    check(gate_clones(g_ps.world, 0) == 1, "D280: the first one arrives again");
+    feed(g_ps, more);
+    feed(g_ps, "-*33");
+    check(h_now() == h3, "D280: and the same keys lead to the same end");
+    g_ps = end;
+    check(session_rewind(g_ps, t0) && h_now() == h0, "D280: back to before the first fork");
+    check(!g_ps.world.clone[0].active && !g_ps.world.clone[1].active, "D280: without clones");
+    feed(g_ps, "-*20");
+    check(!g_ps.world.clone[0].active, "D280: and none comes back");
+
+    // A plain fork room gives every clone the same slot: each rewind finds the right thread.
+    play("r43_forkjoin", "E*24 S*8", 0);
+    feed(g_ps, "-!*25 -*1 E*8 -*1 -!*1 -*3");
+    u32 ta = g_ps.world.head.tick, ha = h_now();
+    feed(g_ps, "-*14");
+    u32 tb = g_ps.world.head.tick, hb = h_now();
+    feed(g_ps, "-!*25 -*1 W*16 -*1 -!*1 -*20");        // the second thread goes west
+    check(session_rewind(g_ps, ta) && h_now() == ha, "D280: back to the clone the second one replaced");
+    feed(g_ps, "-*14");
+    check(g_ps.world.head.tick == tb && h_now() == hb, "D280: it walks its own thread, not the later one");
+
+    // A verb that followed the target is forgotten: a later rewind does not bring it back.
+    play("r43_forkjoin", "E*24 S*8", 0);
+    feed(g_ps, "-!*25 -*1 E*8 -*1");
+    u32 tj = g_ps.world.head.tick;                       // the join follows this tick
+    feed(g_ps, "-!*1 -*10");
+    session_rewind(g_ps, tj);
+    check(!g_ps.world.clone[0].active, "D280: to the tick of a join is to before it");
+    feed(g_ps, "-*4");
+    session_rewind(g_ps, tj + 2);
+    check(!g_ps.world.clone[0].active, "D280: a second rewind does not redo the undone join");
+
+    // Undone joins take no room: after 45 of them the first clone still has its thread.
+    play("r43_forkjoin", "E*24 S*8", 0);
+    feed(g_ps, "-!*25 -*1 E*8 -*1 -!*1 -*3");
+    ta = g_ps.world.head.tick;
+    ha = h_now();
+    bool same = true;
+    for (u32 i = 0; i < 45 && same; i++) {
+        feed(g_ps, "-*1 -!*25 -*1 W*8 -*1 -!*1 -*3");
+        same = session_rewind(g_ps, ta) && h_now() == ha;
+    }
+    feed(g_ps, "-*14");
+    check(same && g_ps.world.head.tick == tb && h_now() == hb, "D280: 45 forks undone leave no trace");
+
+    // A rewind while fire is down opens nothing until fire is let go.
+    play("r43_forkjoin", "E*24 S*8 -!*20", 0);
+    session_rewind(g_ps, g_ps.world.head.tick - 10);
+    feed(g_ps, "-!*40");
+    check(!session_recording(g_ps), "D280: the press that rewinds does not go on to fork");
+
+    // Too far back: the oldest World held, and the session agrees with it.
+    play("r34_join_two", "-*600 E*24 S*8", 0);
+    feed(g_ps, more);
+    feed(g_ps, "-*20");
+    check(!session_rewind(g_ps, 3), "D280: a tick older than the ring is refused");
+    check(g_ps.world.head.tick > 3 && !g_ps.world.clone[0].active && !g_ps.fed[0],
+          "D280: and leaves the oldest World, without clones");
 }
 
 static void test_play_restart() {
@@ -945,6 +1060,8 @@ int main() {
     test_play_fire();
     test_play_dialog();
     test_play_restart();
+    test_join_count();
+    test_rewind_joins();
 
     std::printf("t-session checks=%d fails=%d\n", g_checks, g_fail);
     if (g_fail) { std::printf("FAIL t-session\n"); return 1; }

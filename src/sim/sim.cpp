@@ -79,6 +79,15 @@ static u32 requester_at(const World& w, u32 cx, u32 cy) {
     return MAX_REQUESTERS;
 }
 
+// The live clones standing on gate gi.
+u32 gate_clones(const World& w, u32 gi) {
+    u32 n = 0;
+    for (u32 c = 0; c < MAX_CLONES; c++) {
+        if (w.clone[c].active && (w.clone[c].cur_x | (w.clone[c].cur_y << 16)) == w.gate[gi].pos) n++;
+    }
+    return n;
+}
+
 bool gate_open(const World& w, u32 gi) {
     const GateRec& g = w.gate[gi];
     if (g.kind == G_SEMA) return g.count > 0;
@@ -86,6 +95,9 @@ bool gate_open(const World& w, u32 gi) {
     if (g.kind == G_FORKJOIN) {
         // Death clears `active`, so the dead check must come first; and a join
         // with no clone at all is closed (otherwise the gate is free).
+        // D281: a gate that asks for a set number of clones is open while that many
+        // live ones stand on it, whatever the others do.
+        if (g.count > 0) return gate_clones(w, gi) >= g.count;
         u32 arrived = 0;
         for (u32 c = 0; c < MAX_CLONES; c++) {
             if (w.clone[c].state == 3) return false;               // died away: retry required

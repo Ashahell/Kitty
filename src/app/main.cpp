@@ -430,8 +430,10 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
                  sess.forks, session_recording(sess));
     const World& view = ghost.on ? ghost.w : sess.world;
-    bool iso = is && !hub && !(menu && menu->open) &&
-               iso_room(view, w, h, as_get(as_instance(), 1), tick, is);
+    const AsMesh* cat = as_get(as_instance(), 1);
+    bool iso = is && !(menu && menu->open) &&
+               (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is)   // D282
+                    : iso_room(view, w, h, cat, tick, is));
     if (iso) {
         scene.nv = is->nv;
         scene.ni = is->ni;
@@ -465,7 +467,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         r_append_ui(r, uf);
     } else if (hub) {
         const HubGame& g = hub->hub_game;
-        hub_game_frame(*hub->hub, *hub->hd, g, &uf);
+        if (iso) uf.nrect = uf.nquad = 0;
+        else hub_game_frame(*hub->hub, *hub->hd, g, &uf);
         if (hint) hint_frame(&uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
         if (p >= 0 && (u32)p < g.count) {
@@ -1260,14 +1263,14 @@ static void flat_art(RunArgs& a, u32 era) {
 }
 
 // M4k D274: the look and the view of the story's time. Chapter n has look n, and 3D rooms
-// from chapter 3 on (D272); the hub has the look of the last chapter finished, and stays
-// flat. Only the game does this. A profile that cannot be read leaves the look as it is.
+// from chapter 3 on (D272); the hub has the look of the last chapter finished, and is
+// always 3D (D282). Only the game does this. A profile that cannot be read leaves the look as it is.
 static void game_era(RunArgs& a) {
     if (!a.chaps) return;
     u32 n = 0;
     if (a.in_hub) while (n < a.chap_n && a.hub_game.ch[n].won == a.hub_game.ch[n].rooms) n++;
     else n = (u32)(a.chapter - a.chaps) + 1;
-    a.iso_on = !a.in_hub && (a.iso_force || n >= 3);
+    a.iso_on = a.in_hub || a.iso_force || n >= 3;
     u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
     flat_art(a, a.in_hub || a.iso_on ? 0u : n);   // M4l D278: the flat rooms' era
     if (a.look_fixed || level == a.menu_level) return;

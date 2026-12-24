@@ -1,0 +1,15 @@
+; r34_join_two — L3/Ch3: a join gate that asks for two clones (D281, n=2). One clone on the
+; gate is not enough: Kitty records two threads from beside it, then walks through.
+ROOM r34_join_two 12 5 ch3
+SEED 0x34
+PAR 164 4 2
+GRID
+############
+#....#.....#
+####...#####
+#....#.....#
+############
+ENDGRID
+SPAWN 1,1
+GATE g1 forkjoin pos=5,2 n=2
+WIN exit pos=10,1
