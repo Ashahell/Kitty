@@ -827,6 +827,71 @@ build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
 TEST_HDRS := $(wildcard src/*/*.h src/platform/*/*.h tools/*.h)
 # What holds a Session has its size built in: rebuild it when a header changes.
 build/tools/obj/kitty-hash.o build/tools/obj/solve.o build/tests/t-session.o build/tests/t-fuzz.o build/tests/t-roomview.o build/tests/t-roomiso.o: $(TEST_HDRS)
+# The same for the test programs built for AROS: a stale object there passed the lint and
+# failed on the Dell (2026-12-24).
+build/aros-m2/obj/goalfield.o \
+build/aros-m2/obj/input.o \
+build/aros-m2/obj/kitty-hash.o \
+build/aros-m2/obj/level.o \
+build/aros-m2/obj/room_parse.o \
+build/aros-m2/obj/session.o \
+build/aros-m2/obj/sim.o \
+build/aros-m2/obj/snapshot.o \
+build/aros-m2/obj/solve.o \
+build/aros-m2/obj/t-input.o \
+build/aros-m2/obj/t-level.o \
+build/aros-m2/obj/t-sim.o \
+build/aros-m2/obj/t-snapshot.o \
+build/aros-m3a/obj/flowfield.o \
+build/aros-m3a/obj/fs.o \
+build/aros-m3a/obj/goalfield.o \
+build/aros-m3a/obj/input.o \
+build/aros-m3a/obj/level.o \
+build/aros-m3a/obj/room_parse.o \
+build/aros-m3a/obj/save.o \
+build/aros-m3a/obj/session.o \
+build/aros-m3a/obj/sim.o \
+build/aros-m3a/obj/snapshot.o \
+build/aros-m3a/obj/solve.o \
+build/aros-m3a/obj/t-flowfield.o \
+build/aros-m3a/obj/t-save.o \
+build/aros-m3d/obj/flowfield.o \
+build/aros-m3d/obj/fs.o \
+build/aros-m3d/obj/goalfield.o \
+build/aros-m3d/obj/hub.o \
+build/aros-m3d/obj/hub_parse.o \
+build/aros-m3d/obj/input.o \
+build/aros-m3d/obj/level.o \
+build/aros-m3d/obj/room_parse.o \
+build/aros-m3d/obj/session.o \
+build/aros-m3d/obj/sim.o \
+build/aros-m3d/obj/snapshot.o \
+build/aros-m3d/obj/solve.o \
+build/aros-m3d/obj/t-hub.o \
+build/aros-m3e/obj/fs.o \
+build/aros-m3e/obj/goalfield.o \
+build/aros-m3e/obj/input.o \
+build/aros-m3e/obj/level.o \
+build/aros-m3e/obj/room_parse.o \
+build/aros-m3e/obj/seq.o \
+build/aros-m3e/obj/seq_parse.o \
+build/aros-m3e/obj/session.o \
+build/aros-m3e/obj/sim.o \
+build/aros-m3e/obj/snapshot.o \
+build/aros-m3e/obj/solve.o \
+build/aros-m3e/obj/t-seq.o \
+build/aros-m3f/obj/fs.o \
+build/aros-m3f/obj/look.o \
+build/aros-m3f/obj/look_parse.o \
+build/aros-m3f/obj/pal_parse.o \
+build/aros-m3f/obj/t-look.o \
+build/aros-m4a/obj/input.o \
+build/aros-m4a/obj/level.o \
+build/aros-m4a/obj/room_parse.o \
+build/aros-m4a/obj/session.o \
+build/aros-m4a/obj/sim.o \
+build/aros-m4a/obj/snapshot.o \
+build/aros-m4a/obj/t-session.o: $(TEST_HDRS)
 $(addsuffix .o,$(TESTS)) build/tests/obj/sim.o build/tests/obj/snapshot.o \
 build/tests/obj/input.o build/tests/obj/level.o build/tests/obj/session.o \
 build/tests/obj/roomview.o build/tests/obj/roomiso.o build/tests/obj/roomart.o: $(TEST_HDRS)

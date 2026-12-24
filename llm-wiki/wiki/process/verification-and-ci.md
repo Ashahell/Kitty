@@ -1,7 +1,7 @@
 # Verification and CI plan
 
-> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19; Opencode wrong-spool diagnosis, 2026-12-20; Review of ba77aa2, 2026-12-20; Basalt rounds and state after M4l, 2026-12-24
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md); [Opencode wrong-spool diagnosis](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Basalt rounds and state after M4l](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md)
+> Sources: Engine design rev 5, 2026-10-30; GDD v2, 2026-10-28; M1 host implementation session record, 2026-12-09; M4b Dell run, 2026-12-14; Dell agent / spike-dell diagnosis, 2026-12-19; Opencode wrong-spool diagnosis, 2026-12-20; Review of ba77aa2, 2026-12-20; Basalt rounds and state after M4l, 2026-12-24; M4m on the Dell, 2026-12-24
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [Dell agent / spike-dell diagnosis](../../raw/process/2026-12-19-dell-agent-no-spike-server.md); [Opencode wrong-spool diagnosis](../../raw/process/2026-12-20-opencode-dell-wrong-spool.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Basalt rounds and state after M4l](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md); [M4m on the Dell](../../raw/reviews/2026-12-24-m4m-on-the-dell.md)
 > Updated: 2026-12-24
 
 ## Overview
@@ -142,6 +142,13 @@ hardware — hardware performance, not a defect).
 > runs of all 10 suites took 1.5 s to 1.8 s with `Stack 1048576` from a folder holding the room
 > files. Opencode ran `RAM:t-level` from the root of RAM: with no Stack command and no room files.
 > See the [review](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md).
+
+### Stale AROS test programs (2026-12-24)
+
+The AROS test objects did not depend on the headers, so an old `input.o` stayed in `t-session`: it passed the lint and
+failed 63 of 174 checks on the Dell. The Makefile now has that dependency. If a test fails only on the Dell, compare
+its objects with a build from a fresh clone first. On the Dell, `Wait 10 TICKS` returns 20; use whole seconds
+([record](../../raw/reviews/2026-12-24-m4m-on-the-dell.md)).
 
 ## See Also
 
