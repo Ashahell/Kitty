@@ -87,6 +87,8 @@ struct UboData {
     // distances in x/y. Only FS_lit reads them, like the light tail above.
     float fogc[4];
     float fogd[4];
+    // D289: the palette in linear light, for FS_lit. fogc.rgb is linear too.
+    float pal_lin[32][4];
 };
 
 // M3h D155: the uniform's layout is the GLSL block's std140 one (mat4 vp,
@@ -95,7 +97,8 @@ struct UboData {
 // M3j D167: the point-light block joins it at the tail (lpos at 592, lcol at
 // 656, lcount at 720, total 736). The three M3h asserts stay as they are.
 // M3l D176: the fog joins it after that (fogc at 736, fogd at 752, total 768).
-static_assert(sizeof(UboData) == 768, "UboData is not the std140 size of the Ubo block");
+// D289: the linear palette joins it after that (pal_lin at 768, total 1280).
+static_assert(sizeof(UboData) == 1280, "UboData is not the std140 size of the Ubo block");
 static_assert(offsetof(UboData, pal) == 64, "UboData::pal is not at std140 offset 64");
 static_assert(offsetof(UboData, params) == 576, "UboData::params is not at std140 offset 576");
 static_assert(offsetof(UboData, lpos) == 592, "UboData::lpos is not at std140 offset 592");
@@ -103,6 +106,7 @@ static_assert(offsetof(UboData, lcol) == 656, "UboData::lcol is not at std140 of
 static_assert(offsetof(UboData, lcount) == 720, "UboData::lcount is not at std140 offset 720");
 static_assert(offsetof(UboData, fogc) == 736, "UboData::fogc is not at std140 offset 736");
 static_assert(offsetof(UboData, fogd) == 752, "UboData::fogd is not at std140 offset 752");
+static_assert(offsetof(UboData, pal_lin) == 768, "UboData::pal_lin is not at std140 offset 768");
 
 struct RendCtx {
     Alloc alloc;
@@ -227,6 +231,7 @@ struct RendCtx {
     u8 pixels[640 * 512 * 4];
     float init_ms;
     float pipe_ms;
+    bool readback;      // D290: copy every frame to pixels
     bool plant_bad_copy;
     bool plant_bad_present;
     u32 pal_shift;     // D158 (debug): add this to every vertex's palette byte
@@ -267,7 +272,9 @@ const char* r_device_name(RendCtx&);
 const char* r_driver_info(RendCtx&);
 u32 r_validation_count(RendCtx&);
 const volatile u32* r_validation_counter(RendCtx&);
+// D290: the last frame, only while r_set_readback is on (off after r_init).
 const u8* r_pixels(RendCtx&);
+void r_set_readback(RendCtx&, bool);
 void r_set_plant_bad_copy(RendCtx&, bool);
 void r_set_plant_bad_present(RendCtx&, bool);
 // M3h D158 (debug): the palette-index shift applied to the vertex copy.

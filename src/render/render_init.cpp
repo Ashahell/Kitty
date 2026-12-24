@@ -1833,6 +1833,7 @@ const char* r_driver_info(RendCtx& r) { return r.driver_info; }
 u32 r_validation_count(RendCtx& r) { return r.dbg_count; }
 const volatile u32* r_validation_counter(RendCtx& r) { return &r.dbg_count; }
 const u8* r_pixels(RendCtx& r) { return r.pixels; }
+void r_set_readback(RendCtx& r, bool on) { r.readback = on; }
 
 void r_set_scene(RendCtx& r, const RScene* s) { r.scene = s; }
 void r_set_plant_bad_copy(RendCtx& r, bool on) { r.plant_bad_copy = on; }

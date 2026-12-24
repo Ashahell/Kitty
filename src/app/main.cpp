@@ -1771,6 +1771,7 @@ struct EngineState {
         int got = parse_dump(o.dump, dump_list, 32);
         if (got < 0) { usage(); return 2; }
         dump_n = got;
+        r_set_readback(*r, dump_n > 0);   // D290
     }
 
     u64 ticks = 0;

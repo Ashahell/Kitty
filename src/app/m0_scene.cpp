@@ -34,7 +34,7 @@ static const RLight k_lights[4] = {
 // profile without it renders exactly as it did before. The values are the art
 // bible §2.1 "soft fog" placeholder the L4 test room will tune:
 //   rgb     the fog colour as an sRGB constant, a soft blue-grey (204, 194, 184
-//           in bytes: FS_lit takes it into linear light like the palette);
+//           in bytes: update_ubo takes it into linear light like the palette);
 //   amount  how much of the colour a fully fogged pixel ends up as — 0.45, so
 //           the far corner reads as fog but still keeps half its own colour;
 //   d_near  the distance toward the viewer below which nothing is fogged;

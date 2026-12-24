@@ -1,8 +1,15 @@
+#include <cmath>
 #include <cstring>
 #include "render_internal.h"
 #include "wsi.h"
 #include "render_util.h"
 #include "menu.h"
+
+// D289: sRGB to linear light, the exact IEC 61966-2-1 curve. FS_lit takes its
+// constant colours (the palette, the fog) converted, not once more per pixel.
+static float srgb_to_linear(float c) {
+    return c < 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+}
 
 static void update_ubo(RendCtx& r) {
     if (!r.umap) return;
@@ -55,10 +62,16 @@ static void update_ubo(RendCtx& r) {
     // amount above 0, the colour and its amount go in fogc and the distances in
     // fogd; a scene whose amount is 0 keeps the zeros.
     for (u32 c = 0; c < 4u; c++) { u->fogc[c] = 0.0f; u->fogd[c] = 0.0f; }
+    if (r.look.lit) {   // D289
+        for (u32 i = 0; i < 32; i++) {
+            for (u32 c = 0; c < 3; c++) u->pal_lin[i][c] = srgb_to_linear(r.pal[i][c]);
+            u->pal_lin[i][3] = 1.0f;
+        }
+    }
     if (r.look.fog && r.look.lit && r.scene && r.scene->fog.amount > 0.0f) {
-        u->fogc[0] = r.scene->fog.rgb[0];
-        u->fogc[1] = r.scene->fog.rgb[1];
-        u->fogc[2] = r.scene->fog.rgb[2];
+        u->fogc[0] = srgb_to_linear(r.scene->fog.rgb[0]);
+        u->fogc[1] = srgb_to_linear(r.scene->fog.rgb[1]);
+        u->fogc[2] = srgb_to_linear(r.scene->fog.rgb[2]);
         u->fogc[3] = r.scene->fog.amount;
         u->fogd[0] = r.scene->fog.d_near;
         u->fogd[1] = r.scene->fog.d_far;
@@ -473,14 +486,16 @@ VkResult r_present(RendCtx& r) {
     if (r.skip_frame) { r.skip_frame = false; return VK_SUCCESS; }
 
     r.api.CmdEndRenderPass(r.cb);
-    VkBufferImageCopy region;
-    memset(&region, 0, sizeof region);
-    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    region.imageSubresource.layerCount = 1;
-    region.imageExtent.width = r.look.w;       // M3g D151: the internal size
-    region.imageExtent.height = r.look.h;
-    region.imageExtent.depth = 1;
-    r.api.CmdCopyImageToBuffer(r.cb, r.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r.rbuf, 1, &region);
+    if (r.readback) {   // D290: only a run that dumps frames reads r_pixels
+        VkBufferImageCopy region;
+        memset(&region, 0, sizeof region);
+        region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        region.imageSubresource.layerCount = 1;
+        region.imageExtent.width = r.look.w;       // M3g D151: the internal size
+        region.imageExtent.height = r.look.h;
+        region.imageExtent.depth = 1;
+        r.api.CmdCopyImageToBuffer(r.cb, r.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r.rbuf, 1, &region);
+    }
 
     if (r.plant_bad_copy) {
         VkImageCopy bad;
@@ -524,7 +539,7 @@ VkResult r_present(RendCtx& r) {
     rv_chk(r, "vkQueueSubmit", r.api.QueueSubmit(r.queue, 1, &si, r.fence));
     rv_wait_fence(r, r.fence);
 
-    if (r.rmap) memcpy(r.pixels, r.rmap, (size_t)r.look.w * r.look.h * 4u);
+    if (r.readback && r.rmap) memcpy(r.pixels, r.rmap, (size_t)r.look.w * r.look.h * 4u);
 
     if (r.windowed) {
         if (r.plant_bad_present && !r.bad_sem) {

@@ -18,11 +18,13 @@ layout(set = 0, binding = 0) uniform Ubo {
     vec4 lpos[4];   // xyz = world position, w = the radius it fades to nothing at
     vec4 lcol[4];   // rgb = linear colour, w = intensity
     vec4 lcount;    // x = how many of the four to use, y..w 0
-    // D176: the fog. fogc.rgb is the fog colour as an sRGB constant, fogc.w its
+    // D176: the fog. fogc.rgb is the fog colour in linear light (D289), fogc.w its
     // amount (0 = no fog at all, the branch below never runs); fogd.x/y are the
     // distances toward the viewer where the fog starts and reaches that amount.
     vec4 fogc;
     vec4 fogd;
+    // D289: the palette in linear light, converted once a frame by update_ubo.
+    vec4 pal_lin[32];
 } ubo;
 
 layout(push_constant) uniform Push {
@@ -31,13 +33,8 @@ layout(push_constant) uniform Push {
     vec4 params;
 } pc;
 
-// The exact IEC 61966-2-1 sRGB transfer functions, per channel (not pow(x, 2.2)):
-// the 0.04045 / 0.0031308 thresholds, 12.92 below, 1.055 * x^(1/2.4) - 0.055 above.
-vec3 srgb_to_linear(vec3 c) {
-    vec3 lo = c / 12.92;
-    vec3 hi = pow((c + vec3(0.055)) / 1.055, vec3(2.4));
-    return mix(lo, hi, step(vec3(0.04045), c));
-}
+// The exact IEC 61966-2-1 sRGB transfer function, per channel (not pow(x, 1/2.2)):
+// 12.92 below 0.0031308, 1.055 * x^(1/2.4) - 0.055 above.
 vec3 linear_to_srgb(vec3 c) {
     vec3 lo = c * 12.92;
     vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
@@ -55,9 +52,9 @@ void main() {
     // +y (left) and +x (right) this gives top > left > right (§3.1).
     vec3 L = normalize(vec3(0.3, 0.6, 1.0));
     const float AMBIENT = 0.25;
-    // Albedo: the palette colour taken as an sRGB constant, times the tint (also
-    // sRGB), both into linear light.
-    vec3 albedo = srgb_to_linear(ubo.pal[vPal].rgb) * srgb_to_linear(pc.tint.rgb);
+    // Albedo: the palette colour times the tint, both in linear light (draw_one's
+    // tint is always white).
+    vec3 albedo = ubo.pal_lin[vPal].rgb * pc.tint.rgb;
     // D163: pc.params.y is 1.0 only under the debug key-off plant (0.0 else), so
     // a non-plant frame multiplies the key term by 1.0 — exactly D161's formula.
     float key = max(dot(N, L), 0.0) * (1.0 - pc.params.y);
@@ -73,7 +70,8 @@ void main() {
         // reaches 0 at the light's radius, so a fades smoothly to nothing
         // instead of being cut off. f*f moreover makes the window's shape
         // quadratic, keeping the falloff smooth at both ends.
-        float f = clamp(1.0 - pow(dist / ubo.lpos[i].w, 4.0), 0.0, 1.0);
+        float q = dot(d, d) / (ubo.lpos[i].w * ubo.lpos[i].w);
+        float f = clamp(1.0 - q * q, 0.0, 1.0);   // q * q = (dist / radius)^4
         float att = f * f / (dist * dist + 1.0);
         lin += albedo * ubo.lcol[i].rgb *
                (ubo.lcol[i].w * att * max(dot(N, d / max(dist, 1e-4)), 0.0));
@@ -81,12 +79,12 @@ void main() {
     // D177: the soft fog of art bible §2.1, mixed in linear light before the
     // sRGB conversion, so the colour moves the same way the palette does.
     // `d` grows toward the viewer, so the far corner (small `d`) gets the most
-    // fog, nothing nearer than `d_near` is fogged, and the fog colour is an sRGB
-    // constant taken into linear light like the palette.
+    // fog, nothing nearer than `d_near` is fogged, and the fog colour
+    // comes in linear light like the palette.
     if (ubo.fogc.w > 0.0) {
         float d = dot(vWorld, V);                         // distance toward the viewer
         float t = clamp((ubo.fogd.x - d) / (ubo.fogd.x - ubo.fogd.y), 0.0, 1.0);
-        lin = mix(lin, srgb_to_linear(ubo.fogc.rgb), ubo.fogc.w * t);
+        lin = mix(lin, ubo.fogc.rgb, ubo.fogc.w * t);
     }
     fragColor = vec4(linear_to_srgb(lin), 1.0);
 }

@@ -1474,3 +1474,14 @@
 ## [2026-12-24] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-24-main-push-86436fb.md
+
+## [2026-12-24] ingest | Open owner questions
+- Disposition: Update
+- Raw: raw/project/2026-12-24-arrow-keys-in-3d-decision.md
+- Updated: M4 implementation
+- Updated: Handoff: start here
+
+## [2026-12-24] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-24-m4q-look-4-speed.md
+- Updated: Handoff: start here

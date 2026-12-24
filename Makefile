@@ -827,6 +827,9 @@ build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
 TEST_HDRS := $(wildcard src/*/*.h src/platform/*/*.h tools/*.h)
 # What holds a Session has its size built in: rebuild it when a header changes.
 build/tools/obj/kitty-hash.o build/tools/obj/solve.o build/tests/t-session.o build/tests/t-fuzz.o build/tests/t-roomview.o build/tests/t-roomiso.o: $(TEST_HDRS)
+# The same for the parsers and the solver in the game itself: a stale solve.o kept the old size
+# of RoomSource, and the game crashed at startup on the Dell (2026-12-24).
+$(TOOLS_ENGINE_OBJ) $(AROS_TOOLS_ENGINE_OBJ): $(TEST_HDRS)
 # The same for the test programs built for AROS: a stale object there passed the lint and
 # failed on the Dell (2026-12-24).
 build/aros-m2/obj/goalfield.o \
