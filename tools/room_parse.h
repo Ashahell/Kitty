@@ -9,8 +9,12 @@ struct RoomSrcGate { char name[24]; u32 id, kind, x, y, n, retry, seal_x, seal_y
 struct RoomSrcWin { char name[24]; u32 id, x, y, depth; };
 struct RoomSrcReq { char name[24]; u32 id, x, y, retry, seal_x, seal_y; };
 
+// M4n (D283): the longest HINT: the line under the picture is 320 pixels, 8 a letter.
+constexpr u32 ROOM_HINT_LEN = 37;     // 36 letters and the end
+
 struct RoomSource {
     char name[64];
+    char hint[ROOM_HINT_LEN];     // the HINT line, "" without one; not in the RoomBin
     u32 w, h;
     u64 seed;
     u32 par_ticks, par_verbs, par_clones;

@@ -128,6 +128,7 @@ check_neg "$HERE/../rooms-bad/bad_row_count.room" "7: row count 3 != declared 2"
 check_neg "$HERE/../rooms-bad/bad_tile.room" "6: illegal tile 'X' in row 1"
 check_neg "$HERE/../rooms-bad/bad_mutex_retry.room" "11: retry not on a mutex gate"
 check_neg "$HERE/../rooms-bad/bad_pedestal_late.room" "13: pedestal cell taken"
+check_neg "$HERE/../rooms-bad/bad_hint_long.room" "5: HINT is longer than 36 letters"
 check_neg "$HERE/../rooms-bad/bad_par_below_bound.room" "5: PAR 32 below goal-distance bound 40"
 
 # --- CC.self-load: every good room compiles, loads, and checksums -------------

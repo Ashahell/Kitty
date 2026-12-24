@@ -13,8 +13,8 @@ contents at the next handoff; the details live in the linked pages.
 
 - The game is playable from start to end of what exists: Chapters 1 to 4, a 3D hub, a main menu, three saved games,
   changeable keys, full screen. Chapters 1 and 2 are flat, 3 and 4 are in 3D.
-- The last round, M4m, is on `main` and works on the Dell. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D283.
+- M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284) and M4o (every tap is a step, gliding, D285 and D286) came after it and have not run there yet. See [M4 implementation status](m4-implementation.md).
+- No dispatch is running. The next free decision number is D287.
 
 ## Next
 

@@ -112,7 +112,8 @@ void caption_frame(const char* line1, const char* line2, UiFrame* out);
 constexpr u32 REQ_QUADS = 32;
 void requester_frame(u32 sel, UiFrame* out);
 
-// M4g (D259): "ESC: MENU" on a small panel at the bottom, added to a frame that
-// holds rects only. False, and nothing added, when it does not fit.
-constexpr u32 HINT_QUADS = 9;             // the panel and 8 glyphs, no quad for the space
-bool hint_frame(UiFrame* out);
+// M4g (D259), M4n (D283): one centred line on a small panel at the bottom, letters shown
+// as capitals. The panel joins the frame's rects and the text its glyphs, so it can be
+// added after either. False, and nothing added, for an empty line, one of more than 38
+// letters, or when it does not fit.
+bool line_frame(const char* text, UiFrame* out);

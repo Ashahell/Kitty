@@ -86,10 +86,13 @@ void draw_sprite(ArtView& v, u32 cx, u32 cy, const char* const* rows, u32 own,
 // The cell corner of grid cell (gx, gy), in logical pixels.
 u32 cell_x(const ArtView& v, u32 gx) { return v.ox + gx * v.cell; }
 u32 cell_y(const ArtView& v, u32 gy) { return v.oy + gy * v.cell; }
+// The same for a glide position (roomview.h), on the nearest pixel.
+u32 at_px(float at, u32 origin, u32 cell) { return origin + (u32)(at * (float)cell + 0.5f); }
 
 }  // namespace
 
-bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame* out) {
+bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame* out,
+              const RoomGlide* gl) {
     out->n = 0;
     if (era != 1 && era != 2) return false;
     if (w.head.flags & WF_LOCKS) return false;   // rooms with pedestals are 3D
@@ -189,9 +192,13 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
     for (u32 i = 0; i < MAX_CLONES; i++) {
         const CloneRec& c = w.clone[i];
         if (!c.active) continue;
-        draw_sprite(v, cell_x(v, c.cur_x), cell_y(v, c.cur_y), k_kitty, 26 + i % 5, ec);
+        float x, y;
+        glide_at(gl, 1 + i, c.cur_x, c.cur_y, &x, &y);
+        draw_sprite(v, at_px(x, v.ox, v.cell), at_px(y, v.oy, v.cell), k_kitty, 26 + i % 5, ec);
     }
-    draw_sprite(v, cell_x(v, w.player.cell_x), cell_y(v, w.player.cell_y), k_kitty, ec.a, ec);
+    float kx, ky;
+    glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &kx, &ky);
+    draw_sprite(v, at_px(kx, v.ox, v.cell), at_px(ky, v.oy, v.cell), k_kitty, ec.a, ec);
     // D281: a join gate that asks for clones shows one mark for each.
     for (u32 g = 0; g < MAX_GATES; g++) {
         const GateRec& gr = w.gate[g];

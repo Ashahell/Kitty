@@ -624,29 +624,41 @@ static void requester_checks() {
     check(f.nquad > UI_QUAD_MAX - REQ_QUADS && f.nquad <= UI_QUAD_MAX, "D246: the last fit fits");
 }
 
-// D259: the menu hint, added to a room's rect-only frame
+// D259, D283: the line at the bottom, added to a room's frame
 static void hint_checks() {
     static UiFrame f, before;
     std::memset(&f, 0, sizeof f);
-    f.nrect = f.nquad = UI_QUAD_MAX - HINT_QUADS;
+    f.nrect = f.nquad = UI_QUAD_MAX - 10;
     before = f;
-    check(hint_frame(&f) && f.nrect == before.nrect + 1 && f.nquad == UI_QUAD_MAX, "D259: the last fit fits");
+    check(line_frame("esc: menu", &f) && f.nrect == before.nrect + 1 && f.nquad == UI_QUAD_MAX, "D259: the last fit fits");
     check(std::memcmp(f.quads, before.quads, before.nquad * sizeof(UiQuad)) == 0, "D259: the room's rects stay");
-    const UiQuad& p = f.quads[before.nrect];
-    bool in = true;
-    for (u32 i = f.nrect; i < f.nquad; i++) {
-        const UiQuad& q = f.quads[i];
-        in = in && q.x0 >= p.x0 && q.x1 <= p.x1 && q.y0 >= p.y0 && q.y1 <= p.y1 && p.y1 <= (float)UI_H;
-    }
-    check(in, "D259: the text lies on its panel, on the screen");
+    const UiQuad p = f.quads[before.nrect];
+    check(p.x0 == 120.0f && p.x1 == 200.0f && p.y0 == 242.0f && p.y1 == 254.0f, "D259: ESC: MENU keeps its panel");
     f = before;
     f.nrect = ++f.nquad;
     before = f;
-    check(!hint_frame(&f) && quads_equal(f, before), "D259: a nearly full frame is left alone");
+    check(!line_frame("esc: menu", &f) && quads_equal(f, before), "D259: a nearly full frame is left alone");
+    // Added after the dialog's text: one more rect, the dialog's glyphs unchanged behind it.
     std::memset(&f, 0, sizeof f);
     requester_frame(0, &f);
     before = f;
-    check(!hint_frame(&f) && quads_equal(f, before), "D259: a frame with glyphs is left alone");
+    check(line_frame("Fire: ok", &f) && f.nrect == before.nrect + 1 && f.nquad == before.nquad + 9, "D283: it joins a dialog");
+    check(std::memcmp(f.quads, before.quads, before.nrect * sizeof(UiQuad)) == 0 &&
+          std::memcmp(f.quads + f.nrect, before.quads + before.nrect, (before.nquad - before.nrect) * sizeof(UiQuad)) == 0,
+          "D283: the dialog stays as it was");
+    static UiFrame up;
+    std::memset(&up, 0, sizeof up);
+    requester_frame(0, &up);
+    check(line_frame("FIRE: OK", &up) && quads_equal(up, f), "D283: letters are shown as capitals");
+    // 38 letters fit the screen, 39 do not; an empty line adds nothing.
+    char t[40];
+    std::memset(t, 'w', 39);
+    t[39] = 0;
+    std::memset(&f, 0, sizeof f);
+    before = f;
+    check(!line_frame(t, &f) && !line_frame("", &f) && !line_frame(0, &f) && quads_equal(f, before), "D283: too long or empty: nothing");
+    t[38] = 0;
+    check(line_frame(t, &f) && f.quads[0].x0 >= 0.0f && f.quads[0].x1 <= (float)UI_W, "D283: 38 letters fit the screen");
 }
 
 // M4i D267: the WORKBENCH row, and D266: the hub's two lines.

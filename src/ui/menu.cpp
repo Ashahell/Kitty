@@ -324,10 +324,17 @@ void requester_frame(u32 sel, UiFrame* out) {
     frame_text(out, 176.0f, 222.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
 }
 
-bool hint_frame(UiFrame* out) {
-    if (!out || out->nquad != out->nrect || out->nquad + HINT_QUADS > UI_QUAD_MAX) return false;
-    frame_rect(out, 120.0f, 242.0f, 200.0f, 254.0f, MENU_PAL_PANEL);
-    frame_text(out, 124.0f, 244.0f, "ESC:", MENU_PAL_TEXT);
-    frame_text(out, 164.0f, 244.0f, "MENU", MENU_PAL_TEXT);
+bool line_frame(const char* text, UiFrame* out) {
+    if (!text || !out) return false;
+    u32 len = text_len(text);
+    if (len == 0 || len > 38u || out->nquad + 1u + len > UI_QUAD_MAX) return false;
+    char t[40] = {};
+    put(t, sizeof t, text);
+    for (char* c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+    // The glyphs that are there make room for one rect.
+    for (u32 i = out->nquad; i > out->nrect; i--) out->quads[i] = out->quads[i - 1u];
+    float x = ((float)UI_W - (float)(len * FONT_GLYPH_W)) / 2.0f;
+    frame_rect(out, x - 4.0f, 242.0f, x + (float)(len * FONT_GLYPH_W) + 4.0f, 254.0f, MENU_PAL_PANEL);
+    frame_text(out, x, 244.0f, t, MENU_PAL_TEXT);
     return true;
 }

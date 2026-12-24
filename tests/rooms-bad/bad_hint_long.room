@@ -1,0 +1,12 @@
+; a HINT of 37 letters: one more than the line holds
+ROOM bad_hint_long 4 3 ch1
+SEED 0x1
+PAR 16 0 0
+HINT wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+GRID
+####
+#..#
+####
+ENDGRID
+SPAWN 1,1
+WIN exit pos=2,1

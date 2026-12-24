@@ -449,7 +449,82 @@ static void test_play_restart() {
     check(g_ps.play == 0, "D244: live play is off after session_init");
 }
 
+// --- D285: the live keys -------------------------------------------------------
+// A script of key changes and ticks: "+E" down, "-E" up ("!" is fire), a number = that many
+// ticks. Several changes without a number between them fall in one tick.
+static Session& keys(const char* room, const char* script) {
+    if (room) play(room, "", 1);
+    Session& s = g_ps;
+    EventSink ks;
+    std::memset(&ks, 0, sizeof ks);
+    PlatEvents pe;
+    pe.sink = &ks;
+    for (const char* p = script; *p; ) {
+        if (*p == ' ') { p++; continue; }
+        if (*p == '+' || *p == '-') {
+            u16 down = *p == '+';
+            u8 d = p[1] == 'E' ? DIR_E : p[1] == 'W' ? DIR_W : p[1] == 'N' ? DIR_N : DIR_S;
+            if (p[1] == '!') sink_push(&ks, PEV_FIRE, (u8)down, 0);
+            else sink_push(&ks, PEV_DIR, d, down);
+            p += 2;
+            continue;
+        }
+        u32 n = 0;
+        while (*p >= '0' && *p <= '9') n = n * 10 + (u32)(*p++ - '0');
+        for (; n; n--) {
+            session_poll(s, &pe);
+            session_keys(s, s.world.player.state);
+            session_tick(s);
+        }
+    }
+    session_poll(s, &pe);
+    return s;
+}
+static u32 kx() { return g_ps.world.player.cell_x; }
+
+static void test_live_keys() {
+    const char* R = "r01_corridor";
+    for (u32 n = 0; n <= 13; n++) {                   // 0 = down and up within one tick
+        char k[32], what[64];
+        if (n) std::snprintf(k, sizeof k, "+E %u -E 40", n);
+        else std::snprintf(k, sizeof k, "+E -E 40");
+        std::snprintf(what, sizeof what, "D285: a tap of %u ticks is one cell", n);
+        keys(R, k);
+        check(kx() == 2 && g_ps.world.player.state == 0, what);
+    }
+    check(keys(R, "+E 14 -E 40").world.player.cell_x == 3, "D285: nearly into the next cell, she goes on");
+    keys(R, "+E 24 -E 1");
+    check(kx() == 4, "D285: holding walks a cell in 8 ticks");
+    keys(R, "+E 2 -E 2 +E 2 -E 2 +E 2 -E 40");
+    check(kx() == 4, "D285: three quick taps are three cells");
+    keys(R, "+E -E +E -E +E -E +E -E +E -E 60");
+    check(kx() == 4, "D285: no more than three taps wait");
+    keys(R, "+W 3 -W +E 2 -E 40");
+    check(kx() == 2, "D285: a tap at a wall does not eat the next");
+    keys(R, "+E 24 -E 40 +W 2 -W 40");
+    check(kx() == 3, "D285: a tap back is one cell back");
+    keys(R, "+E 2");
+    session_quiet(g_ps);
+    keys(0, "40");
+    check(kx() == 2 && g_ps.world.player.state == 0, "D285: a menu opened in a step: the step ends, no more");
+    keys(R, "+E 20 -E +E -E +E -E");
+    session_restart(g_ps, g_pbin);
+    keys(0, "20");
+    check(kx() == 1, "D285: taps do not reach into the next room");
+    check(keys(R, "+! -! 1").world.player.jump_timer != 0, "D285: a fire tap within a tick jumps");
+
+    keys("r10_requester", "+E 24 1");
+    check(g_ps.req_open == 1 && g_ps.req_sel == 0, "D285: walking in leaves the dialog on Retry");
+    keys("r10_requester", "+E 23 -E +W -W +E -E 40");
+    check(g_ps.req_open == 1 && g_ps.req_sel == 0, "D285: nor do taps left over from the walk");
+    keys(0, "+E 1 -E 5");
+    check(g_ps.req_sel == 1, "D285: a tap in the dialog picks Cancel");
+    keys(0, "+W -W 5");
+    check(g_ps.req_sel == 0, "D285: also within one tick");
+}
+
 int main() {
+    test_live_keys();
     // --- the arena is wired and zeroed --------------------------------------
     {
         Session s;

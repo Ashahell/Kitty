@@ -5,6 +5,7 @@
 // output to session_poll, never to the World directly (D234).
 #include "sim_types.h"
 #include "menu.h"
+#include "glide.h"
 
 // The room's layout on the 320x256 logical grid (menu.h): the cell size in
 // whole pixels and the top-left origin of the room's floor rect.
@@ -33,7 +34,10 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_);
 // is the session's open-recording flag (the border's third colour). Returns
 // false when the layout is refused or a quad did not fit; it never writes
 // past UI_QUAD_MAX.
-bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out);
+// With `gl` Kitty and the clones stand where they glide, else on their cells.
+bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
+                const RoomGlide* gl = 0);
+
 
 // M3w (D234): the room's key mapping. PEV_KEY events of the four arrows
 // become PEV_DIR with N/E/S/W and the same press/release; PLK_FIRE becomes

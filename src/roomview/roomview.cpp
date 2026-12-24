@@ -60,6 +60,11 @@ float fpx(i32 q16, u32 origin, u32 cell) {
     return (float)origin + ((float)q16 / 65536.0f) * (float)cell + (float)cell * 0.5f;
 }
 
+// A glide position: the same, on whole pixels past the half cell, so nothing blurs.
+float gpx(float at, u32 origin, u32 cell) {
+    return (float)(origin + (u32)(at * (float)cell + 0.5f)) + (float)cell * 0.5f;
+}
+
 // Row by row, one rect for each horizontal run of wall cells.
 void draw_walls(RoomView& v, u32 w, u32 h) {
     for (u32 y = 0; y < h; y++) {
@@ -88,7 +93,7 @@ u8 gate_pal(u32 kind) {
 // 2-pixel-thick horizontal rect at the waiter's y, then a vertical one at
 // the holder's x, each reaching 1 pixel past both ends; a rect is left out
 // when that distance is 0. Palette 13, all 14 when lock_deadlock.
-void draw_waits(RoomView& v) {
+void draw_waits(RoomView& v, const RoomGlide* gl) {
     LockWait waits[MAX_CLONES];
     u32 n = lock_waits(v.w, waits, MAX_CLONES);
     if (n == 0) return;
@@ -101,12 +106,14 @@ void draw_waits(RoomView& v) {
         float hx, hy;
         u32 holder = waits[i].holder;                 // 1 = Kitty, 2 + c = clone c
         if (holder == 1) {
-            hx = ccx(v, v.w.player.cell_x);
-            hy = ccy(v, v.w.player.cell_y);
+            glide_at(gl, 0, v.w.player.cell_x, v.w.player.cell_y, &hx, &hy);
+            hx = gpx(hx, v.ox, v.cell);
+            hy = gpx(hy, v.oy, v.cell);
         } else if (holder >= 2 && holder - 2 < MAX_CLONES) {
             u32 hc = holder - 2;
-            hx = ccx(v, v.w.clone[hc].cur_x);
-            hy = ccy(v, v.w.clone[hc].cur_y);
+            glide_at(gl, 1 + hc, v.w.clone[hc].cur_x, v.w.clone[hc].cur_y, &hx, &hy);
+            hx = gpx(hx, v.ox, v.cell);
+            hy = gpx(hy, v.oy, v.cell);
         } else {
             continue;
         }
@@ -204,7 +211,8 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
     return n;
 }
 
-bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out) {
+bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
+                const RoomGlide* gl) {
     out->nrect = 0;
     out->nquad = 0;
     RoomLayout lay;
@@ -255,16 +263,50 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out) {
     for (u32 i = 0; i < MAX_CLONES; i++) {
         const CloneRec& c = v.w.clone[i];
         if (!c.active) continue;
-        add_mark(v, ccx(v, c.cur_x), ccy(v, c.cur_y), 5, 5);
+        float x, y;
+        glide_at(gl, 1 + i, c.cur_x, c.cur_y, &x, &y);
+        add_mark(v, gpx(x, v.ox, v.cell), gpx(y, v.oy, v.cell), 5, 5);
     }
     // 9. Kitty: mark 4/8 at cell_x, cell_y
-    add_mark(v, ccx(v, v.w.player.cell_x), ccy(v, v.w.player.cell_y), 4, 7);
+    float kx, ky;
+    glide_at(gl, 0, v.w.player.cell_x, v.w.player.cell_y, &kx, &ky);
+    add_mark(v, gpx(kx, v.ox, v.cell), gpx(ky, v.oy, v.cell), 4, 7);
     // 10. wait lines, only with WF_LOCKS
-    if (v.w.head.flags & WF_LOCKS) draw_waits(v);
+    if (v.w.head.flags & WF_LOCKS) draw_waits(v, gl);
     draw_counts(v);
     // 11. border
     draw_border(v, w_, h_, recording);
     return !v.full;
+}
+
+void glide_step(RoomGlide& g, const World& w, const ForkRec* forks) {
+    for (u32 i = 0; i <= MAX_CLONES; i++) {
+        u32 cx = w.player.cell_x, cy = w.player.cell_y, phase = w.player.state, dir = w.player.dir;
+        if (i) {
+            const CloneRec& c = w.clone[i - 1];
+            if (!c.active) { g.on[i] = false; continue; }
+            cx = c.cur_x;
+            cy = c.cur_y;
+            bool runs = c.cursor > 0 && c.cursor < c.length && c.cursor <= FORK_TICKS;
+            phase = runs ? c.pad0 : 0;
+            dir = runs ? forks[i - 1].input[c.cursor - 1][0] : 0;
+        }
+        float part = (float)phase / (float)TICKS_PER_CELL;
+        float to[2] = { (float)cx, (float)cy };
+        if (dir & DIR_E) to[0] += part;
+        if (dir & DIR_W) to[0] -= part;
+        if (dir & DIR_S) to[1] += part;
+        if (dir & DIR_N) to[1] -= part;
+        float* at[2] = { &g.x[i], &g.y[i] };
+        for (u32 k = 0; k < 2; k++) {
+            float d = to[k] - *at[k];
+            // A step is 1/8 a tick, so walking follows exactly. A step that was given up
+            // slides back; farther than a cell is a jump to another place.
+            if (!g.on[i] || d > 1.5f || d < -1.5f) *at[k] = to[k];
+            else *at[k] += d > 0.2f ? 0.2f : d < -0.2f ? -0.2f : d;
+        }
+        g.on[i] = true;
+    }
 }
 
 void room_keys(const PlatEvent* ev, u32 count, EventSink* out) {

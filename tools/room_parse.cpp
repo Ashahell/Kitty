@@ -180,6 +180,22 @@ bool room_parse_file(const char* path, RoomSource* out) {
                 !is_uint(tok[3], &r.par_clones)) { ok = fail("PAR fields must be uints"); break; }
             if (r.par_ticks == 0) { ok = fail("PAR ticks must be > 0"); break; }
             r.par_line = (u32)g_line;
+        } else if (std::strcmp(tok[0], "HINT") == 0) {
+            // M4n (D283): what the player is told here, words with one space between them.
+            if (r.par_ticks == 0 || r.hint[0]) { ok = fail("HINT comes once, between PAR and GRID"); break; }
+            if (nt < 2) { ok = fail("HINT takes a text"); break; }
+            size_t n = 0;
+            for (int i = 1; ok && i < nt; i++) {
+                size_t len = std::strlen(tok[i]) + (i > 1 ? 1u : 0u);
+                if (nt == 16 || n + len >= sizeof r.hint) { ok = fail("HINT is longer than %u letters", ROOM_HINT_LEN - 1); break; }
+                if (i > 1) r.hint[n++] = ' ';
+                std::memcpy(r.hint + n, tok[i], std::strlen(tok[i]));
+                n += std::strlen(tok[i]);
+            }
+            for (size_t i = 0; ok && i < n; i++) {
+                if (r.hint[i] < ' ' || r.hint[i] > '~') ok = fail("HINT takes plain letters only");
+            }
+            if (!ok) break;
         } else if (std::strcmp(tok[0], "GRID") == 0) {
             if (!r.name[0] || r.seed == 0 || r.par_ticks == 0) { ok = fail("GRID before PAR"); break; }
             if (nt != 1) { ok = fail("GRID takes no fields"); break; }

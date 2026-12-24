@@ -13,6 +13,7 @@
 ROOM r24_lock 8 3 ch4
 SEED 0x9
 PAR 41 1 0
+HINT fire on the pad: take the lock
 GRID
 ########
 #......#

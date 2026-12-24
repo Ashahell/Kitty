@@ -4,6 +4,7 @@
 ROOM r10_requester 10 3 ch1
 SEED 0xA
 PAR 96 1 0
+HINT left/right: choose, fire: ok
 GRID
 ##########
 #........#

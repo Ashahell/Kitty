@@ -2,6 +2,7 @@
 ROOM r21_fork_intro 12 5 ch2
 SEED 0x21
 PAR 130 2 1
+HINT hold fire: record a clone
 GRID
 ############
 #....#.....#

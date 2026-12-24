@@ -110,8 +110,11 @@ void session_load_room(Session& s, const RoomBin& r) {
 
 void session_restart(Session& s, const RoomBin& r) {
     u32 play = s.play, dir = s.in.dir, fire = s.in.fire & FIRE_BIT;
+    u32 held = s.keys.held, down = s.keys.fire;
     session_init(s);
     session_load_room(s, r);
+    s.keys.held = s.keys.served = held;
+    s.keys.fire = down;
     s.play = play;
     s.in.dir = dir;
     s.in.fire = fire;
@@ -178,7 +181,64 @@ static void play_gestures(Session& s, u32 dir, bool press) {
     }
 }
 
+static void keys_event(SessKeys& k, const PlatEvent& e) {
+    if (e.kind == PEV_FIRE) {
+        k.fire = e.a & FIRE_BIT;
+        if (k.fire) k.fire_tap = 1;
+    } else if (e.kind == PEV_DIR) {
+        u32 d = (u32)(e.a & DIR_MASK);
+        if (e.b) {
+            k.held |= d;
+            k.served &= ~d;
+        } else {
+            if ((k.held & d & ~k.served) && k.ntap < SESS_TAPS) k.tap[k.ntap++] = d;
+            k.held &= ~d;
+        }
+    }
+}
+
+static u32 keys_dir(SessKeys& k, u32 phase) {
+    if (k.step && phase) {
+        // The press's first step always ends in the next cell; a later one only when it is
+        // three quarters there, so a slow tap is still one cell.
+        if ((k.held & k.step) || k.first || phase >= TICKS_PER_CELL * 3 / 4) return k.step;
+        k.step = 0;
+        return 0;
+    }
+    // Arrived, or the way is shut: the next step.
+    if (k.ntap) {
+        k.step = k.tap[0];
+        k.first = 1;
+        k.ntap--;
+        for (u32 i = 0; i < k.ntap; i++) k.tap[i] = k.tap[i + 1];
+    } else {
+        k.step = k.held;
+        k.first = (k.held & ~k.served) != 0;
+        k.served = k.held;
+    }
+    return k.step;
+}
+
+void session_keys(Session& s, u32 phase) {
+    SessKeys& k = s.keys;
+    if (s.req_open && !k.dialog) k.ntap = 0;          // steps never answer the dialog
+    k.dialog = s.req_open;
+    s.in.dir = keys_dir(k, phase);
+    s.in.fire = k.fire | k.fire_tap;
+    k.fire_tap = 0;
+}
+
+void session_quiet(Session& s) {
+    SessKeys& k = s.keys;
+    k.held = k.fire = k.served = k.fire_tap = k.ntap = 0;
+    s.in.dir = 0;
+    s.in.fire = 0;
+}
+
 bool session_poll(Session& s, PlatEvents* pe) {
+    if (pe && pe->sink) {
+        for (u32 i = pe->sink->tail; i != pe->sink->head; i++) keys_event(s.keys, pe->sink->ev[i % 64]);
+    }
     in_poll(s.in, pe);
     return true;
 }

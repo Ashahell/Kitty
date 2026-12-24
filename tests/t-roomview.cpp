@@ -841,8 +841,58 @@ static void test_room_press() {
     check(down, "another key leaves the fire key down");
 }
 
+// --- D286: the glide ----------------------------------------------------------
+static void test_glide() {
+    static World w;
+    static ForkRec forks[MAX_CLONES];
+    std::memset(&w, 0, sizeof w);
+    std::memset(forks, 0, sizeof forks);
+    RoomGlide g;
+    std::memset(&g, 0, sizeof g);
+    w.player.cell_x = 3; w.player.cell_y = 2;
+    glide_step(g, w, forks);
+    check(g.on[0] && g.x[0] == 3.0f && g.y[0] == 2.0f, "D286: a new room starts on the cell");
+    bool even = true;
+    float last = 3.0f;
+    w.player.dir = DIR_E;
+    for (u32 t = 1; t <= 16; t++) {
+        w.player.state = t % 8;
+        if (t % 8 == 0) w.player.cell_x++;
+        glide_step(g, w, forks);
+        if (g.x[0] - last != 0.125f) even = false;
+        last = g.x[0];
+    }
+    check(even && g.x[0] == 5.0f && g.y[0] == 2.0f, "D286: walking glides 1/8 cell a tick");
+    w.player.state = 3;
+    for (u32 i = 0; i < 3; i++) glide_step(g, w, forks);
+    w.player.state = 0;
+    glide_step(g, w, forks);
+    check(g.x[0] > 5.0f && g.x[0] < 5.2f, "D286: a step given up slides back");
+    glide_step(g, w, forks);
+    check(g.x[0] == 5.0f, "D286: to the cell");
+    w.player.cell_x = 9;
+    glide_step(g, w, forks);
+    check(g.x[0] == 9.0f, "D286: a far move is no glide");
+    CloneRec& c = w.clone[2];
+    c.active = 1; c.cur_x = 4; c.cur_y = 4; c.length = 20; c.cursor = 0;
+    glide_step(g, w, forks);
+    check(g.on[3] && g.x[3] == 4.0f, "D286: a clone starts on its cell");
+    forks[2].input[0][0] = DIR_S;
+    c.cursor = 1; c.pad0 = 1;
+    glide_step(g, w, forks);
+    check(g.y[3] == 4.125f && g.x[3] == 4.0f, "D286: a clone glides along its record");
+    c.cursor = 20; c.pad0 = 5;
+    glide_step(g, w, forks);
+    glide_step(g, w, forks);
+    check(g.y[3] == 4.0f, "D286: a finished clone stands on its cell");
+    c.active = 0;
+    glide_step(g, w, forks);
+    check(!g.on[3], "D286: a clone that is gone is not kept");
+}
+
 int main() {
     test_layout();
+    test_glide();
     test_rooms();
     test_seal_bound();
     test_world_untouched();

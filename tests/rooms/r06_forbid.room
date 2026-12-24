@@ -5,6 +5,7 @@
 ROOM r06_forbid 12 6 ch1
 SEED 0x6
 PAR 144 1 0
+HINT hold fire: freeze the others
 GRID
 ############
 #....#.....#

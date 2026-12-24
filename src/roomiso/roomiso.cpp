@@ -111,7 +111,7 @@ const float k_rects[4][4] = {
 // centres — a box along x at the waiter's y, then one along y at the
 // holder's x, each 0.06 wider on every side, z 1.0 to 1.08; a box is left
 // out when that distance is 0. Palette 13, all 14 when lock_deadlock.
-void draw_waits(IsoRoom& r) {
+void draw_waits(IsoRoom& r, const RoomGlide* gl) {
     const World& w = r.w;
     LockWait waits[MAX_CLONES];
     u32 n = lock_waits(w, waits, MAX_CLONES);
@@ -125,12 +125,14 @@ void draw_waits(IsoRoom& r) {
         float hx, hy;
         u32 holder = waits[i].holder;                 // 1 = Kitty, 2 + c = clone c
         if (holder == 1) {
-            hx = (float)w.player.cell_x + 0.5f;
-            hy = (float)w.player.cell_y + 0.5f;
+            glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &hx, &hy);
+            hx += 0.5f;
+            hy += 0.5f;
         } else if (holder >= 2 && holder - 2 < MAX_CLONES) {
             u32 hc = holder - 2;
-            hx = (float)w.clone[hc].cur_x + 0.5f;
-            hy = (float)w.clone[hc].cur_y + 0.5f;
+            glide_at(gl, 1 + hc, w.clone[hc].cur_x, w.clone[hc].cur_y, &hx, &hy);
+            hx += 0.5f;
+            hy += 0.5f;
         } else {
             continue;
         }
@@ -219,7 +221,8 @@ bool iso_place(u32 w, u32 h, IsoScene* s) {
     return true;
 }
 
-bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoScene* s) {
+bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoScene* s,
+              const RoomGlide* gl) {
     s->nv = 0;
     s->ni = 0;
     s->ndraw = 0;
@@ -279,7 +282,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
                   6, 0.0f, 0.6f, pal);
     }
     // 8. wait lines, only with WF_LOCKS.
-    if (w.head.flags & WF_LOCKS) draw_waits(r);
+    if (w.head.flags & WF_LOCKS) draw_waits(r, gl);
     // Draw 0 is the room itself, w 0.
     s->draw[0].first = 0;
     s->draw[0].count = s->ni;
@@ -287,11 +290,14 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     s->ndraw = 1;
     // 9. one draw for each active clone, in slot order, and last Kitty,
     // each with w = (tick % 48) / 48.
+    float x, y;
     for (u32 c = 0; c < MAX_CLONES; c++) {
         if (!w.clone[c].active) continue;
-        add_actor(r, cat, (float)w.clone[c].cur_x, (float)w.clone[c].cur_y, 5, tick);
+        glide_at(gl, 1 + c, w.clone[c].cur_x, w.clone[c].cur_y, &x, &y);
+        add_actor(r, cat, x, y, 5, tick);
     }
-    add_actor(r, cat, (float)w.player.cell_x, (float)w.player.cell_y, 7, tick);
+    glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &x, &y);
+    add_actor(r, cat, x, y, 7, tick);
     return !r.full;
 }
 

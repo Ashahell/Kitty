@@ -369,6 +369,7 @@ struct RunArgs {
     u32 room_log_n;         // record count
     u32 room_log_i;         // the next record's index
     bool room_done;         // the replay is spent, or the room was won or lost
+    RoomGlide* glide;       // D286: where Kitty and the clones are drawn
     RoomGhost* ghost;       // M3x D237: the preview's state, in the EngineState
     IsoScene* iso;          // M4j D270: the 3D room's scene; iso_on says when it is drawn
     bool iso_on;            // M4k D274: the room is drawn in 3D now
@@ -408,9 +409,33 @@ struct RunArgs {
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
 
 static void hint_start(RunArgs& a) {
-    if (a.hint_off || a.room_log || !a.splash_windowed) return;
+    if (a.room_log || !a.splash_windowed) return;
+    a.hint = 0;
+    if (!a.in_hub && a.room_src->hint[0]) { LOGF(*a.plat, "hint=room"); return; }   // M4n D283
+    if (a.hint_off) return;
     a.hint = HINT_TICKS;
     LOGF(*a.plat, "hint=menu");
+}
+
+// M4n D283, D284: the line under the picture while a player plays, or 0. A room that is
+// over says what FIRE does; else the room's own HINT, or how to end its recording; else
+// "ESC: MENU" for its time.
+static const char* bottom_line(const RunArgs& a) {
+    if (a.room_log || !a.splash_windowed) return 0;
+    if (!a.in_hub) {
+        const World& w = a.session->world;
+        if (w.player.lose) return "fire: try again";
+        if (w.player.win) {
+            if (!a.chapter) return "fire: play again";
+            if (a.chapter_i + 1 < a.chapter->count) return "fire: next room";
+            return a.chaps ? "fire: workbench" : "chapter finished";
+        }
+        if (a.room_src->hint[0]) {
+            if (!session_recording(*a.session)) return a.room_src->hint;
+            return (w.head.flags & WF_LOCKS) ? "hold fire: stop recording" : "fire: stop recording";
+        }
+    }
+    return a.hint ? "esc: menu" : 0;
 }
 
 // M3w D235: one frame of the room. r_begin, r_draw (the zeroed RScene: legal,
@@ -420,9 +445,9 @@ static void hint_start(RunArgs& a) {
 // M3x D237: while a recording is open, the preview — a copy of the room at
 // the fork moment with the clone acting out the recorded lines — is drawn
 // instead of the real World; the Session and its World are never written.
-static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost,
+static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost, const RoomGlide& glide,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        bool hint, bool art, const RunArgs* hub, IsoScene* is, u32 era) {
+                        const char* line, bool art, const RunArgs* hub, IsoScene* is, u32 era) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
     // M4j D270: ghost_update and the view move up — --iso reads the view's
     // World before r_begin, and the scene's geometry is filled before the
@@ -433,7 +458,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     const AsMesh* cat = as_get(as_instance(), 1);
     bool iso = is && !(menu && menu->open) &&
                (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is)   // D282
-                    : iso_room(view, w, h, cat, tick, is));
+                    : iso_room(view, w, h, cat, tick, is, &glide));
     if (iso) {
         scene.nv = is->nv;
         scene.ni = is->ni;
@@ -469,13 +494,13 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         const HubGame& g = hub->hub_game;
         if (iso) uf.nrect = uf.nquad = 0;
         else hub_game_frame(*hub->hub, *hub->hd, g, &uf);
-        if (hint) hint_frame(&uf);
+        if (line) line_frame(line, &uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
         if (p >= 0 && (u32)p < g.count) {
-            char line[HUB_NAME_LEN + 12];
-            if (g.ch[p].open) rt_fmt(line, sizeof line, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
-            else rt_fmt(line, sizeof line, "%s closed", hub->hd->place[p].name);
-            caption_frame(line, g.ch[p].open ? "fire: enter" : "", &uf);
+            char name[HUB_NAME_LEN + 12];
+            if (g.ch[p].open) rt_fmt(name, sizeof name, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
+            else rt_fmt(name, sizeof name, "%s closed", hub->hd->place[p].name);
+            caption_frame(name, g.ch[p].open ? "fire: enter" : "", &uf);
         }
         r_append_ui(r, uf);
     } else if (iso) {
@@ -483,20 +508,20 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         // hint exactly as the flat branch adds them.
         iso_border(view, session_recording(sess), &uf);
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
-        else if (hint) hint_frame(&uf);
+        if (line) line_frame(line, &uf);
         if (uf.nquad) r_append_ui(r, uf);
-    } else if (era && art_room(view, w, h, era, session_recording(sess), &af)) {
+    } else if (era && art_room(view, w, h, era, session_recording(sess), &af, &glide)) {
         // M4l D278: the flat room with artwork — its rects first, then the
         // requester or the hint exactly as the other branches add them.
         uf.nrect = 0;
         uf.nquad = 0;
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
-        else if (hint) hint_frame(&uf);
+        if (line) line_frame(line, &uf);
         std::memcpy(g_art_q + af.n, uf.quads, uf.nquad * sizeof(UiQuad));
         r_append_quads(r, af.q, af.n + uf.nrect, af.n + uf.nquad);
-    } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
+    } else if (room_frame(view, w, h, session_recording(sess), &uf, &glide)) {
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
-        else if (hint) hint_frame(&uf);
+        if (line) line_frame(line, &uf);
         r_append_ui(r, uf);
     }
     UIRects ui;
@@ -508,8 +533,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
 
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
-    render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h, tick, a.menu, a.set,
-                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
+    render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
+                bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -519,6 +544,13 @@ static void render_play(RunArgs& a, u32 tick) {
 static void room_reset(RunArgs& a);
 static void menu_art(RunArgs& a);
 static void game_era(RunArgs& a);
+// The World that is drawn: the preview's while a recording is open.
+static const World& drawn_world(RunArgs& a) {
+    Session& s = *a.session;
+    ghost_update(*a.ghost, s.world, s.store.fork, s.fork_slot, s.rec_len, s.forks, session_recording(s));
+    return a.ghost->on ? a.ghost->w : s.world;
+}
+
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
     if (a.room_log) {
@@ -531,6 +563,9 @@ static void room_step(RunArgs& a) {
         session_tick_line(s, l);
         if (rec[2]) verb_commit(s.world, (VerbId)rec[2], rec[3]);
     } else {
+        // D285: the phase of the one who walks: Kitty, or the clone that is being recorded.
+        const World& w = drawn_world(a);
+        session_keys(s, a.ghost->on ? w.clone[a.ghost->slot].pad0 : w.player.state);
         session_tick(s);
         if (a.hint) a.hint--;
         if (s.retry) room_reset(a);
@@ -551,6 +586,8 @@ static void room_step(RunArgs& a) {
         }
     }
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
+    // A replay of a log shows the World itself, on whole cells: its pictures are compared.
+    if (!a.room_log) glide_step(*a.glide, drawn_world(a), s.store.fork);
 }
 
 // M4i D266: what the hub shows, from the progress.
@@ -579,6 +616,8 @@ static void hub_enter(RunArgs& a) {
 // One tick of the hub.
 static void hub_step(RunArgs& a) {
     hub_tick(*a.hub, *a.hf);
+    // Kitty may leave the cell in the tick that ends the timer; no step is given up here.
+    session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0);
     hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
     if (a.hint) a.hint--;
 }
@@ -607,6 +646,7 @@ static void room_reset(RunArgs& a) {
     Session& s = *a.session;
     session_restart(s, *a.room_bin);
     a.ghost->on = false;
+    std::memset(a.glide, 0, sizeof *a.glide);
     a.room_done = false;
     a.retry_n++;
     LOGF(*a.plat, "room_retry n=%u", a.retry_n);
@@ -628,6 +668,7 @@ static void room_goto(RunArgs& a, u32 i) {
     }
     session_restart(*a.session, *a.room_bin);
     a.ghost->on = false;
+    std::memset(a.glide, 0, sizeof *a.glide);
     a.room_done = false;
     a.room_w = a.room_bin->w;
     a.room_h = a.room_bin->h;
@@ -947,10 +988,9 @@ static void menu_art(RunArgs& a) {
             // done starts the next room — or the same one after a loss. Its
             // state is followed while paused too, or a fire held since
             // before the win would count.
-            bool fire = a.chapter && room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
+            bool fire = room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
             if (paused) {
-                a.session->in.dir = 0;
-                a.session->in.fire = 0;
+                session_quiet(*a.session);
             } else if (!a.room_log) {
                 // D234: the arrows and Space become PEV_DIR/PEV_FIRE; the
                 // engine hands the sink to session_poll, never to the World
@@ -964,7 +1004,7 @@ static void menu_art(RunArgs& a) {
                 if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
-                    if (a.session->world.player.win) room_next(a);
+                    if (a.chapter && a.session->world.player.win) room_next(a);
                     else room_reset(a);
                 }
             }
@@ -1054,10 +1094,9 @@ static void menu_art(RunArgs& a) {
             bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
             // M4e D250: the chapter's fire press, as in run_frames — its
             // state is followed while paused too.
-            bool fire = a.chapter && room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
+            bool fire = room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
             if (paused) {
-                a.session->in.dir = 0;
-                a.session->in.fire = 0;
+                session_quiet(*a.session);
             } else if (!a.room_log) {
                 EventSink rks;
                 std::memset(&rks, 0, sizeof rks);
@@ -1068,7 +1107,7 @@ static void menu_art(RunArgs& a) {
                 if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
-                    if (a.session->world.player.win) room_next(a);
+                    if (a.chapter && a.session->world.player.win) room_next(a);
                     else room_reset(a);
                 }
             }
@@ -1310,6 +1349,7 @@ struct EngineState {
     SeqState seq;
     SeqDef seq_def;
     RunArgs ra;
+    RoomGlide glide;   // D286
     RoomGhost ghost;   // M3x D237: the room preview's World (10 KB, off the stack)
 };
 
@@ -1753,6 +1793,7 @@ struct EngineState {
     ra.seq_world = World{};
     ra.pie = &pie;
     ra.session = &sess;
+    ra.glide = &es->glide;
     ra.ghost = &es->ghost;   // M3x D237: the preview lives in the EngineState
     ra.iso = &iso_scene;   // M4j D270: the iso room's scene; M4k D274: always, iso_on says when
     ra.iso_on = ra.iso_force = o.iso;   // M4k D274: --iso forces the 3D rooms
