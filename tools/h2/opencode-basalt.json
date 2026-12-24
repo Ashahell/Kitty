@@ -16,7 +16,7 @@
           "reasoning": true,
           "attachment": true,
           "modalities": { "input": ["text", "image"], "output": ["text"] },
-          "limit": { "context": 131072, "output": 32768 }
+          "limit": { "context": 196608, "output": 32768 }
         },
         "qwen4": {
           "name": "Qwen4-35B-A3B (Basalt STQ 3.0 bpw)",
