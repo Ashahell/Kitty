@@ -8,6 +8,7 @@
 struct RoomGlide {
     float x[1 + MAX_CLONES], y[1 + MAX_CLONES];
     bool on[1 + MAX_CLONES];
+    u8 dir[1 + MAX_CLONES];      // D292: the DIR_ bits they last went by, 0 before the first
 };
 void glide_step(RoomGlide& g, const World& w, const ForkRec* forks);
 inline void glide_at(const RoomGlide* g, u32 i, u32 cx, u32 cy, float* x, float* y) {

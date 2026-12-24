@@ -566,6 +566,169 @@ void art_nybble(IsoRoom& r, float x, float y, u8 pal, u32 step) {
     }
 }
 
+// --- M4s (D292): Kitty -----------------------------------------------------------
+// The cat of the splash and the flat rooms: black, white paws, her hair and scarf in her own
+// colour. She looks where she walks. Everything is posed here from her place and the tick, so
+// p and q are the same. A point is (f, s, z): ahead of her, to her side, and up, in cells.
+struct Cat { IsoRoom& r; float x, y, z, fx, fy; };
+
+// One level of a part: its middle, its half sizes, and how much of the corners is cut off.
+struct Ring { float f, s, z, hf, hs, c; };
+
+// A face, counted round as its outside shows it; left out when the camera sees its back. The
+// shade follows the way it points, as the boxes have it: top 235, left 195, right 150.
+void cat_face(Cat& k, const float a[4][3], u8 pal) {
+    float c[4][3], u[3], v[3];
+    for (u32 i = 0; i < 4; i++) {
+        c[i][0] = k.x + a[i][0] * k.fx - a[i][1] * k.fy;
+        c[i][1] = k.y + a[i][0] * k.fy + a[i][1] * k.fx;
+        c[i][2] = k.z + a[i][2];
+    }
+    for (u32 i = 0; i < 3; i++) { u[i] = c[2][i] - c[0][i]; v[i] = c[3][i] - c[1][i]; }
+    float nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
+    if (nx + ny + 0.8944f * nz <= 0.0000001f) return;     // the camera of rv_build_vp
+    float xx = nx * nx, yy = ny * ny, zz = nz * nz;
+    float sh = (xx * (nx > 0.0f ? 150.0f : 100.0f) + yy * (ny > 0.0f ? 195.0f : 115.0f) +
+                zz * (nz > 0.0f ? 235.0f : 90.0f)) / (xx + yy + zz);
+    add_face(k.r, c, pal, (u8)sh);
+}
+
+// The skin between levels, side by side: bit i of `sides` is side i, 0 the front, then round
+// by her +s side; 4 is the back. The last level gets a lid when it has a size.
+void cat_part(Cat& k, const Ring* g, u32 n, u8 pal, u32 sides = 0xFF) {
+    float p[2][8][3];
+    for (u32 j = 0; j < n; j++) {
+        const Ring& e = g[j];
+        float a = e.hf - e.c, b = e.hs - e.c;
+        const float o[8][2] = { { e.hf, -b }, { e.hf, b }, { a, e.hs }, { -a, e.hs },
+                                { -e.hf, b }, { -e.hf, -b }, { -a, -e.hs }, { a, -e.hs } };
+        float (*q)[3] = p[j & 1u], (*l)[3] = p[(j & 1u) ^ 1u];
+        for (u32 i = 0; i < 8; i++) { q[i][0] = e.f + o[i][0]; q[i][1] = e.s + o[i][1]; q[i][2] = e.z; }
+        for (u32 i = 0; j && i < 8; i++) {
+            u32 m = (i + 1) & 7u;
+            if (!(sides >> i & 1u) || ((i & 1u) && e.c == 0.0f && g[j - 1].c == 0.0f)) continue;
+            const float c[4][3] = { { l[i][0], l[i][1], l[i][2] }, { l[m][0], l[m][1], l[m][2] },
+                                    { q[m][0], q[m][1], q[m][2] }, { q[i][0], q[i][1], q[i][2] } };
+            cat_face(k, c, pal);
+        }
+        if (j + 1 < n || e.hf == 0.0f) continue;
+        for (u32 i = e.c == 0.0f ? 3 : 1; i < 7; i += 2) {
+            u32 m = e.c == 0.0f ? 1 : i;                  // without cut corners one lid is enough
+            const float c[4][3] = { { q[0][0], q[0][1], e.z }, { q[m][0], q[m][1], e.z },
+                                    { q[i + (m == i)][0], q[i + (m == i)][1], e.z },
+                                    { q[i + 2][0], q[i + 2][1], e.z } };
+            cat_face(k, c, pal);
+            if (m != i) break;
+        }
+    }
+}
+
+// A flat patch on her front, at f: from s0 to s1, its lower and upper edge at both ends.
+void cat_patch(Cat& k, float f, float s0, float s1, float lo0, float lo1, float hi0, float hi1, u8 pal) {
+    const float c[4][3] = { { f, s0, lo0 }, { f, s1, lo1 }, { f, s1, hi1 }, { f, s0, hi0 } };
+    cat_face(k, c, pal);
+}
+
+// A wave of period 2 between -1 and 1, 0 at every whole number.
+float cat_wave(float u) {
+    u -= 2.0f * (float)(u32)(u / 2.0f);
+    return u < 1.0f ? 4.0f * u * (1.0f - u) : -4.0f * (u - 1.0f) * (2.0f - u);
+}
+
+// Kitty, and a clone: grey, with its stripe's colour (26 to 30, as in the flat rooms).
+struct CatLook { u8 body, hair, scarf, eye; };
+constexpr CatLook k_kitty3d = { 0, 7, 13, 28 };
+
+// Her legs follow the way she has gone, not the time: on a whole cell she stands.
+void add_cat(IsoRoom& r, float cx, float cy, float z, u32 dir, const CatLook& look, u32 tick) {
+    IsoScene* sc = r.s;
+    u32 ib = sc->ni;
+    float fx = (float)((dir >> 1 & 1u)) - (float)(dir >> 3 & 1u), fy = (float)(dir >> 2 & 1u) - (float)(dir & 1u);
+    if (fx == 0.0f && fy == 0.0f) fy = 1.0f;             // she has not moved yet: to the player
+    if (fx != 0.0f && fy != 0.0f) { fx *= 0.7071f; fy *= 0.7071f; }
+    Cat k = { r, cx + 0.5f, cy + 0.5f, z, fx, fy };
+    u8 body = look.body;
+    float go = cat_wave(cx + cy), sway = cat_wave((float)(tick % 100u) / 50.0f);
+    float up = (go < 0.0f ? -go : go) * 0.03f;
+    constexpr u8 WHITE = 13, PINK = 5, DARK = 12;
+    for (u32 i = 0; i < 2; i++) {
+        float m = i ? 1.0f : -1.0f, g = go * m, lift = g > 0.0f ? 0.06f * g : 0.0f;
+        const Ring leg[3] = { { 0.13f * g, m * 0.085f, 0.07f + lift, 0.045f, 0.045f, 0.0f },
+                              { 0.08f * g + 0.01f, m * 0.085f, 0.22f + up, 0.055f, 0.05f, 0.0f },
+                              { 0.0f, m * 0.08f, 0.42f + up, 0.08f, 0.07f, 0.0f } };
+        cat_part(k, leg, 3, body);
+        const Ring foot[2] = { { 0.13f * g + 0.03f, m * 0.085f, lift, 0.095f, 0.065f, 0.03f },
+                               { 0.13f * g + 0.02f, m * 0.085f, 0.09f + lift, 0.065f, 0.05f, 0.02f } };
+        cat_part(k, foot, 2, WHITE);
+        const Ring arm[3] = { { -0.12f * g + 0.03f, m * 0.21f, 0.45f + up, 0.035f, 0.035f, 0.0f },
+                              { -0.05f * g, m * 0.2f, 0.58f + up, 0.04f, 0.035f, 0.0f },
+                              { 0.0f, m * 0.14f, 0.75f + up, 0.045f, 0.04f, 0.0f } };
+        cat_part(k, arm, 3, body);
+        const Ring hand[2] = { { -0.13f * g + 0.035f, m * 0.21f, 0.37f + up, 0.045f, 0.045f, 0.0f },
+                               { -0.12f * g + 0.03f, m * 0.21f, 0.46f + up, 0.05f, 0.045f, 0.0f } };
+        cat_part(k, hand, 2, WHITE);
+        const Ring ear[2] = { { -0.02f, m * 0.15f, 1.13f + up, 0.055f, 0.1f, 0.0f },
+                              { -0.03f, m * 0.21f, 1.45f + up, 0.0f, 0.0f, 0.0f } };
+        cat_part(k, ear, 2, body);
+        const float in[4][3] = { { 0.032f, m * 0.155f - 0.06f, 1.18f + up }, { 0.032f, m * 0.155f + 0.06f, 1.18f + up },
+                                 { -0.008f, m * 0.195f, 1.38f + up }, { -0.008f, m * 0.195f, 1.38f + up } };
+        cat_face(k, in, PINK);
+    }
+    const Ring trunk[5] = { { 0.0f, 0.0f, 0.34f + up, 0.09f, 0.12f, 0.04f }, { -0.01f, 0.0f, 0.44f + up, 0.11f, 0.145f, 0.05f },
+                            { 0.0f, 0.0f, 0.59f + up, 0.08f, 0.1f, 0.035f }, { 0.01f, 0.0f, 0.72f + up, 0.1f, 0.13f, 0.045f },
+                            { 0.0f, 0.0f, 0.8f + up, 0.06f, 0.07f, 0.02f } };
+    cat_part(k, trunk, 5, body);
+    // The tail swings a little, most at its end.
+    const Ring tail[6] = { { -0.08f, 0.0f, 0.36f + up, 0.05f, 0.04f, 0.0f }, { -0.21f, 0.01f * sway, 0.44f + up, 0.05f, 0.04f, 0.0f },
+                           { -0.32f, 0.03f * sway, 0.56f + up, 0.045f, 0.04f, 0.0f }, { -0.36f, 0.06f * sway, 0.72f + up, 0.04f, 0.04f, 0.0f },
+                           { -0.33f, 0.1f * sway, 0.86f + up, 0.035f, 0.035f, 0.0f }, { -0.27f, 0.13f * sway, 0.95f + up, 0.0f, 0.0f, 0.0f } };
+    cat_part(k, tail, 6, body);
+    const Ring scarf[3] = { { 0.0f, 0.0f, 0.71f + up, 0.13f, 0.155f, 0.05f }, { 0.0f, 0.0f, 0.77f + up, 0.145f, 0.17f, 0.05f },
+                            { 0.0f, 0.0f, 0.83f + up, 0.11f, 0.13f, 0.04f } };
+    cat_part(k, scarf, 3, look.scarf);
+    const Ring end[2] = { { 0.15f, 0.07f, 0.55f + up, 0.015f, 0.045f, 0.0f }, { 0.145f, 0.055f, 0.76f + up, 0.02f, 0.035f, 0.0f } };
+    cat_part(k, end, 2, look.hair);
+    const Ring head[5] = { { 0.03f, 0.0f, 0.81f + up, 0.12f, 0.1f, 0.04f }, { 0.03f, 0.0f, 0.89f + up, 0.18f, 0.2f, 0.05f },
+                           { 0.03f, 0.0f, 1.08f + up, 0.18f, 0.235f, 0.05f }, { 0.01f, 0.0f, 1.17f + up, 0.15f, 0.19f, 0.06f },
+                           { 0.0f, 0.0f, 1.2f + up, 0.0f, 0.0f, 0.0f } };
+    cat_part(k, head, 3, body, 0xC7);                     // the hair hides the rest
+    // A bob: down to her chin behind her cheeks, and a fringe swept to one side above her eyes.
+    const Ring bob[3] = { { -0.12f, 0.0f, 0.8f + up, 0.13f, 0.225f, 0.07f }, { -0.09f, 0.0f, 0.9f + up, 0.17f, 0.265f, 0.08f },
+                          { -0.05f, 0.0f, 1.1f + up, 0.18f, 0.25f, 0.08f } };
+    cat_part(k, bob, 3, look.hair);
+    const Ring crown[3] = { { -0.02f, 0.0f, 1.09f + up, 0.24f, 0.265f, 0.08f }, { -0.01f, 0.0f, 1.19f + up, 0.18f, 0.21f, 0.07f },
+                            { -0.03f, 0.0f, 1.26f + up, 0.09f, 0.11f, 0.04f } };
+    cat_part(k, crown, 3, look.hair);
+    cat_patch(k, 0.226f, -0.18f, 0.1f, 1.02f + up, 1.1f + up, 1.1f + up, 1.1f + up, look.hair);
+    bool shut = tick % 170u < 6u && tick >= 170u;
+    for (u32 i = 0; i < 2; i++) {
+        float m = i ? 1.0f : -1.0f, lo = 0.93f + up, hi = (shut ? 0.95f : 1.04f) + up;
+        float a = i ? 0.04f : -0.17f, b = i ? 0.17f : -0.04f, t0 = i ? 0.0f : 0.03f, t1 = 0.03f - t0;
+        cat_patch(k, 0.216f, a, b, lo + t0, lo + t1, hi + t0, hi + t1, look.eye);
+        if (!shut) cat_patch(k, 0.219f, m * 0.1f - 0.018f, m * 0.1f + 0.018f, lo, lo, lo + 0.075f, lo + 0.075f, DARK);
+    }
+    cat_patch(k, 0.216f, -0.025f, 0.025f, 0.895f + up, 0.895f + up, 0.92f + up, 0.92f + up, PINK);
+    sc->draw[sc->ndraw].first = ib;
+    sc->draw[sc->ndraw].count = sc->ni - ib;
+    sc->draw[sc->ndraw].w = 0.0f;
+    sc->ndraw++;
+}
+
+// How high she stands: on the goal's plate and on a pedestal, going up at their edge.
+float cat_floor(const World& w, float x, float y) {
+    float z = 0.02f;
+    for (u32 i = 0; i < 10; i++) {
+        const PadRec& p = w.pad[i];
+        float top = i == 0 && p.kind == K_GOAL ? 0.08f : i >= 2 && p.kind == K_PEDESTAL ? 0.16f : 0.0f;
+        float dx = x - (float)p.x, dy = y - (float)p.y, d = dx < 0.0f ? -dx : dx, d2 = dy < 0.0f ? -dy : dy;
+        if (d2 > d) d = d2;
+        if (top == 0.0f || d >= 0.75f) continue;
+        float at = d <= 0.5f ? top : top * (0.75f - d) * 4.0f;
+        if (at > z) z = at;
+    }
+    return z;
+}
+
 }  // namespace
 
 bool iso_place(u32 w, u32 h, IsoScene* s) {
@@ -659,10 +822,15 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     for (u32 c = 0; c < MAX_CLONES; c++) {
         if (!w.clone[c].active) continue;
         glide_at(gl, 1 + c, w.clone[c].cur_x, w.clone[c].cur_y, &x, &y);
-        add_actor(r, cat, x, y, 5, tick);
+        u8 own = (u8)(26 + c % 5);
+        const CatLook look = { 2, own, own, 13 };
+        u32 dir = gl && gl->on[1 + c] ? gl->dir[1 + c] : w.clone[c].pad1 & DIR_MASK;
+        if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y), dir, look, tick);
+        else add_actor(r, cat, x, y, 5, tick);
     }
     glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &x, &y);
-    add_actor(r, cat, x, y, 7, tick);
+    if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y), gl && gl->on[0] ? gl->dir[0] : w.player.dir, k_kitty3d, tick);
+    else add_actor(r, cat, x, y, 7, tick);
     return !r.full;
 }
 
@@ -726,7 +894,9 @@ bool iso_hub(const World& w, const HubState& h, const HubFields& f, const HubDef
     s->ndraw = 1;
     float back = (float)g.kitty.timer / (float)TICKS_PER_CELL;
     u32 d = g.kitty.dir & 3u;
-    add_actor(r, cat, (float)g.kitty.x - dx[d] * back, (float)g.kitty.y - dy[d] * back, 7, tick);
+    float kx = (float)g.kitty.x - dx[d] * back, ky = (float)g.kitty.y - dy[d] * back;
+    if (e && !cat) add_cat(r, kx, ky, 0.06f, 1u << d, k_kitty3d, tick);
+    else add_actor(r, cat, kx, ky, 7, tick);
     return !r.full;
 }
 

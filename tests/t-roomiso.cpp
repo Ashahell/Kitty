@@ -460,8 +460,8 @@ static void test_count_marks() {
 }
 
 // --- the artwork (D291) ------------------------------------------------------------
-static bool faces_camera(const IsoScene& s) {
-    for (u32 t = 0; t + 2 < s.draw[0].count; t += 3) {
+static bool faces_camera(const IsoScene& s, u32 d = 0) {
+    for (u32 t = s.draw[d].first; t + 2 < s.draw[d].first + s.draw[d].count; t += 3) {
         const float *a = s.v[s.ix[t]].p, *b = s.v[s.ix[t + 1]].p, *c = s.v[s.ix[t + 2]].p;
         float u[3], v[3];
         for (int k = 0; k < 3; k++) { u[k] = b[k] - a[k]; v[k] = c[k] - a[k]; }
@@ -472,7 +472,6 @@ static bool faces_camera(const IsoScene& s) {
 }
 
 static void test_art_rooms() {
-    static IsoVert plain[64];
     for (const char* name : k_rooms) {
         char path[128], what[160];
         std::snprintf(path, sizeof path, "tests/rooms/%s.room", name);
@@ -484,14 +483,11 @@ static void test_art_rooms() {
         lv_world_from_room(w, rb);
         IsoScene s;
         scene_init(s);
-        iso_room(w, rb.w, rb.h, 0, 0, &s);
-        u32 kitty = s.nv - s.draw[0].count / 6 * 4;     // the vertices after the room's
-        std::memcpy(plain, s.v + s.nv - kitty, kitty * sizeof(IsoVert));
         for (u32 era = 1; era <= 4; era++) {
             scene_init(s);
             bool ok = iso_room(w, rb.w, rb.h, 0, 0, &s, 0, era);
             for (u32 i = 0; i < s.ni; i++) ok = ok && s.ix[i] < s.nv;
-            for (u32 i = 0; i < s.nv; i++) ok = ok && s.v[i].c[0] < 24;
+            for (u32 i = 0; i < s.draw[0].count / 6 * 4; i++) ok = ok && s.v[i].c[0] < 24;
             std::snprintf(what, sizeof what, "D291: %s era %u draws, in its colours", name, era);
             check(ok, what);
             std::snprintf(what, sizeof what, "D291: %s era %u faces the camera", name, era);
@@ -499,8 +495,6 @@ static void test_art_rooms() {
             // Art bible 2.3: the room and its things, 4400 triangles in L3.
             std::snprintf(what, sizeof what, "D291: %s era %u within the budget", name, era);
             check(s.draw[0].count / 3 <= 4400, what);
-            std::snprintf(what, sizeof what, "D291: %s era %u leaves Kitty as she is", name, era);
-            check(std::memcmp(plain, s.v + s.nv - kitty, kitty * sizeof(IsoVert)) == 0, what);
         }
         scene_init(s);
         s.capv = 301;
@@ -560,19 +554,119 @@ static void test_art_hub() {
             dark[all] = of_pal(s, 12);
         }
         check(dark[1] < dark[0], "D291: closed places are dark");
-        u32 nv = s.nv;
+        u32 n0 = s.draw[0].count;        // Kitty blinks and sways
         bool same = true;
         for (u32 t = 0; t < 500; t++) {
             hub_tick(h, hf);
             scene_init(s);
-            same = same && iso_hub(w, h, hf, d, g, 0, t, &s, era) && s.nv == nv;
+            same = same && iso_hub(w, h, hf, d, g, 0, t, &s, era) && s.draw[0].count == n0;
         }
         check(same, "D291: every tick draws the same parts");
         std::printf("hub era=%u tris=%u\n", era, s.draw[0].count / 3);
     }
 }
 
+// --- Kitty (D292) --------------------------------------------------------------------
+// The box around palette entry `pal` in draw d, in cells: x0 y0 z0 x1 y1 z1.
+static bool span(const IsoScene& s, u32 d, u8 pal, float o[6]) {
+    bool any = false;
+    for (u32 i = s.draw[d].first; i < s.draw[d].first + s.draw[d].count; i++) {
+        const IsoVert& v = s.v[s.ix[i]];
+        if (v.c[0] != pal) continue;
+        const float p[3] = { (v.p[0] - s.ox) / s.scale, (v.p[1] - s.oy) / s.scale, v.p[2] / s.scale };
+        for (u32 k = 0; k < 3; k++) {
+            if (!any || p[k] < o[k]) o[k] = p[k];
+            if (!any || p[k] > o[3 + k]) o[3 + k] = p[k];
+        }
+        any = true;
+    }
+    return any;
+}
+
+static void test_cat() {
+    RoomSource src;
+    RoomBin rb;
+    static World w;
+    static RoomGlide g;
+    check(room_parse_file("tests/rooms/r24_lock.room", &src), "D292: r24 parses");
+    room_compile(src, &rb, 0);
+    lv_world_from_room(w, rb);
+    IsoScene s;
+    float o[6];
+    u32 most = 0;
+    std::memset(&g, 0, sizeof g);
+    g.on[0] = true;
+    // Every way she can look, all along a step, with her eyes open and shut.
+    bool faces = true, fits = true;
+    for (u32 dir = 0; dir < 16; dir++) {
+        for (u32 t = 0; t < 400; t++) {
+            g.dir[0] = (u8)dir;
+            g.x[0] = 2.0f + (float)(t % 16u) / 8.0f;
+            g.y[0] = 1.0f;
+            scene_init(s);
+            fits = fits && iso_room(w, rb.w, rb.h, 0, t, &s, &g, 4);
+            const IsoDraw& k = s.draw[s.ndraw - 1];
+            faces = faces && k.count > 0 && k.w == 0.0f && faces_camera(s, s.ndraw - 1);
+            if (k.count / 3 > most) most = k.count / 3;
+            for (u32 i = k.first; i < k.first + k.count; i++) {
+                const IsoVert& v = s.v[s.ix[i]];
+                float dx = (v.p[0] - s.ox) / s.scale - g.x[0] - 0.5f, dy = (v.p[1] - s.oy) / s.scale - 1.5f;
+                fits = fits && std::fabs(dx) < 0.5f && std::fabs(dy) < 0.5f && v.p[2] >= 0.0f;
+            }
+        }
+    }
+    check(faces, "D292: every triangle of hers faces the camera");
+    check(fits, "D292: she stays within her cell and above the floor");
+    check(most <= 300, "D292: within the art bible's 300 triangles");
+    std::printf("kitty tris=%u\n", most);
+    // Her eyes (28) show when she comes towards the camera, on the side she goes to.
+    const u32 dirs[4] = { DIR_N, DIR_E, DIR_S, DIR_W };
+    g.x[0] = 5.0f;
+    for (u32 d = 0; d < 4; d++) {
+        g.dir[0] = (u8)dirs[d];
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s, &g, 4);
+        bool eyes = span(s, s.ndraw - 1, 28, o);
+        check(eyes == (dirs[d] == DIR_E || dirs[d] == DIR_S), "D292: she looks where she walks");
+        if (eyes) check(dirs[d] == DIR_E ? o[0] > 5.6f : o[1] > 1.6f, "D292: her eyes are ahead");
+    }
+    // Before the first step, and without a glide, she looks to the player.
+    g.dir[0] = 0;
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, 0, 0, &s, &g, 4);
+    check(span(s, s.ndraw - 1, 28, o) && o[1] > 1.6f, "D292: at first she looks to the player");
+    // She stands on a pedestal, not in it.
+    u32 p = 2;
+    while (p < 10 && w.pad[p].kind != K_PEDESTAL) p++;
+    check(p < 10, "D292: r24 has a pedestal");
+    g.x[0] = (float)w.pad[p].x;
+    g.y[0] = (float)w.pad[p].y;
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, 0, 0, &s, &g, 4);
+    check(span(s, s.ndraw - 1, 13, o) && std::fabs(o[2] - 0.16f) < 0.001f, "D292: she stands on the pedestal");
+    // A clone wears its stripe's colour and none of Kitty's.
+    sim_clone_spawn(w, 0, 0, 8, 1 << 16, 1 << 16);
+    sim_clone_spawn(w, 1, 0, 8, 2 << 16, 1 << 16);
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 3);
+    check(s.ndraw == 4 && span(s, 1, 26, o) && span(s, 2, 27, o), "D292: each clone has its stripe's colour");
+    check(!span(s, 1, 7, o) && !span(s, 1, 28, o) && span(s, 3, 7, o) && !span(s, 3, 26, o), "D292: no clone looks like Kitty");
+    // A skin's mesh is drawn as before.
+    AsMesh cat = { 1, 3, 3, g_mesh_v, g_mesh_i };
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, &cat, 24, &s, 0, 4);
+    check(s.draw[3].count == 3 && s.draw[3].w == 0.5f, "D292: a loaded skin takes her place");
+    // Too little room.
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 4);
+    u32 nv = s.nv;
+    scene_init(s);
+    s.capv = nv - 1;
+    check(!iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 4) && s.nv < nv, "D292: too little room is refused");
+}
+
 int main() {
+    test_cat();
     test_art_rooms();
     test_art_gate();
     test_art_hub();

@@ -364,7 +364,16 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
   for Chapter 4, a small town for the hub that changes with each finished chapter. Without a palette they stay plain.
 - **Checked:** the 9 gates; flat rooms and menu unchanged ([record](../../raw/reviews/2026-12-24-m4r-3d-artwork.md)).
 - **Cost:** about 17% more time a frame in look 4 and 23% in look 3 on the PC. Not measured on the Dell.
-- **Approved** by the owner on 2026-12-24. **Open:** Kitty in 3D is still a placeholder.
+- **Approved** by the owner on 2026-12-24. Kitty in 3D came with M4s.
+
+## M4s — Kitty in 3D (built 2026-12-24)
+
+- **D292:** the 3D rooms and the hub draw the cat of the splash instead of the blocky placeholder. She looks where she walks,
+  moves her legs, blinks, and stands on pedestals. Clones are grey with their stripe's colour. A loaded skin still replaces her.
+- **Checked:** the 9 gates and the live gates M4i to M4p, two of them with new expectations
+  ([record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)).
+- **Cost:** about 4% more time a frame in look 3 and 2 to 3% in look 4 in the hub on the PC. Not measured on the Dell.
+- **Approved** by the owner on 2026-12-24. **Open:** clones are solid, not dithered or half transparent.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

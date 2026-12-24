@@ -114,9 +114,11 @@ static void process1_checks() {
     }
     check(true, "D215: process1.kskin is the placeholder package's size");
     print_hash("skin.process1", g_p1, n);
+    check(!as_skinned(as), "D292: the placeholder is no loaded skin");
     check(as_load(as, g_p1, n) == AS_OK, "D215: process1.kskin loads");
     as_skin_swap(as);
     as_room_load(as);
+    check(as_skinned(as), "D292: a skin that is current is");
     const AsMesh* m1 = as_get(as, 1);
     const AsMesh* m2 = as_get(as, 2);
     check(m1 != 0 && m2 != 0, "D215: the loaded skin holds meshes 1 and 2");

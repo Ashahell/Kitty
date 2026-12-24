@@ -284,13 +284,14 @@ void glide_step(RoomGlide& g, const World& w, const ForkRec* forks) {
         u32 cx = w.player.cell_x, cy = w.player.cell_y, phase = w.player.state, dir = w.player.dir;
         if (i) {
             const CloneRec& c = w.clone[i - 1];
-            if (!c.active) { g.on[i] = false; continue; }
+            if (!c.active) { g.on[i] = false; g.dir[i] = 0; continue; }
             cx = c.cur_x;
             cy = c.cur_y;
             bool runs = c.cursor > 0 && c.cursor < c.length && c.cursor <= FORK_TICKS;
             phase = runs ? c.pad0 : 0;
             dir = runs ? forks[i - 1].input[c.cursor - 1][0] : 0;
         }
+        if (dir) g.dir[i] = (u8)dir;
         float part = (float)phase / (float)TICKS_PER_CELL;
         float to[2] = { (float)cx, (float)cy };
         if (dir & DIR_E) to[0] += part;

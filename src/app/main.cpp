@@ -456,7 +456,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     ghost_update(ghost, sess.world, sess.store.fork, sess.fork_slot, sess.rec_len,
                  sess.forks, session_recording(sess));
     const World& view = ghost.on ? ghost.w : sess.world;
-    const AsMesh* cat = as_get(as_instance(), 1);
+    // D292: with the era's artwork the cat is the artwork's own, unless a skin is loaded.
+    const AsMesh* cat = era && !as_skinned(as_instance()) ? 0 : as_get(as_instance(), 1);
     bool iso = is && !(menu && menu->open) &&
                (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is, era)   // D282
                     : iso_room(view, w, h, cat, tick, is, &glide, era));

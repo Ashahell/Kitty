@@ -265,3 +265,5 @@ u32 as_mesh_count(Assets& a) {
     // The placeholder holds exactly two meshes (D211).
     return a.cur ? a.cur->nmesh : 2u;
 }
+
+bool as_skinned(const Assets& a) { return a.cur != 0; }

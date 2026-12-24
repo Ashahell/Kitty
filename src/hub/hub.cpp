@@ -213,7 +213,7 @@ void hub_kitty_init(HubKitty& k, const HubDef& hd, u32 place) {
     k.x = hd.place[place].x;
     k.y = hd.place[place].y;
     k.timer = 0;
-    k.dir = 0;
+    k.dir = 2;   // south, to the player (D292)
 }
 
 void hub_kitty_tick(HubKitty& k, const World& w, u32 rw, u32 rh, u8 dirs) {

@@ -870,6 +870,9 @@ static void test_glide() {
     check(g.x[0] > 5.0f && g.x[0] < 5.2f, "D286: a step given up slides back");
     glide_step(g, w, forks);
     check(g.x[0] == 5.0f, "D286: to the cell");
+    w.player.dir = 0;
+    glide_step(g, w, forks);
+    check(g.dir[0] == DIR_E, "D292: standing still she keeps looking the way she went");
     w.player.cell_x = 9;
     glide_step(g, w, forks);
     check(g.x[0] == 9.0f, "D286: a far move is no glide");
@@ -881,13 +884,14 @@ static void test_glide() {
     c.cursor = 1; c.pad0 = 1;
     glide_step(g, w, forks);
     check(g.y[3] == 4.125f && g.x[3] == 4.0f, "D286: a clone glides along its record");
+    check(g.dir[3] == DIR_S, "D292: and looks that way");
     c.cursor = 20; c.pad0 = 5;
     glide_step(g, w, forks);
     glide_step(g, w, forks);
     check(g.y[3] == 4.0f, "D286: a finished clone stands on its cell");
     c.active = 0;
     glide_step(g, w, forks);
-    check(!g.on[3], "D286: a clone that is gone is not kept");
+    check(!g.on[3] && g.dir[3] == 0, "D286: a clone that is gone is not kept");
 }
 
 int main() {

@@ -65,6 +65,9 @@ const AsMesh* as_get(Assets&, u16 mesh_id);
 
 const char* as_skin_name(Assets&);   // "Process 1" for the placeholder
 
+// D292: whether a loaded skin is current, not the built-in placeholder.
+bool as_skinned(const Assets&);
+
 // M3s: the mesh count of the current skin (2 for the placeholder). D214 logs
 // it in the `skin name=... meshes=...` line, which the D210 API above cannot
 // answer from the outside.
