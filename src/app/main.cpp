@@ -458,8 +458,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     const World& view = ghost.on ? ghost.w : sess.world;
     const AsMesh* cat = as_get(as_instance(), 1);
     bool iso = is && !(menu && menu->open) &&
-               (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is)   // D282
-                    : iso_room(view, w, h, cat, tick, is, &glide));
+               (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is, era)   // D282
+                    : iso_room(view, w, h, cat, tick, is, &glide, era));
     if (iso) {
         scene.nv = is->nv;
         scene.ni = is->ni;
@@ -1297,10 +1297,10 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     return true;
 }
 
-// M4l D278: the flat rooms' era artwork. Chapter n (1 or 2) draws its flat
-// rooms in the era's colours: r_set_era fills the renderer's 16..23 with the
-// palette's first eight entries and 24..31 with the System's own. era 0 (the
-// hub, the 3D chapters) keeps the plain rooms; a palette that cannot be read
+// M4l D278, M4r D291: the era's artwork, flat and in 3D. Chapter n draws its
+// rooms in the era's colours, and the hub in those of its look: r_set_era fills the renderer's 16..23 with the
+// palette's first eight entries and 24..31 with the System's own. era 0
+// keeps the plain rooms; a palette that cannot be read
 // is logged and the room stays the plain one.
 static void flat_art(RunArgs& a, u32 era) {
     if (a.flat_era == era) return;
@@ -1329,7 +1329,7 @@ static void game_era(RunArgs& a) {
     else n = (u32)(a.chapter - a.chaps) + 1;
     a.iso_on = a.in_hub || a.iso_force || n >= 3;
     u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
-    flat_art(a, a.in_hub || a.iso_on ? 0u : n);   // M4l D278: the flat rooms' era
+    flat_art(a, level);   // M4l D278, M4r D291: the era's artwork
     if (a.look_fixed || level == a.menu_level) return;
     a.menu_level = level;
     a.art_tried = false; a.art = false;   // the menu reads its picture again
@@ -1827,6 +1827,7 @@ struct EngineState {
     ra.in_hub = false;
     if (ra.chaps && ra.progress.flags) hub_enter(ra);   // M4i D266
     else game_era(ra);                                  // M4k D274: the fresh game's era
+    if (o.iso && o.look && !ra.chaps) flat_art(ra, ra.menu_level);   // M4r D291: a 3D room in the look's era
     if (menu.open) menu_fill(ra);
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);

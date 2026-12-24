@@ -14,13 +14,13 @@ contents at the next handoff; the details live in the linked pages.
 - The game is playable from start to end of what exists: Chapters 1 to 4, a 3D hub, a main menu, three saved games,
   changeable keys, full screen. Chapters 1 and 2 are flat, 3 and 4 are in 3D.
 - M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284), M4o (every tap is a step, gliding, D285 and D286), M4p (Backspace rewinds, D287) and M4q (look 4 faster, D289 and D290) came after it; of these only M4q was tested there: look 4 went from 21.4 to 24.9 fps. The rest is not yet played there. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D291.
+- No dispatch is running. The next free decision number is D292.
 
 ## Next
 
 Proposed order; none of it is approved yet.
 
-1. **Artwork** for the hub and the 3D rooms, which are plain blocks.
+1. **Kitty in 3D**, still a blocky placeholder. The hub and the 3D rooms have their artwork (M4r, D291), approved by the owner; its speed on the Dell is not measured ([record](../../raw/reviews/2026-12-24-m4r-3d-artwork.md)).
 2. **Chapter 5 and the finale.**
 
 The arrow keys in 3D are settled: they stay as they are (D288).

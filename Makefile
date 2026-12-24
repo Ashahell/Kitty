@@ -95,6 +95,8 @@ PAL_BINS := build/pal/m0.palbin
 # M4l (D275): the flat rooms of chapters 1 and 2 read the era palettes at run
 # time (build/pal/ch1.palbin, build/pal/ch2.palbin).
 PAL_BINS += build/pal/ch1.palbin build/pal/ch2.palbin
+# M4r (D291): and of the 3D artwork.
+PAL_BINS += build/pal/ch3.palbin build/pal/ch4.palbin
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
@@ -1605,7 +1607,7 @@ palcheck: build/tools/kitty-pal build/pal/ch1.palbin build/pal/ch2.palbin build/
 	@build/tools/kitty-pal --check data/look/l2.klook data/pal/ch2.kpal data/menu/l2.ksplash
 	@build/tools/kitty-pal --check data/look/l3.klook data/pal/ch3.kpal data/splash/l3.ksplash
 	@build/tools/kitty-pal --check data/look/l3.klook data/pal/ch3.kpal data/menu/l3.ksplash
-	@build/tools/kitty-pal --system data/pal/ch1.kpal data/pal/ch2.kpal data/pal/ch3.kpal
+	@build/tools/kitty-pal --system data/pal/ch1.kpal data/pal/ch2.kpal data/pal/ch3.kpal data/pal/ch4.kpal
 
 shaders: build/tools/kitty-shaders
 	@mkdir -p build/spv

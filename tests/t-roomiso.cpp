@@ -459,7 +459,123 @@ static void test_count_marks() {
     check(green[1] == green[0] + 12 && green[2] == green[0] + 24, "D281: a green one for each that is there");
 }
 
+// --- the artwork (D291) ------------------------------------------------------------
+static bool faces_camera(const IsoScene& s) {
+    for (u32 t = 0; t + 2 < s.draw[0].count; t += 3) {
+        const float *a = s.v[s.ix[t]].p, *b = s.v[s.ix[t + 1]].p, *c = s.v[s.ix[t + 2]].p;
+        float u[3], v[3];
+        for (int k = 0; k < 3; k++) { u[k] = b[k] - a[k]; v[k] = c[k] - a[k]; }
+        float n = u[1] * v[2] - u[2] * v[1] + u[2] * v[0] - u[0] * v[2] + u[0] * v[1] - u[1] * v[0];
+        if (n > 0.00001f) return false;     // a gable's second triangle has no area
+    }
+    return true;
+}
+
+static void test_art_rooms() {
+    static IsoVert plain[64];
+    for (const char* name : k_rooms) {
+        char path[128], what[160];
+        std::snprintf(path, sizeof path, "tests/rooms/%s.room", name);
+        RoomSource src;
+        if (!room_parse_file(path, &src)) { check(false, "D291: room parses"); continue; }
+        RoomBin rb;
+        room_compile(src, &rb, 0);
+        World w;
+        lv_world_from_room(w, rb);
+        IsoScene s;
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s);
+        u32 kitty = s.nv - s.draw[0].count / 6 * 4;     // the vertices after the room's
+        std::memcpy(plain, s.v + s.nv - kitty, kitty * sizeof(IsoVert));
+        for (u32 era = 1; era <= 4; era++) {
+            scene_init(s);
+            bool ok = iso_room(w, rb.w, rb.h, 0, 0, &s, 0, era);
+            for (u32 i = 0; i < s.ni; i++) ok = ok && s.ix[i] < s.nv;
+            for (u32 i = 0; i < s.nv; i++) ok = ok && s.v[i].c[0] < 24;
+            std::snprintf(what, sizeof what, "D291: %s era %u draws, in its colours", name, era);
+            check(ok, what);
+            std::snprintf(what, sizeof what, "D291: %s era %u faces the camera", name, era);
+            check(faces_camera(s), what);
+            // Art bible 2.3: the room and its things, 4400 triangles in L3.
+            std::snprintf(what, sizeof what, "D291: %s era %u within the budget", name, era);
+            check(s.draw[0].count / 3 <= 4400, what);
+            std::snprintf(what, sizeof what, "D291: %s era %u leaves Kitty as she is", name, era);
+            check(std::memcmp(plain, s.v + s.nv - kitty, kitty * sizeof(IsoVert)) == 0, what);
+        }
+        scene_init(s);
+        s.capv = 301;
+        g_v[301].c[0] = 77;
+        check(!iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 3) && s.nv <= 301 && g_v[301].c[0] == 77, "D291: too little room is refused");
+    }
+}
+
+static float top_of(const IsoScene& s, u8 pal) {
+    float z = -1.0f;
+    for (u32 i = 0; i < s.nv; i++) if (s.v[i].c[0] == pal && s.v[i].p[2] > z) z = s.v[i].p[2];
+    return z / s.scale;
+}
+
+static void test_art_gate() {
+    RoomSource src;
+    RoomBin rb;
+    static World w;
+    check(room_parse_file("tests/rooms/r07_sema.room", &src), "D291: r07 parses");
+    room_compile(src, &rb, 0);
+    lv_world_from_room(w, rb);
+    for (u32 era = 1; era <= 4; era++) {
+        IsoScene s;
+        w.gate[0].count = 0;
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s, 0, era);
+        check(std::fabs(top_of(s, 10) - 0.7f) < 0.001f && of_pal(s, 14) == 24, "D291: a closed gate is up, two red lamps");
+        w.gate[0].count = 1;
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s, 0, era);
+        check(std::fabs(top_of(s, 10) - 0.05f) < 0.001f && of_pal(s, 14) == 0, "D291: an open one is down, none red");
+    }
+}
+
+static void test_art_hub() {
+    static HubDef d;
+    static RoomBin rb;
+    static World w;
+    static HubState h;
+    static HubFields hf;
+    check(hub_parse_file("tests/hub/hub_v0.hub", &d) && room_compile_file(d.room, &rb, 0), "D291: the hub loads");
+    lv_world_from_room(w, rb);
+    hub_init(h, hf, d, w, rb.w, rb.h);
+    HubGame g;
+    std::memset(&g, 0, sizeof g);
+    g.count = 4;
+    for (u32 i = 0; i < 4; i++) g.ch[i].rooms = 3;
+    hub_kitty_init(g.kitty, d, 0);
+    for (u32 era = 1; era <= 4; era++) {
+        IsoScene s;
+        u32 dark[2];
+        for (u32 all = 0; all < 2; all++) {
+            for (u32 i = 0; i < 4; i++) g.ch[i].open = i == 0 || all;
+            scene_init(s);
+            check(iso_hub(w, h, hf, d, g, 0, 0, &s, era) && s.ndraw == 2, "D291: the hub draws, Kitty last");
+            check(faces_camera(s) && s.draw[0].count / 3 <= 4400, "D291: it faces the camera, within the budget");
+            dark[all] = of_pal(s, 12);
+        }
+        check(dark[1] < dark[0], "D291: closed places are dark");
+        u32 nv = s.nv;
+        bool same = true;
+        for (u32 t = 0; t < 500; t++) {
+            hub_tick(h, hf);
+            scene_init(s);
+            same = same && iso_hub(w, h, hf, d, g, 0, t, &s, era) && s.nv == nv;
+        }
+        check(same, "D291: every tick draws the same parts");
+        std::printf("hub era=%u tris=%u\n", era, s.draw[0].count / 3);
+    }
+}
+
 int main() {
+    test_art_rooms();
+    test_art_gate();
+    test_art_hub();
     test_hub();
     test_count_marks();
     test_place();

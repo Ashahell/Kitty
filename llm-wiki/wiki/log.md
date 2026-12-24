@@ -1485,3 +1485,8 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-24-m4q-look-4-speed.md
 - Updated: Handoff: start here
+
+## [2026-12-24] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-24-m4r-3d-artwork.md
+- Updated: Handoff: start here
