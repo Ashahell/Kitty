@@ -135,7 +135,8 @@ const char* settings_cycle(Settings* s, u8 field, int dir) {
 // ---- M4h D261: the key table
 
 u8 keys_plk(u8 act) {
-    static const u8 plk[KEY_COUNT] = { PLK_UP, PLK_DOWN, PLK_LEFT, PLK_RIGHT, PLK_FIRE, PLK_RETRY };
+    static const u8 plk[KEY_COUNT] = { PLK_UP, PLK_DOWN, PLK_LEFT, PLK_RIGHT, PLK_FIRE, PLK_RETRY,
+                                         PLK_REWIND };
     return act < KEY_COUNT ? plk[act] : (u8)PLK_NONE;
 }
 
@@ -168,9 +169,17 @@ void keys_format(const KeySet& k, char out[KEYS_TEXT]) {
 
 bool keys_parse(KeySet* k, const char* text, u16 reserved) {
     if (!k || !text) return false;
-    KeySet t;
+    KeySet t = {};
     const char* c = text;
     for (u32 i = 0; i < (u32)KEY_COUNT; i++) {
+        if (i == KEY_REWIND && !*c) {            // D287: seven keys in *k, so one is free
+            for (u32 j = KEY_COUNT; j-- > 0;) {
+                bool used = false;
+                for (u32 n = 0; n < i; n++) used = used || t.raw[n] == k->raw[j];
+                if (!used) { t.raw[i] = k->raw[j]; break; }
+            }
+            break;
+        }
         if (i && *c++ != ' ') return false;
         u32 v = 0, n = 0;
         for (; n < 5u; n++, c++) {

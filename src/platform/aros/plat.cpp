@@ -376,18 +376,19 @@ void pl_wsi_destroy_surface(Plat& p, VkInstance inst, VkSurfaceKHR s) {
 }
 
 /* M3o D191: the PLK_* keys' Intuition rawkey codes (devices/rawkeycodes.h), by PLK_*:
- * none, Esc, up, down, left, right, h, fire (M3w D234), retry (M3x D238). */
-static const u16 k_codes[PLK_RETRY + 1] = {
+ * none, Esc, up, down, left, right, h, fire (M3w D234), retry (M3x D238), rewind (M4p D287). */
+static const u16 k_codes[PLK_REWIND + 1] = {
     KEY_RAW_NONE, RAWKEY_ESCAPE, RAWKEY_UP, RAWKEY_DOWN, RAWKEY_LEFT,
-    RAWKEY_RIGHT, RAWKEY_H, RAWKEY_SPACE, RAWKEY_R
+    RAWKEY_RIGHT, RAWKEY_H, RAWKEY_SPACE, RAWKEY_R,
+    RAWKEY_BACKSPACE
 };
 
 static u8 aros_plk(u16 raw) {
-    for (u8 k = PLK_ESC; k <= PLK_RETRY; k++) if (k_codes[k] == raw) return k;
+    for (u8 k = PLK_ESC; k <= PLK_REWIND; k++) if (k_codes[k] == raw) return k;
     return PLK_NONE;
 }
 
-u16 pl_key_code(u8 plk) { return plk <= PLK_RETRY ? k_codes[plk] : KEY_RAW_NONE; }
+u16 pl_key_code(u8 plk) { return plk <= PLK_REWIND ? k_codes[plk] : KEY_RAW_NONE; }
 
 /* M4h D261: a printable key is named by the user's own keymap, through MapRawKey as in
  * rom/bluetooth/classes/bthid/bthid.gui.c:243; the others have a name here. */

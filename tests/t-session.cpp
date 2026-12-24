@@ -432,6 +432,18 @@ static void test_rewind_joins() {
     check(!session_rewind(g_ps, 3), "D280: a tick older than the ring is refused");
     check(g_ps.world.head.tick > 3 && !g_ps.world.clone[0].active && !g_ps.fed[0],
           "D280: and leaves the oldest World, without clones");
+
+    // D287: the room's start is held too, and the undone step does not go on.
+    play("r43_forkjoin", "", 0);
+    u32 hs = h_now();
+    feed(g_ps, "E*10");
+    g_ps.keys.held = DIR_E;
+    g_ps.keys.step = g_ps.keys.first = DIR_N;
+    g_ps.keys.tap[0] = DIR_N;
+    g_ps.keys.ntap = 1;
+    check(session_rewind(g_ps, 0) && h_now() == hs && g_ps.world.head.tick == 0, "D287: back to the start of the room");
+    session_keys(g_ps, 3);
+    check(g_ps.in.dir == DIR_E, "D287: only a key that is down moves Kitty on");
 }
 
 static void test_play_restart() {

@@ -41,7 +41,7 @@ open. M3n builds `settings_load` and the three settings; M3o the font, UI text a
 - **Three saved games** (D262): `Saves/Kitty`, `Saves/Kitty2`, `Saves/Kitty3`, each with the two-slot save above;
   `Saves/current` names the one played last. Saving is automatic, and a damaged save does not load.
 - **Settings:** `Kitty/Fog`, `Kitty/PointLights`, `Kitty/Resolution`, `Kitty/Display` (full screen is the default,
-  D255) and `Kitty/Keys` (six keys as raw codes, D261).
+  D255) and `Kitty/Keys` (seven keys as raw codes, D261 and D287; six are still accepted).
 - **Open:** on Linux, changed keys and settings last until the game quits. On AROS, a damaged save and saving to the
   hard disk are untested. See [the record](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md).
 

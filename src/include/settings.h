@@ -69,9 +69,9 @@ const char* settings_value(const Settings& s, u8 field);
 // in *s) — "" for a null pointer or an unknown field, leaving *s unchanged.
 const char* settings_cycle(Settings* s, u8 field, int dir);
 
-// M4h D261: the player's keys. A room's six actions each have one raw key code
+// M4h D261: the player's keys. A room's seven actions each have one raw key code
 // (PlatEvent.raw); the menu itself always takes the arrows, Space and Esc.
-enum KeyAct : u8 { KEY_UP = 0, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_FIRE, KEY_RESTART, KEY_COUNT };
+enum KeyAct : u8 { KEY_UP = 0, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_FIRE, KEY_RESTART, KEY_REWIND, KEY_COUNT };
 struct KeySet { u16 raw[KEY_COUNT]; };
 
 // The PLK_* an action stands for, and the one a raw code gives (PLK_NONE: no action).
@@ -82,9 +82,10 @@ u8 keys_lookup(const KeySet& k, u16 raw);
 // every action always has one of its own.
 void keys_bind(KeySet* k, u8 act, u16 raw);
 
-// The text of the variable Kitty/Keys: six codes in hexadecimal, in KeyAct order, with
+// The text of the variable Kitty/Keys: seven codes in hexadecimal, in KeyAct order, with
 // one space between them. keys_parse refuses, leaving *k alone, anything else, a code
-// twice, and `reserved` (Esc).
+// twice, and `reserved` (Esc). M4p D287: a text of six codes is from before KEY_REWIND, which
+// then gets the key it has in *k, or when the six use that, another key of *k that they do not.
 constexpr u32 KEYS_TEXT = KEY_COUNT * 5;
 void keys_format(const KeySet& k, char out[KEYS_TEXT]);
 bool keys_parse(KeySet* k, const char* text, u16 reserved);

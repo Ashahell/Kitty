@@ -1458,3 +1458,11 @@
 ## [2026-12-24] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-24-main-push-a2ecc6a.md
+
+## [2026-12-24] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-24-m4p-rewind-key.md
+- Updated: Determinism and snapshots
+- Updated: Saves and settings
+- Updated: Open owner questions
+- Updated: Handoff: start here

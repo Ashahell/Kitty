@@ -380,6 +380,7 @@ struct RunArgs {
     RoomSource* room_src;   // M4e D250: the engine's parsed room (chapter_room's name)
     bool retry_down;        // the retry key is down (a held key counts once)
     u32 retry_n;            // retries this run (the room_retry line's n)
+    bool rewind_down;       // D287: the rewind key is down (a held key counts once)
     // M4e D250: the chapter the engine plays (--chapter FILE), or 0.
     const ChapterDef* chapter;   // the chapter's rooms, in order
     u32 chapter_i;               // the current room's index in the chapter
@@ -650,6 +651,19 @@ static void room_reset(RunArgs& a) {
     a.room_done = false;
     a.retry_n++;
     LOGF(*a.plat, "room_retry n=%u", a.retry_n);
+}
+
+// M4p D287: a press of the rewind key goes one second back, also after a loss or a win and
+// out of a recording (D280). The session holds nine seconds; past them it stays at the oldest.
+constexpr u32 REWIND_STEP = 50;
+static void room_rewind(RunArgs& a) {
+    Session& s = *a.session;
+    u32 now = s.world.head.tick;
+    session_rewind(s, now > REWIND_STEP ? now - REWIND_STEP : 0);
+    a.ghost->on = false;
+    std::memset(a.glide, 0, sizeof *a.glide);
+    a.room_done = false;
+    LOGF(*a.plat, "room_rewind from=%u to=%u", now, s.world.head.tick);
 }
 
 // The chapter goes on in room i.
@@ -984,6 +998,7 @@ static void menu_art(RunArgs& a) {
             // M3x D238: R starts the room again. Its state is followed while paused
             // too, or a release behind the menu would swallow the next press.
             bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
+            bool rewind = room_press(ev_copy, ev_count, PLK_REWIND, &a.rewind_down);   // D287
             // M4e D250: in a chapter a fresh fire press after the room is
             // done starts the next room — or the same one after a loss. Its
             // state is followed while paused too, or a fire held since
@@ -1003,6 +1018,7 @@ static void menu_art(RunArgs& a) {
                 session_poll(*a.session, &pe);
                 if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
+                else if (rewind) room_rewind(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
                     if (a.chapter && a.session->world.player.win) room_next(a);
                     else room_reset(a);
@@ -1092,6 +1108,7 @@ static void menu_art(RunArgs& a) {
             // M3x D238: R starts the room again. Its state is followed while paused
             // too, or a release behind the menu would swallow the next press.
             bool retry = !a.room_log && room_retry(ev_copy, ev_count, &a.retry_down);
+            bool rewind = room_press(ev_copy, ev_count, PLK_REWIND, &a.rewind_down);   // D287
             // M4e D250: the chapter's fire press, as in run_frames — its
             // state is followed while paused too.
             bool fire = room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
@@ -1106,6 +1123,7 @@ static void menu_art(RunArgs& a) {
                 session_poll(*a.session, &pe);
                 if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
+                else if (rewind) room_rewind(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
                     if (a.chapter && a.session->world.player.win) room_next(a);
                     else room_reset(a);

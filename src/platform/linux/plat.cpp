@@ -160,13 +160,14 @@ void pl_cpu_model(Plat& p, char* out, size_t n) {
     fclose(f);
 }
 
-// By PLK_*: none, Esc, up, down, left, right, h, fire, retry.
-static const u16 k_codes[PLK_RETRY + 1] = {
+// By PLK_*: none, Esc, up, down, left, right, h, fire, retry, rewind.
+static const u16 k_codes[PLK_REWIND + 1] = {
     KEY_RAW_NONE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT,
-    SDL_SCANCODE_RIGHT, SDL_SCANCODE_H, SDL_SCANCODE_SPACE, SDL_SCANCODE_R
+    SDL_SCANCODE_RIGHT, SDL_SCANCODE_H, SDL_SCANCODE_SPACE, SDL_SCANCODE_R,
+    SDL_SCANCODE_BACKSPACE
 };
 
-u16 pl_key_code(u8 plk) { return plk <= PLK_RETRY ? k_codes[plk] : KEY_RAW_NONE; }
+u16 pl_key_code(u8 plk) { return plk <= PLK_REWIND ? k_codes[plk] : KEY_RAW_NONE; }
 
 void pl_key_name(Plat& p, u16 raw, char* out, size_t n) {
     (void)p;

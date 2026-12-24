@@ -338,7 +338,7 @@ static void menu_state_checks() {
 // M4h D261: choosing a key, and the key table itself.
 static void menu_keys_checks() {
     Settings s = settings_default();
-    KeySet k = { { 10, 11, 12, 13, 14, 15 } };
+    KeySet k = { { 10, 11, 12, 13, 14, 15, 16 } };
     const u16 esc = 41;
     MenuState m = opened(true);
     keys(m, s, "dddff");
@@ -359,23 +359,28 @@ static void menu_keys_checks() {
 
     check(keys_lookup(k, 15) == PLK_UP && keys_lookup(k, 30) == PLK_RETRY && keys_lookup(k, 14) == PLK_FIRE &&
           keys_lookup(k, 10) == PLK_NONE && keys_lookup(k, KEY_RAW_NONE) == PLK_NONE, "D261: the lookup");
+    check(keys_lookup(k, 16) == PLK_REWIND, "D287: the rewind key");
     KeySet kept = k;
     keys_bind(&k, KEY_COUNT, 5); keys_bind(&k, KEY_UP, KEY_RAW_NONE); keys_bind(0, KEY_UP, 5);
     keys_bind(&k, KEY_UP, 15);
     check(!std::memcmp(&k, &kept, sizeof k), "D261: no action, no key, no table, the same key");
-    k = { { 0x52, 0x51, 0x4F, 0x50, 5, 0x120 } };
+    k = { { 0x52, 0x51, 0x4F, 0x50, 5, 0x120, 0x2A } };
     char t[KEYS_TEXT];
     keys_format(k, t);
-    check(!std::strcmp(t, "52 51 4F 50 05 120"), "D261: the variable's text");
-    KeySet r = { { 1, 2, 3, 4, 5, 6 } };
+    check(!std::strcmp(t, "52 51 4F 50 05 120 2A"), "D261: the variable's text");
+    KeySet r = { { 1, 2, 3, 4, 5, 6, 7 } };
     check(keys_parse(&r, t, esc) && !std::memcmp(&r, &k, sizeof k), "D261: it reads back");
-    KeySet wide = { { 0xFFF0, 0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4, 0xFFF5 } };
+    KeySet wide = { { 0xFFF0, 0xFFF1, 0xFFF2, 0xFFF3, 0xFFF4, 0xFFF5, 0xFFF6 } };
     keys_format(wide, t);
     check(std::strlen(t) + 1 == KEYS_TEXT && keys_parse(&r, t, esc) && !std::memcmp(&r, &wide, sizeof r), "D261: the widest codes fit");
-    check(keys_parse(&r, "a b c d e f", esc) && r.raw[5] == 15, "D261: small letters and one digit");
+    check(keys_parse(&r, "a b c d e f 10", esc) && r.raw[5] == 15, "D261: small letters and one digit");
+    r = { { 1, 2, 3, 4, 5, 6, 7 } };
+    check(keys_parse(&r, "a b c d e f", esc) && r.raw[0] == 10 && r.raw[KEY_REWIND] == 7, "D287: six codes keep the rewind key");
+    r = { { 1, 2, 3, 4, 5, 6, 7 } };
+    check(keys_parse(&r, "7 2 3 4 5 6", esc) && r.raw[KEY_UP] == 7 && r.raw[KEY_REWIND] == 1, "D287: or give it a free one");
     kept = r;
     bool refused = true;
-    for (const char* bad : { "", " ", "1 2 3 4 5", "1 2 3 4 5 6 7", "1 2 3 4 5 6 ", " 1 2 3 4 5 6", "1  2 3 4 5 6",
+    for (const char* bad : { "", " ", "1 2 3 4 5", "1 2 3 4 5 6 7 8", "1 2 3 4 5 6 6", "1 2 3 4 5 6 ", " 1 2 3 4 5 6", "1  2 3 4 5 6",
                              "1 2 3 4 5 5", "1 2 3 4 5 29", "1 2 3 4 5 FFFF", "1 2 3 4 5 10000", "1 2 3 4 5 x" })
         if (keys_parse(&r, bad, esc) || std::memcmp(&r, &kept, sizeof r)) { refused = false; std::printf("took '%s'\n", bad); }
     check(refused, "D261: anything else is refused");

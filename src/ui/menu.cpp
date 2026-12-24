@@ -33,7 +33,7 @@ static constexpr float kFooterStep = 10.0f;
 static const char* const kItems[MENU_ITEMS] = { "CONTINUE", "LOAD GAME", "NEW GAME", "CONTROLS",
                                                 "SETTINGS", "QUIT GAME", "WORKBENCH" };
 static const char* const kSettings[SET_COUNT] = { "FOG", "POINT LIGHTS", "RESOLUTION", "DISPLAY" };
-static const char* const kKeys[KEY_COUNT] = { "UP", "DOWN", "LEFT", "RIGHT", "FIRE", "RESTART" };
+static const char* const kKeys[KEY_COUNT] = { "UP", "DOWN", "LEFT", "RIGHT", "FIRE", "RESTART", "REWIND" };
 static const char* const kTitles[] = { "MENU", "LOAD GAME", "NEW GAME", "START OVER?", "CONTROLS",
                                        "SETTINGS" };
 
@@ -43,10 +43,10 @@ static u32 text_len(const char* s) {
     return n;
 }
 
-// A page's rows keep the hints below them free: 5 rows are 21 pixels apart, 8 are 12.
-// The highlight's bar is as high as the step allows, 4 or 2 pixels around the text.
-static float row_step(u32 rows) { return rows <= 5u ? 21.0f : rows == 6u ? 17.0f : 12.0f; }
-static float row_pad(u32 rows) { return rows <= 6u ? 4.0f : 2.0f; }
+// A page's rows keep the hints below them free: 5 rows are 21 pixels apart, 8 are 12, 9 are 11.
+// The highlight's bar is as high as the step allows, 4, 2 or 1.5 pixels around the text.
+static float row_step(u32 rows) { return rows <= 5u ? 21.0f : rows == 6u ? 17.0f : rows <= 8u ? 12.0f : 11.0f; }
+static float row_pad(u32 rows) { return rows <= 6u ? 4.0f : rows <= 8u ? 2.0f : 1.5f; }
 
 void menu_init(MenuState* m) {
     if (m) std::memset(m, 0, sizeof *m);

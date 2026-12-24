@@ -106,6 +106,7 @@ void session_load_room(Session& s, const RoomBin& r) {
     s.ev_head = 0;
     s.ev_len = 0;
     s.join_n = 0;
+    keyframe(s.ring, s.world);                        // D287: a rewind reaches the room's start
 }
 
 void session_restart(Session& s, const RoomBin& r) {
@@ -360,6 +361,9 @@ bool session_rewind(Session& s, TickId target) {
     s.fire_spent = s.prev_fire;
     s.prev_dir = s.in.dir;
     s.req_open = 0;
+    // D287: the step and the taps under way belong to the undone future.
+    s.keys.step = s.keys.first = s.keys.ntap = s.keys.fire_tap = 0;
+    s.keys.served = s.keys.held;
     return ok;
 }
 

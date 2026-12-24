@@ -13,8 +13,8 @@ contents at the next handoff; the details live in the linked pages.
 
 - The game is playable from start to end of what exists: Chapters 1 to 4, a 3D hub, a main menu, three saved games,
   changeable keys, full screen. Chapters 1 and 2 are flat, 3 and 4 are in 3D.
-- M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284) and M4o (every tap is a step, gliding, D285 and D286) came after it and have not run there yet. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D287.
+- M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284), M4o (every tap is a step, gliding, D285 and D286) and M4p (Backspace rewinds, D287) came after it and have not run there yet. See [M4 implementation status](m4-implementation.md).
+- No dispatch is running. The next free decision number is D288.
 
 ## Next
 
@@ -26,11 +26,9 @@ Proposed order; none of it is approved yet.
    cd ~/Work/Kitty && VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json build/linux/kitty --windowed --iso --look build/look/l3.lookbin --room tests/rooms/r02_detour.room
    ```
 
-2. **A key for rewind.** `session_rewind` works and is tested, but nothing in `src/app` calls it. Proposed: Backspace,
-   changeable like the other keys. Small enough for the local model.
-3. **Speed of look 4**, the slowest on the Dell ([record](../../raw/reviews/2026-12-24-m4m-on-the-dell.md)).
-4. **Artwork** for the hub and the 3D rooms, which are plain blocks.
-5. **Chapter 5 and the finale.**
+2. **Speed of look 4**, the slowest on the Dell ([record](../../raw/reviews/2026-12-24-m4m-on-the-dell.md)).
+3. **Artwork** for the hub and the 3D rooms, which are plain blocks.
+4. **Chapter 5 and the finale.**
 
 Questions for the owner are in [open questions](open-questions.md).
 
