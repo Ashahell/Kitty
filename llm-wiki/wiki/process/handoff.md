@@ -49,7 +49,9 @@ Questions for the owner are in [open questions](open-questions.md).
 - Briefs, gate scripts and `_dell_commands.md` are in `Docs/Development/dispatch/`. Git ignores `Docs`, so they exist
   only on this machine; the briefs are copied to `raw/dispatch/`, the gate scripts are not.
 - **Local model:** its server must be started again (`scripts/basalt_serve.sh` in Vulkan4AROS). Check which model it
-  serves first: Glimmer was tested there as a replacement for Qwen4, with no switch decided.
+  serves first: `--model basalt/glimmer` takes the place of `basalt/qwen4`,
+  and only when the owner's request names Basalt (owner, 2026-12-24, relayed by the Vulkan4AROS session). Every other
+  dispatch keeps the launcher's default, `nvidia/stepfun-ai/step-5-preview`.
 
 ## Traps
 

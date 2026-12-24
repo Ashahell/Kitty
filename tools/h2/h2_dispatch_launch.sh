@@ -35,6 +35,8 @@
 #   --dry-run does step 1, prints the h2dispatch command, and stops (no key is read).
 # Writes: DIR/ (changes.patch, status.txt, trajectory.txt, h2run.log, ...), as h2dispatch does.
 # Defaults: --ref HEAD, --model nvidia/stepfun-ai/step-5-preview, --secs 10800.
+#   --model basalt/glimmer only when the owner's request names Basalt (owner, 2026-12-24): it takes
+#   the place of basalt/qwen4 there, not of the remote default, until it is proven better.
 set -eu
 K=$(cd "$(dirname "$0")/../.." && pwd)
 H2DISPATCH=${H2DISPATCH:-$HOME/Work/Opencode/tools/h2/h2dispatch.sh}
@@ -120,6 +122,9 @@ case $model in
         BASALT_URL=${BASALT_URL:-http://127.0.0.1:8080}
         curl -sf "$BASALT_URL/health" >/dev/null \
             || die "no Basalt server at $BASALT_URL (start, in a terminal of its own: bash ~/Work/projects/Vulkan4Aros/scripts/basalt_serve.sh LOGFILE)"
+        # Basalt answers under any name, so a server left from another model would do the work unnoticed
+        curl -sf "$BASALT_URL/v1/models" | grep -q "\"${model#basalt/}\"" \
+            || die "the server at $BASALT_URL does not serve ${model#basalt/} (start: BASALT_MODEL=${model#basalt/} bash ~/Work/projects/Vulkan4Aros/scripts/basalt_serve.sh LOGFILE)"
         OPENCODE_CONFIG=${H2_BASALT_CONFIG:-$K/tools/h2/opencode-basalt.json}
         [ -r "$OPENCODE_CONFIG" ] || die "no OpenCode provider config $OPENCODE_CONFIG"
         case $OPENCODE_CONFIG in *[[:space:]]*) die "the config path must have no spaces";; esac
