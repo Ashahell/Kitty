@@ -6,6 +6,8 @@
 
 ## Overview
 
+New here? Read the [handoff](../process/handoff.md) first.
+
 Kitty: Core Awakening is an AROS-only 3D isometric puzzle-platformer, to be built LLM-first on a small custom C++20 engine. As of 2026-10-30 the project is design-only. The local folder `~/Work/Kitty` is not a git repo. The upstream repo (https://github.com/Ashahell/Kitty) holds only `README.md` and an MIT `LICENSE`. The authoritative game design is GDD v2. The engine design document reached revision 5, which was accepted, and its remaining fixes were patched by hand on 2026-10-30. No engine code exists yet.
 
 > **Status: Outdated** (2026-11-13)
