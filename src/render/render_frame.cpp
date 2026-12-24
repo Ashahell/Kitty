@@ -247,21 +247,19 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
     }
 }
 
-// M3o D190: append one UI frame after the scene geometry. The scene's buffer
-// region is uploaded by r_draw; this writes the frame's quads straight into
-// the mapped buffers at s->nv / s->ni and records the two draws (rects
-// through PIPE_UI, then glyphs through PIPE_TEXT) for r_overlay. The logical
-// 320x256 grid (menu.h) maps to clip space directly: NDC x = 2*x/320 - 1,
-// y = 2*y/256 - 1, with y down. That is exactly source(x*w/320, y*h/256)
-// through the viewport, so pixel aspect and resolution cancel out and the
-// menu lands square on every shipped level.
-bool r_append_ui(RendCtx& r, const UiFrame& f) {
+// M3o D190 / M4l D277: append any number of UI quads after the scene geometry,
+// rects first. The scene's buffer region is uploaded by r_draw; this writes the
+// quads straight into the mapped buffers at s->nv / s->ni and records the two
+// draws (rects through PIPE_UI, then glyphs through PIPE_TEXT) for r_overlay.
+// The logical 320x256 grid (menu.h) maps to clip space directly: NDC x =
+// 2*x/320 - 1, y = 2*y/256 - 1, with y down. That is exactly
+// source(x*w/320, y*h/256) through the viewport, so pixel aspect and
+// resolution cancel out and the menu lands square on every shipped level.
+bool r_append_quads(RendCtx& r, const UiQuad* q, u32 nrect, u32 nquad) {
     if (r.skip_frame || !r.uploaded || !r.scene || !r.vmap || !r.imap) return false;
     if (r.ui_ndraw != 0) return false;             // one frame per r_overlay pass
     const RScene* s = r.scene;
-    const u32 nrect = f.nrect;
-    const u32 nquad = f.nquad;
-    if (nquad > UI_QUAD_MAX || nrect > nquad || nquad == 0) return false;
+    if (nquad > r.vcap / 4u || nrect > nquad || nquad == 0) return false;
     const u32 nglyph = nquad - nrect;
     const u32 addv = nquad * 4u;
     const u32 addi = nquad * 6u;
@@ -275,24 +273,24 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
     // Validate every quad before touching the mapped buffers, so a refused
     // frame leaves no partial geometry behind.
     for (u32 k = 0; k < nquad; k++) {
-        const UiQuad& q = f.quads[k];
-        if (!(q.x1 > q.x0) || !(q.y1 > q.y0)) return false;
+        const UiQuad& qd = q[k];
+        if (!(qd.x1 > qd.x0) || !(qd.y1 > qd.y0)) return false;
     }
     for (u32 k = 0; k < nquad; k++) {
-        const UiQuad& q = f.quads[k];
-        float nx0 = 2.0f * q.x0 / (float)UI_W - 1.0f;
-        float nx1 = 2.0f * q.x1 / (float)UI_W - 1.0f;
-        float ny0 = 2.0f * q.y0 / (float)UI_H - 1.0f;
-        float ny1 = 2.0f * q.y1 / (float)UI_H - 1.0f;
+        const UiQuad& qd = q[k];
+        float nx0 = 2.0f * qd.x0 / (float)UI_W - 1.0f;
+        float nx1 = 2.0f * qd.x1 / (float)UI_W - 1.0f;
+        float ny0 = 2.0f * qd.y0 / (float)UI_H - 1.0f;
+        float ny1 = 2.0f * qd.y1 / (float)UI_H - 1.0f;
         float ux[4] = { nx0, nx1, nx1, nx0 };
         float uy[4] = { ny0, ny0, ny1, ny1 };
-        float uu[4] = { q.u0, q.u1, q.u1, q.u0 };
-        float uv[4] = { q.v0, q.v0, q.v1, q.v1 };
+        float uu[4] = { qd.u0, qd.u1, qd.u1, qd.u0 };
+        float uv[4] = { qd.v0, qd.v0, qd.v1, qd.v1 };
         for (u32 c = 0; c < 4u; c++) {
             RVert& w = r.vmap[v0 + k * 4u + c];
             w.p[0] = ux[c]; w.p[1] = uy[c]; w.p[2] = 0.0f;
             w.q[0] = ux[c]; w.q[1] = uy[c]; w.q[2] = 0.0f;
-            w.c[0] = q.pal; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
+            w.c[0] = qd.pal; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
             w.uv[0] = uu[c]; w.uv[1] = uv[c];
         }
         u16* ix = r.imap + i0 + k * 6u;
@@ -317,6 +315,14 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
         d.alpha = 1.0f;
     }
     return true;
+}
+
+// M3o D190: append one UI frame after the scene geometry. M4l D277: the quads
+// go through r_append_quads; a frame over UI_QUAD_MAX is refused, the rest as
+// before.
+bool r_append_ui(RendCtx& r, const UiFrame& f) {
+    if (f.nquad > UI_QUAD_MAX) return false;
+    return r_append_quads(r, f.quads, f.nrect, f.nquad);
 }
 
 // M3r D207: draw the uploaded splash over the whole render target. It goes

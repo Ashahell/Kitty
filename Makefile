@@ -12,7 +12,7 @@ INC_SIM := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/plat
 INC_SESSION := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  $(INC_SIM) -Isrc/session
 INC_DISK := -Isrc/window  -Isrc/include -Isrc/platform/rt -Isrc/disk -Isrc/sim -Isrc/render -Isrc/ui
 INC_LINUX := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux
-INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview -Isrc/roomiso
+INC_APP := -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview -Isrc/roomiso -Isrc/roomart
 # M3w (D233): the roomview module — pure like the UI module: it reads the
 # World and fills a UiFrame; no platform object, no Vulkan. Its include path
 # carries the sim types (src/include) and the menu frame (src/ui).
@@ -20,6 +20,9 @@ INC_ROOMVIEW := -Isrc/include -Isrc/ui
 # M4j (D271): the roomiso module — pure like roomview: it reads the World and
 # fills the caller's vertex and index arrays. The same include paths.
 INC_ROOMISO := -Isrc/include -Isrc/ui
+# M4l (D275): the roomart module — pure like roomview: it reads the World and
+# fills the caller's rect array; room_layout comes from roomview.
+INC_ROOMART := -Isrc/include -Isrc/ui -Isrc/roomview
 INC_TEST := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/platform/rt -Isrc/platform/linux -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/session
 LIBS := -lvulkan -lSDL2 -lm
 
@@ -55,7 +58,7 @@ INC_AROS := -Isrc/window  -Itools  -Isrc/ui  -Isrc/disk  -Isrc/include -Isrc/pla
 # vulkan.library at startup and defines VulkanBase itself, taking the engine's
 # own open and the D37 loader-failure path with it.
 INC_WSI_AROS := -Isrc/include -D__INLINE_VULKAN_STACKCALL__
-INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview -Isrc/roomiso
+INC_APP_AROS := -Isrc/include -Isrc/platform/rt -Isrc/platform/aros -Isrc/app -Isrc/render -Isrc/audio -Isrc/guru -Isrc/benchmark -Isrc/disk -Isrc/ui -Isrc/window -Isrc/session -Itools -Isrc/roomview -Isrc/roomiso -Isrc/roomart
 
 TOOLS := build/tools/kitty-lint build/tools/kitty-shaders build/tools/kitty-cc build/tools/kitty-solve build/tools/kitty-hash build/tools/kitty-look build/tools/kitty-pal
 # M3s (D212): the skin packer joins the tools (additive; the rule below links
@@ -72,6 +75,8 @@ TESTS := build/tests/t-modplay build/tests/t-vkresult build/tests/t-tier build/t
 TESTS += build/tests/t-roomview
 # M4j (D271): the roomiso test joins the suite list the same way.
 TESTS += build/tests/t-roomiso
+# M4l (D275): the roomart test joins the suite list the same way.
+TESTS += build/tests/t-roomart
 # M3r (D209): the splash test joins the suite list (additive; the test target's
 # loop below carries it the same way).
 TESTS += build/tests/t-splash
@@ -87,6 +92,9 @@ LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin b
              build/look/l4c1.lookbin build/look/l4c2.lookbin build/look/l4c3.lookbin
 # M3h (D156): the compiled palettes (data/pal/*.kpal -> build/pal/*.palbin).
 PAL_BINS := build/pal/m0.palbin
+# M4l (D275): the flat rooms of chapters 1 and 2 read the era palettes at run
+# time (build/pal/ch1.palbin, build/pal/ch2.palbin).
+PAL_BINS += build/pal/ch1.palbin build/pal/ch2.palbin
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
@@ -206,6 +214,11 @@ build/linux/obj/roomiso/%.o: src/roomiso/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMISO) -fwrapv -MMD -MP -c $< -o $@
 
+# M4l (D275): the roomart module — same deterministic-core flags as roomview.
+build/linux/obj/roomart/%.o: src/roomart/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMART) -fwrapv -MMD -MP -c $< -o $@
+
 # M4d: the Window module (pie menu, FORK/JOIN verbs). Pure layout work.
 build/linux/obj/window/%.o: src/window/%.cpp
 	@mkdir -p $(dir $@)
@@ -306,6 +319,11 @@ build/linux-debug/obj/roomview/%.o: src/roomview/%.cpp
 build/linux-debug/obj/roomiso/%.o: src/roomiso/%.cpp
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_ROOMISO) -fwrapv -MMD -MP -c $< -o $@
+
+# M4l (D275): the roomart module, linux-debug variant.
+build/linux-debug/obj/roomart/%.o: src/roomart/%.cpp
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(DEBUG_FLAGS) $(INC_ROOMART) -fwrapv -MMD -MP -c $< -o $@
 
 # M4d: the Window module, linux-debug variant.
 build/linux-debug/obj/window/%.o: src/window/%.cpp
@@ -456,6 +474,12 @@ build/aros/obj/roomiso/%.o: src/roomiso/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_ROOMISO) -fwrapv -MMD -MP -c $< -o $@
 
+# M4l (D275): the roomart module, AROS variant — pure, so it cross-compiles
+# unchanged (the same flags the roomview module rides).
+build/aros/obj/roomart/%.o: src/roomart/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(INC_ROOMART) -fwrapv -MMD -MP -c $< -o $@
+
 # M4d: the Window module, AROS variant.
 build/aros/obj/window/%.o: src/window/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
@@ -555,6 +579,11 @@ build/aros-debug/obj/roomview/%.o: src/roomview/%.cpp | aros-precheck
 build/aros-debug/obj/roomiso/%.o: src/roomiso/%.cpp | aros-precheck
 	@mkdir -p $(dir $@)
 	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_ROOMISO) -fwrapv -MMD -MP -c $< -o $@
+
+# M4l (D275): the roomart module, AROS debug variant.
+build/aros-debug/obj/roomart/%.o: src/roomart/%.cpp | aros-precheck
+	@mkdir -p $(dir $@)
+	$(AROS_CXX) $(AROS_CXX_FLAGS) $(AROS_CXX_DEBUG) $(INC_ROOMART) -fwrapv -MMD -MP -c $< -o $@
 
 # M4d: the Window module, aros-debug variant.
 build/aros-debug/obj/window/%.o: src/window/%.cpp | aros-precheck
@@ -757,6 +786,25 @@ build/tests/t-roomiso: build/tests/t-roomiso.o build/tests/obj/roomiso.o \
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
+# M4l (D275): the roomart test links the roomart module beside what t-roomiso
+# links, and roomview.o for room_layout — no platform object, no Vulkan: the
+# roomart module is pure (the t-roomiso link line's shape).
+build/tests/obj/roomart.o: src/roomart/roomart.cpp src/roomart/roomart.h src/roomart/sprites.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMART) -fwrapv -c $< -o $@
+
+build/tests/t-roomart.o: tests/t-roomart.cpp src/roomart/roomart.h src/roomart/sprites.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -Isrc/roomart -Isrc/roomview -c $< -o $@
+
+build/tests/t-roomart: build/tests/t-roomart.o build/tests/obj/roomart.o \
+                        build/tests/obj/roomview.o \
+                        build/tests/obj/session.o build/tests/obj/sim.o \
+                        build/tests/obj/snapshot.o build/tests/obj/input.o \
+                        build/tests/obj/level.o build/tools/obj/room_parse.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+
 # M3y (D241): the fuzz test links the roomview module (the bound and the
 # frame) beside the session objects it plays — the t-roomview link line's
 # shape: no platform object, no Vulkan.
@@ -778,7 +826,7 @@ build/tests/t-fuzz: build/tests/t-fuzz.o build/tests/obj/roomview.o \
 TEST_HDRS := $(wildcard src/*/*.h src/platform/*/*.h tools/*.h)
 $(addsuffix .o,$(TESTS)) build/tests/obj/sim.o build/tests/obj/snapshot.o \
 build/tests/obj/input.o build/tests/obj/level.o build/tests/obj/session.o \
-build/tests/obj/roomview.o build/tests/obj/roomiso.o: $(TEST_HDRS)
+build/tests/obj/roomview.o build/tests/obj/roomiso.o build/tests/obj/roomart.o: $(TEST_HDRS)
 
 # M3r (D209): the splash test links splash.o — no platform object, no Vulkan:
 # the .ksplash decoder is pure data.
@@ -968,7 +1016,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview t-roomiso t-fuzz; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview t-roomiso t-roomart t-fuzz; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1676,6 +1724,21 @@ test-ubsan:
 	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \
 	    -o build/tests-ubsan/t-roomiso \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
+	# M4l (D275): the roomart module and its test under UBSan — pure, so they
+	# link with no platform object and no Vulkan (the roomview, session, level
+	# and parser objects the blocks above already built).
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_ROOMART) -c src/roomart/roomart.cpp \
+	    -o build/tests-ubsan/obj/roomart.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
+	    -Isrc/roomart -Isrc/roomview -c tests/t-roomart.cpp -o build/tests-ubsan/t-roomart.o
+	g++ build/tests-ubsan/t-roomart.o build/tests-ubsan/obj/roomart.o \
+	    build/tests-ubsan/obj/roomview.o \
+	    build/tests-ubsan/obj/session.o build/tests-ubsan/obj/sim.o \
+	    build/tests-ubsan/obj/snapshot.o build/tests-ubsan/obj/input.o \
+	    build/tests-ubsan/obj/level.o build/tests-ubsan/obj/room_parse.o \
+	    -o build/tests-ubsan/t-roomart \
+	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	# M3y (D241): the fuzz test under UBSan — the session, roomview and parser
 	# objects the blocks above already built (the t-roomview block's shape).
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -fwrapv -Itools $(INC_TEST) \
@@ -1700,6 +1763,7 @@ test-ubsan:
 	build/tests-ubsan/t-palcheck
 	build/tests-ubsan/t-roomview
 	build/tests-ubsan/t-roomiso
+	build/tests-ubsan/t-roomart
 	build/tests-ubsan/t-fuzz --plays 60
 
 -include $(LINUX_OBJ:.o=.d) $(DEBUG_OBJ:.o=.d) $(ARO_OBJ:.o=.d) $(ARO_DEBUG_OBJ:.o=.d)

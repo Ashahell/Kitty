@@ -1838,6 +1838,19 @@ void r_set_scene(RendCtx& r, const RScene* s) { r.scene = s; }
 void r_set_plant_bad_copy(RendCtx& r, bool on) { r.plant_bad_copy = on; }
 void r_set_plant_bad_present(RendCtx& r, bool on) { r.plant_bad_present = on; }
 void r_set_pal_shift(RendCtx& r, u32 n) { r.pal_shift = n; }
+// M4l D277: the era's colours for the flat rooms: entries 16..23 take the
+// first eight of p, 24..31 the System's own (p's entries 24..31); entries
+// 0..15 stay. update_ubo copies r.pal to the shader every frame, so the
+// next frame shows them.
+void r_set_era(RendCtx& r, const LookPalette& p) {
+    for (u32 i = 16; i < 32; i++) {
+        const u8* c = p.rgb[i < 24 ? i - 16 : i];
+        r.pal[i][0] = (float)c[0] / 255.0f;
+        r.pal[i][1] = (float)c[1] / 255.0f;
+        r.pal[i][2] = (float)c[2] / 255.0f;
+        r.pal[i][3] = 1.0f;
+    }
+}
 
 // M3i D163: the key-off plant. FS_lit multiplies its key term by
 // (1 - pc.params.y), and draw_one passes pc.params.y = 1 only when this is set

@@ -1384,3 +1384,9 @@
 ## [2026-12-24] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-24-main-push-f2a4356.md
+
+## [2026-12-24] ingest | M4 implementation status
+- Disposition: Update
+- Raw: raw/dispatch/2026-12-24-m4l-art-prompt.md
+- Raw: raw/reviews/2026-12-24-m4l-art-run-review-and-commit.md
+- Raw: raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md

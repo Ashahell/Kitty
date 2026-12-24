@@ -253,7 +253,13 @@ void rv_splash_binding(RendCtx&, VkImageView);
 // Requires r_draw's upload for this frame; returns false (appending nothing)
 // before that, without a scene, or if the frame would exceed the buffers.
 struct UiFrame;
+struct UiQuad;
 bool r_append_ui(RendCtx&, const UiFrame&);
+// M4l D277: the same for any number of quads, rects first. r_append_ui is this with a UiFrame.
+bool r_append_quads(RendCtx&, const UiQuad* q, u32 nrect, u32 nquad);
+// M4l D277: the era's colours for the flat rooms, from the next frame on: entries 16..23 are the
+// first eight of p, 24..31 the System's own. Entries 0..15 stay.
+void r_set_era(RendCtx&, const LookPalette& p);
 void r_set_spv_dir(const char*);
 void r_shutdown(RendCtx&);
 void r_recreate_swapchain(RendCtx&);

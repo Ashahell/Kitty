@@ -1,7 +1,7 @@
 # M4 implementation status
 
-> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23; M4f run, review and commit, 2026-12-23; Full screen and main menu, 2026-12-23; M4i dispatch prompt, 2026-12-23; M4i run, finish and commit, 2026-12-23; M4j dispatch prompt, 2026-12-23; M4j run, review and commit, 2026-12-23; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23; M4k dispatch prompt, 2026-12-23; M4k run, review and commit, 2026-12-24
-> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md); [M4f run, review and commit](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md); [Full screen and main menu](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md); [M4i dispatch prompt](../../raw/dispatch/2026-12-23-m4i-hub-prompt.md); [M4i run, finish and commit](../../raw/reviews/2026-12-23-m4i-hub-run-finish-and-commit.md); [M4j dispatch prompt](../../raw/dispatch/2026-12-23-m4j-iso-prompt.md); [M4j run, review and commit](../../raw/reviews/2026-12-23-m4j-iso-run-review-and-commit.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md); [M4k dispatch prompt](../../raw/dispatch/2026-12-23-m4k-era-prompt.md); [M4k run, review and commit](../../raw/reviews/2026-12-24-m4k-era-run-review-and-commit.md)
+> Sources: GDD v3 milestone table, 2026-10-31; GDD v2 verb table, 2026-10-28; the Fork/Join decision, 2026-12-13; M4a dispatch prompt, 2026-12-14; the *Marchers* check, 2026-12-14; M4a run, 2026-12-14; M4b Dell run, 2026-12-14; M3b second run and M4b review, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Review of ba77aa2, 2026-12-20; Gate-verb rule removed, 2026-12-20; M3u dispatch prompt, 2026-12-22; M3v run, review and commit, 2026-12-23; M3y dispatch prompt, 2026-12-23; M4e dispatch prompt and review, 2026-12-23; M4f dispatch prompt, 2026-12-23; M4f run, review and commit, 2026-12-23; Full screen and main menu, 2026-12-23; M4i dispatch prompt, 2026-12-23; M4i run, finish and commit, 2026-12-23; M4j dispatch prompt, 2026-12-23; M4j run, review and commit, 2026-12-23; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23; M4k dispatch prompt, 2026-12-23; M4k run, review and commit, 2026-12-24; M4l dispatch prompt, 2026-12-24; M4l run, review and commit, 2026-12-24; M4i to M4l on the Dell, 2026-12-24
+> Raw: [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [M4a dispatch prompt](../../raw/dispatch/2026-12-14-m4a-fork-join-prompt.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4b Dell run](../../raw/process/2026-12-14-m4b-dell-run.md); [M3b second run, M4b review](../../raw/reviews/2026-12-14-m3b-second-run-and-m4b-review.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [M4c on the Dell](../../raw/reviews/2026-12-15-m4c-gates-on-the-dell.md); [Review of ba77aa2](../../raw/reviews/2026-12-20-opencode-ba77aa2-review-and-fixes.md); [Gate-verb rule removed](../../raw/project/2026-12-20-m5-gate-verb-rule-removed.md); [M3u dispatch](../../raw/dispatch/2026-12-22-m3u-lock-pedestals-prompt.md); [M3v run, review and commit](../../raw/reviews/2026-12-23-m3v-clone-locks-run-review-and-commit.md); [M3y dispatch prompt](../../raw/dispatch/2026-12-23-m3y-random-play-prompt.md); [M4e dispatch prompt](../../raw/dispatch/2026-12-23-m4e-chapter-play-prompt.md); [M4e review](../../raw/reviews/2026-12-23-m4e-chapter-play-run-review-and-commit.md); [M4f dispatch prompt](../../raw/dispatch/2026-12-23-m4f-progress-prompt.md); [M4f run, review and commit](../../raw/reviews/2026-12-23-m4f-progress-run-review-and-commit.md); [Full screen and main menu](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md); [M4i dispatch prompt](../../raw/dispatch/2026-12-23-m4i-hub-prompt.md); [M4i run, finish and commit](../../raw/reviews/2026-12-23-m4i-hub-run-finish-and-commit.md); [M4j dispatch prompt](../../raw/dispatch/2026-12-23-m4j-iso-prompt.md); [M4j run, review and commit](../../raw/reviews/2026-12-23-m4j-iso-run-review-and-commit.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md); [M4k dispatch prompt](../../raw/dispatch/2026-12-23-m4k-era-prompt.md); [M4k run, review and commit](../../raw/reviews/2026-12-24-m4k-era-run-review-and-commit.md); [M4l dispatch prompt](../../raw/dispatch/2026-12-24-m4l-art-prompt.md); [M4l run, review and commit](../../raw/reviews/2026-12-24-m4l-art-run-review-and-commit.md); [M4i to M4l on the Dell](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)
 > Updated: 2026-12-24
 
 ## Overview
@@ -275,8 +275,8 @@ session ([record](../../raw/reviews/2026-12-23-m4i-hub-run-finish-and-commit.md)
 - **D266:** a start without options plays the game: chapter 1 for a new player, the hub with saved progress.
   A chapter's end leads back to the hub.
 - **D267:** the menu's WORKBENCH row leads from a room to the hub.
-- **Open:** not run on AROS yet; the hub is still coloured squares; one graphics level for every chapter; no
-  joystick play.
+- **On the Dell (2026-12-24):** plain start, hub, chapters and WORKBENCH row all work ([record](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)).
+- **Open:** the hub is still coloured squares; no joystick play.
 
 ## M4j — the rooms in isometric 3D (landed 2026-12-23)
 
@@ -287,21 +287,35 @@ the model wrote it ([review](../../raw/reviews/2026-12-23-m4j-iso-run-review-and
   stays fixed; the room is scaled and moved to fit it. Front walls are low, so they do not hide the puzzle.
 - **D270:** shown only with `--iso`; without it nothing changes.
 - **D271:** its test, `t-roomiso`.
-- **Checked:** all 10 gates; 4846 frames equal to the prototype's; five broken modules caught. Not run on AROS yet.
+- **Checked:** all 10 gates; 4846 frames equal to the prototype's; five broken modules caught. Works on the Dell ([record](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)).
 - **D272, the owner's decision (2026-12-23):** 3D comes with the timeline: flat rooms in Chapters 1 and 2,
   isometric 3D from Chapter 3 ([decision](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md)). The game does this since
-  M4k; the flat view has no artwork yet. `--iso` stays for testing.
+  M4k; the flat view has artwork since M4l. `--iso` stays for testing.
 - **Still open:** how the arrow keys should feel in 3D, and whether the hub follows the same rule.
 
 ## M4k — look and view follow the chapter (landed 2026-12-24)
 
 Sent to `basalt/qwen4` at `b4a8088` ([prompt](../../raw/dispatch/2026-12-23-m4k-era-prompt.md)); landed
-with one comment corrected ([review](../../raw/reviews/2026-12-24-m4k-era-run-review-and-commit.md)). Not run on AROS yet; a package needs `build/look`.
+with one comment corrected ([review](../../raw/reviews/2026-12-24-m4k-era-run-review-and-commit.md)). Works on the Dell ([record](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)); a package needs `build/look`.
 
 - **D273:** `r_relook` changes the look of a running renderer between two frames; window and swapchain stay.
 - **D274:** in the game, chapter n has look n, and rooms are 3D from chapter 3 on (D272). The hub has the look of
   the last chapter finished and stays flat for now. `--look` and `--iso` still force theirs.
-- **Later:** the era palettes, with the flat view's artwork.
+- **Later:** the era palettes, with the flat view's artwork (done for Chapters 1 and 2 in M4l).
+
+## M4l — artwork for the flat rooms (landed 2026-12-24)
+
+Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-art-prompt.md)); landed as the model wrote it
+([review](../../raw/reviews/2026-12-24-m4l-art-run-review-and-commit.md)).
+
+- **D275, D276:** a pure module, `src/roomart`, draws a flat room with shapes in the era's colours.
+- **D277:** `r_append_quads` takes any number of quads; `r_set_era` puts the era's colours in slots 16 to 31, so
+  the built-in 0 to 15 keep their meaning.
+- **D278:** the game uses it for the flat rooms of Chapters 1 and 2.
+- **On the Dell** (drawn by the processor, [record](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)): Chapter 1 runs at 33.7 fps, a 3D room at 39.8 in look 3 and
+  21.4 in look 4; a change of look takes 10 to 29 ms.
+- **Open:** looks 2 and 3 fill only two thirds of a 768-line screen, because they scale in whole steps; the hub's
+  artwork; era colours for Chapter 3 on; a proper Kitty in 3D.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

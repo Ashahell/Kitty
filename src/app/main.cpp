@@ -20,6 +20,7 @@
 #include "hub_parse.h"
 #include "roomview.h"
 #include "roomiso.h"
+#include "roomart.h"
 #include "save.h"
 
 #define LOGF(p_, ...) do { char logf_line_[512]; rt_fmt(logf_line_, sizeof logf_line_, __VA_ARGS__); pl_log((p_), logf_line_); } while (0)
@@ -331,6 +332,9 @@ static u8 g_splash_rgba[640 * 512 * 4];
 // static_assert pins.
 static IsoVert g_iso_v[12000];
 static u16 g_iso_i[36000];
+// M4l D278: the flat rooms' rects, with room for the requester or the hint's
+// quads behind them (r_append_quads draws rects first).
+static UiQuad g_art_q[ART_QUADS_MAX + UI_QUAD_MAX];
 static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape");
 
 struct RunArgs {
@@ -369,6 +373,7 @@ struct RunArgs {
     IsoScene* iso;          // M4j D270: the 3D room's scene; iso_on says when it is drawn
     bool iso_on;            // M4k D274: the room is drawn in 3D now
     bool iso_force, look_fixed;   // M4k D274: --iso and --look
+    u32 flat_era;                 // M4l D278: the flat rooms' era artwork (0 without)
     // M3x D238: R starts the room again.
     RoomBin* room_bin;      // the engine's compiled room (R reloads it)
     RoomSource* room_src;   // M4e D250: the engine's parsed room (chapter_room's name)
@@ -417,7 +422,7 @@ static void hint_start(RunArgs& a) {
 // instead of the real World; the Session and its World are never written.
 static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        bool hint, bool art, const RunArgs* hub, IsoScene* is) {
+                        bool hint, bool art, const RunArgs* hub, IsoScene* is, u32 era) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
     // M4j D270: ghost_update and the view move up — --iso reads the view's
     // World before r_begin, and the scene's geometry is filled before the
@@ -454,6 +459,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     if (back) r_splash_draw(r);
     r_splash_want(r, false);
     UiFrame uf;
+    ArtFrame af = { g_art_q, ART_QUADS_MAX, 0 };   // M4l D278: the flat room's rects
     if (menu && menu->open && set) {
         menu_frame(*menu, *set, &uf);
         r_append_ui(r, uf);
@@ -476,6 +482,15 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         else if (hint) hint_frame(&uf);
         if (uf.nquad) r_append_ui(r, uf);
+    } else if (era && art_room(view, w, h, era, session_recording(sess), &af)) {
+        // M4l D278: the flat room with artwork — its rects first, then the
+        // requester or the hint exactly as the other branches add them.
+        uf.nrect = 0;
+        uf.nquad = 0;
+        if (sess.req_open) requester_frame(sess.req_sel, &uf);
+        else if (hint) hint_frame(&uf);
+        std::memcpy(g_art_q + af.n, uf.quads, uf.nquad * sizeof(UiQuad));
+        r_append_quads(r, af.q, af.n + uf.nrect, af.n + uf.nquad);
     } else if (room_frame(view, w, h, session_recording(sess), &uf)) {
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         else if (hint) hint_frame(&uf);
@@ -491,7 +506,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
     render_room(*a.r, *a.scene, *a.session, *a.ghost, a.room_w, a.room_h, tick, a.menu, a.set,
-                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0);
+                a.hint != 0, a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -1222,6 +1237,28 @@ struct LookLoad { LookProfile p; RenderLook lk; };
     return true;
 }
 
+// M4l D278: the flat rooms' era artwork. Chapter n (1 or 2) draws its flat
+// rooms in the era's colours: r_set_era fills the renderer's 16..23 with the
+// palette's first eight entries and 24..31 with the System's own. era 0 (the
+// hub, the 3D chapters) keeps the plain rooms; a palette that cannot be read
+// is logged and the room stays the plain one.
+static void flat_art(RunArgs& a, u32 era) {
+    if (a.flat_era == era) return;
+    a.flat_era = 0;
+    if (era == 0) return;
+    char path[32];
+    rt_fmt(path, sizeof path, "build/pal/ch%u.palbin", era);
+    Buf buf;
+    LookPalette p;
+    if (!pl_read_file(*a.plat, path, &buf) ||
+        !pal_decode((const u8*)buf.data, (u32)buf.n, &p)) {
+        LOGF(*a.plat, "palette_refused path=%s", path);
+        return;
+    }
+    r_set_era(*a.r, p);
+    a.flat_era = era;
+}
+
 // M4k D274: the look and the view of the story's time. Chapter n has look n, and 3D rooms
 // from chapter 3 on (D272); the hub has the look of the last chapter finished, and stays
 // flat. Only the game does this. A profile that cannot be read leaves the look as it is.
@@ -1232,6 +1269,7 @@ static void game_era(RunArgs& a) {
     else n = (u32)(a.chapter - a.chaps) + 1;
     a.iso_on = !a.in_hub && (a.iso_force || n >= 3);
     u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
+    flat_art(a, a.in_hub || a.iso_on ? 0u : n);   // M4l D278: the flat rooms' era
     if (a.look_fixed || level == a.menu_level) return;
     a.menu_level = level;
     a.art_tried = false; a.art = false;   // the menu reads its picture again
@@ -1716,6 +1754,7 @@ struct EngineState {
     ra.iso = &iso_scene;   // M4j D270: the iso room's scene; M4k D274: always, iso_on says when
     ra.iso_on = ra.iso_force = o.iso;   // M4k D274: --iso forces the 3D rooms
     ra.look_fixed = o.look != 0;        // M4k D274: --look keeps the startup profile
+    ra.flat_era = 0;                    // M4l D278: the flat rooms' era; game_era sets it
     ra.room_bin = &es->srb;   // M3x D238: R reloads the engine's compiled room
     ra.room_src = &es->ssrc;  // M4e D250: chapter_room's name comes from it
     ra.hub = &hub_state;
