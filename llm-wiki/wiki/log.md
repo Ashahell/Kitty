@@ -1394,3 +1394,12 @@
 ## [2026-12-24] ingest | Wiki branch practice
 - Disposition: Update
 - Raw: raw/process/2026-12-24-main-push-b2b7db6.md
+
+## [2026-12-24] ingest | opencode dispatch lessons
+- Disposition: Update
+- Raw: raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md
+- Updated: Open owner questions
+- Updated: Kitty: Core Awakening — project overview
+- Updated: Renderer
+- Updated: Saves and settings
+- Updated: Verification and CI plan

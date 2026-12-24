@@ -1,8 +1,8 @@
 # Renderer
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Engine design delta proposal, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10
-> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md)
-> Updated: 2026-12-13
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Engine design rev 5, 2026-10-30; Engine design sources rev 5, 2026-10-30; Engine design rev 2 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Engine design delta proposal, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; Basalt rounds and state after M4l, 2026-12-24; M4i to M4l on the Dell, 2026-12-24
+> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [Art bible v2](../../raw/game-design/2026-10-31-art-bible-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 2 critique](../../raw/reviews/2026-10-29-engine-design-rev2-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [Basalt rounds and state after M4l](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md); [M4i to M4l on the Dell](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md)
+> Updated: 2026-12-24
 
 ## Overview
 
@@ -47,6 +47,18 @@ Why it matters: the loader comment (`vk_aros_loader.c:419`–`:421`) records tha
   - Art bible v2 E3 proposes pipeline sets per look level, created at startup or chapter load, never inside a room.
 - Per frame: acquire (fence-synced) → record → submit → present, with a 2-image swapchain and 1 frame in flight. The present mode defaults to IMMEDIATE, to avoid the FIFO/WaitTOF trap.
 - Tier self-test: render a 64×64 test scene and compare against a tolerance. The Q13 default is per-channel ±4/255 plus coverage-mask equality.
+
+### Since M4 (2026-12-24)
+
+- **Scaling:** `look_blit_rect` gives nearest-scaled looks (1 to 3) the largest whole factor and fits look 4. On
+  1366x768, look 1 fills the height; looks 2 and 3 show 640x512 once, two thirds of it.
+- **Changing look while running:** `r_relook` (D273) took 10 to 29 ms on the Dell.
+- **Palette slots:** 0 to 15 are the built-in colours, for the menu, the hub and 3D rooms. `r_set_era` (D277) puts
+  the era's colours in 16 to 31, for the flat rooms.
+- **Quads:** `r_append_quads` (D277) takes any number; a `UiFrame` goes through it.
+
+Sources: [state record](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md), [Dell run](../../raw/reviews/2026-12-24-m4i-to-m4l-on-the-dell.md),
+[M4 status](../process/m4-implementation.md).
 
 ## Golden images and proofs
 

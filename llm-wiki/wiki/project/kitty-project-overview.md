@@ -1,8 +1,8 @@
 # Kitty: Core Awakening — project overview
 
-> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30; Engine licence decision, 2026-12-20
-> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md)
-> Updated: 2026-12-20
+> Sources: M2 AROS dispatch prompt, 2026-12-09; M2a committed, 2026-12-10; AGENTS.md, 2026-11-13; Kitty project AGENTS.md, 2026-10-30; GDD v2, 2026-10-28; Engine design rev 5, 2026-10-30; Engine design rev 5 critique, 2026-10-30; Engine licence decision, 2026-12-20; Basalt rounds and state after M4l, 2026-12-24
+> Raw: [M2 AROS prompt](../../raw/dispatch/2026-12-09-m2-aros-prompt.md); [M2a committed](../../raw/reviews/2026-12-10-m2a-commit.md); [AGENTS.md, 2026-11-13](../../raw/project/2026-11-13-agents-md.md); [AGENTS.md](../../raw/project/2026-10-30-agents-md.md); [GDD v2](../../raw/game-design/2026-10-28-gdd-v2.md); [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 critique](../../raw/reviews/2026-10-30-engine-design-rev5-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [the Fork/Join decision](../../raw/project/2026-12-13-fork-join-decision.md); [Engine licence decision](../../raw/project/2026-12-20-engine-licence-mit-decision.md); [Basalt rounds and state after M4l](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md)
+> Updated: 2026-12-24
 
 ## Overview
 
@@ -18,6 +18,12 @@ The repo is now `~/Work/Kitty` itself (no `repo/` subdirectory); dispatch prompt
 
 > **Status: Outdated** (2026-12-10)
 > M2a is committed (`7446904`, corpus restamped in `dadf22d`, all 9 gates PASS). The prompt pins `dadf22d`; M2b (the guest run) waits on the owner's boot grant (M2a committed, 2026-12-10).
+
+> **Status: Outdated** (2026-12-24)
+> The game is playable from start to end of what exists: 21 rooms in Chapters 1 to 4, a hub, a main menu, three saved
+> games, on Linux and on AROS (`b2b7db6`). `src` holds 15415 lines against the 23k cap. The chapters differ in look,
+> and rooms are 3D from Chapter 3 ([record](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md)). See
+> [M4 implementation status](../process/m4-implementation.md) and [open questions](../process/open-questions.md).
 
 ## Platform and toolchain stance
 

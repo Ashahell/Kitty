@@ -1,8 +1,8 @@
 # Saves and settings
 
-> Sources: Engine design rev 5, 2026-10-30; M3a Harness2 run and commit, 2026-12-10; M3b host prompt, 2026-12-10; Engine design sources rev 5, 2026-10-30; Engine design rev 3 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Owner settings-menu decision, 2026-12-18
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [M3a run](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md)
-> Updated: 2026-12-18
+> Sources: Engine design rev 5, 2026-10-30; M3a Harness2 run and commit, 2026-12-10; M3b host prompt, 2026-12-10; Engine design sources rev 5, 2026-10-30; Engine design rev 3 critique, 2026-10-29; Vulkan4Aros source checks, 2026-10-30; Owner settings-menu decision, 2026-12-18; Basalt rounds and state after M4l, 2026-12-24; Full screen and main menu, 2026-12-23
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Sources rev 5](../../raw/engine-design/2026-10-30-engine-design-sources-rev5.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [VK source checks](../../raw/platform/2026-10-30-vulkan4aros-source-checks.md); [M3a run](../../raw/reviews/2026-12-10-m3a-harness2-run-committed.md); [M3b host prompt](../../raw/dispatch/2026-12-10-m3b-host-prompt.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [Basalt rounds and state after M4l](../../raw/process/2026-12-24-basalt-rounds-and-state-after-m4l.md); [Full screen and main menu](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md)
+> Updated: 2026-12-24
 
 ## Overview
 
@@ -35,6 +35,15 @@ reduced). A setting only lowers the current look's profile, never raises it. Set
 `ENV:`/`ENVARC:` variables, and "the game UI should also allow the user to change settings, from a
 menu": an in-game settings menu edits the same variables, with the simulation paused while it is
 open. M3n builds `settings_load` and the three settings; M3o the font, UI text and the menu.
+
+## As the game has it (M4f to M4h, 2026-12-23)
+
+- **Three saved games** (D262): `Saves/Kitty`, `Saves/Kitty2`, `Saves/Kitty3`, each with the two-slot save above;
+  `Saves/current` names the one played last. Saving is automatic, and a damaged save does not load.
+- **Settings:** `Kitty/Fog`, `Kitty/PointLights`, `Kitty/Resolution`, `Kitty/Display` (full screen is the default,
+  D255) and `Kitty/Keys` (six keys as raw codes, D261).
+- **Open:** on Linux, changed keys and settings last until the game quits. On AROS, a damaged save and saving to the
+  hard disk are untested. See [the record](../../raw/reviews/2026-12-23-m4g-m4h-full-screen-and-main-menu.md).
 
 ## See Also
 
