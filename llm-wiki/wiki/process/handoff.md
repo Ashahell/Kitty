@@ -49,14 +49,14 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 11. **M5p, Frederick's scales and Kathy's hair (D322, [record](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md)):** built and tested, on `main` since `21722c3`.
     The small Kathy stays blond though her large pictures are orange (owner's choice); don't "fix" it.
 12. **M5q, a harder room 2, new rooms 7 and 8, a new font, multiple Cores (D323 to D333, [record](../../raw/reviews/2026-12-25-m5q-room-2-font-and-cores.md)):** built and
-    tested, not pushed yet. The story speaks of multiple Cores, not five; the modules are five.
+    tested, on `main` since `865b978`. The story speaks of multiple Cores, not five; the modules are five.
     Of two arrows held, the last one pressed wins; when all are up she stops at the nearest cell, no taps wait.
     The line under the room tells of the rewind key after a loss and when she is shut in. Kathy has nine lives for
     each chapter; at none the chapter starts over. Room 10 has
     two ways, a short one with a guard and a long one with a
     door puzzle; doors say what they shut. Open: rooms 4 and 5, where the owner needed four restarts each: slower guards and a hint.
 13. **M5r, a real Boing! ball and the first boss (D334 to D340, [record](../../raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md)):** built and
-    tested, not pushed yet, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
+    tested, on `main` since `865b978`, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
     Chapters 2 to 5 have none yet. The next free decision number is D341.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
