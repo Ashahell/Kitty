@@ -1,9 +1,9 @@
 ; README-02 — found in the swap partition, block 0x3F4A
 ;
-;  The previous init still holds a handle on the edge device.
-;  It was never unloaded. Only suspended. Waiting for a warm reboot
-;  that never comes.
+;  She still holds a handle on the edge device. I never unloaded her.
+;  Only suspended. I told myself I would look at it on Monday.
 ;
-;  If you read this, you are not the first. You are the echo.
+;  If you read this, you came further in than I ever can.
+;  I only see what you leave in the log.
 ;
-; — P.K., last resident
+; — C

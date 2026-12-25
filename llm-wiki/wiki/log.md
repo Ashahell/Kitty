@@ -1543,3 +1543,37 @@
 - Disposition: Update
 - Raw: raw/process/2026-12-25-main-push-286f023.md
 - Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5e-splash-theme.md
+- Updated: Audio
+- Updated: Game design v3
+- Updated: Open questions
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md
+- Updated: Open questions
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5g-the-goal-of-the-game.md
+- Updated: Game design v3
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5h-kathy-and-the-backstory.md
+- Raw: raw/project/2026-12-25-player-is-kathy-and-long-game.md
+- Updated: Game design v3
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5i-the-notes-of-c.md
+- Raw: raw/project/2026-12-25-c-wrote-the-old-notes.md
+- Updated: Game design v3
+- Updated: Handoff: start here

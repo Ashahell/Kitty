@@ -124,6 +124,12 @@ bool credits_frame(u32 tick, UiFrame* out);
 // M5c (D302): the Archivist's README, the whole frame, with the line that says FIRE goes on.
 void readme_frame(UiFrame* out);
 
+// For the frames that other files build (story.cpp): a rect, before any text; a line; a line of
+// capitals without quads for its blanks.
+void frame_rect(UiFrame* f, float x0, float y0, float x1, float y1, u8 pal);
+void frame_text(UiFrame* f, float x, float y, const char* s, u8 pal);
+void page_text(UiFrame* f, float x, float y, const char* s, u8 pal);
+
 // M4g (D259), M4n (D283): one centred line on a small panel at the bottom, letters shown
 // as capitals. The panel joins the frame's rects and the text its glyphs, so it can be
 // added after either. False, and nothing added, for an empty line, one of more than 38

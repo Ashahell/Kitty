@@ -21,7 +21,7 @@ Engine design §15 lists Q01–Q14, each with a default that applies if the owne
 | Q07 | Snapshot strategy | full keyframes per the §5.3 BUDGET line until M6 |
 | Q08 | apiVersion | 1.3 floor although the manifest says 1.4.0 |
 | Q09 | Boot-grant ownership for H7/H8 | spike agent per milestone |
-| Q10 | Art/music ownership | v2 D5: named before M3. The ending's generated module (M5d) is approved by the owner (2026-12-25); who makes the rest of the music is open |
+| Q10 | Art/music ownership | v2 D5: named before M3. The ending's generated module (M5d) is approved by the owner (2026-12-25). So is the splash's theme (M5e, 2026-12-25); who makes the rest of the music is open |
 | Q11 | Engine cap | **Decided 2026-10-29: 23k** |
 | Q12 | How `LP_NUM_THREADS` reaches lavapipe | process-local `SetVar`; the M0 probe reports whether it's read |
 | Q13 | NVK self-test tolerance | per-channel ±4/255 + coverage-mask equality |

@@ -221,7 +221,29 @@ static void keys_event(SessKeys& k, const PlatEvent& e) {
     }
 }
 
-static u32 keys_dir(SessKeys& k, u32 phase) {
+static bool block_at(const World& w, u32 cx, u32 cy) {
+    for (u32 i = 0; i < MAX_ENTITIES; i++) {
+        const Entity& e = w.ent[i];
+        if (e.kind == E_BLOCK && (u32)(e.x >> 16) == cx && (u32)(e.y >> 16) == cy) return true;
+    }
+    return false;
+}
+
+// D307: FIRE beside a block carries her over it, without an arrow: onto it while the jump
+// lasts, and on to the cell behind it. 0 when there is nothing to jump.
+static u32 hop_dir(const Session& s) {
+    const World& w = s.world;
+    const PlayerRec& p = w.player;
+    if (!s.keys.face || session_recording(s) || p.win || p.lose) return 0;
+    if (block_at(w, p.cell_x, p.cell_y)) return s.keys.face;
+    i32 dx = (s.keys.face & DIR_E) ? 1 : (s.keys.face & DIR_W) ? -1 : 0;
+    i32 dy = (s.keys.face & DIR_S) ? 1 : (s.keys.face & DIR_N) ? -1 : 0;
+    // A step that starts too late would not land before the jump ends.
+    if (p.jump_timer <= TICKS_PER_CELL) return 0;
+    return block_at(w, (u32)((i32)p.cell_x + dx), (u32)((i32)p.cell_y + dy)) ? s.keys.face : 0;
+}
+
+static u32 keys_dir(SessKeys& k, u32 phase, u32 hop) {
     if (k.step && phase) {
         // The press's first step always ends in the next cell; a later one only when it is
         // three quarters there, so a slow tap is still one cell.
@@ -235,19 +257,23 @@ static u32 keys_dir(SessKeys& k, u32 phase) {
         k.first = 1;
         k.ntap--;
         for (u32 i = 0; i < k.ntap; i++) k.tap[i] = k.tap[i + 1];
+    } else if (hop && !k.held) {
+        k.step = hop;
+        k.first = 1;
     } else {
         k.step = k.held;
         k.first = (k.held & ~k.served) != 0;
         k.served = k.held;
     }
+    if (k.step) k.face = k.step;
     return k.step;
 }
 
-void session_keys(Session& s, u32 phase) {
+void session_keys(Session& s, u32 phase, bool room) {
     SessKeys& k = s.keys;
     if (s.req_open && !k.dialog) k.ntap = 0;          // steps never answer the dialog
     k.dialog = s.req_open;
-    s.in.dir = keys_dir(k, phase);
+    s.in.dir = keys_dir(k, phase, room ? hop_dir(s) : 0);
     s.in.fire = k.fire | k.fire_tap;
     k.fire_tap = 0;
 }
@@ -388,6 +414,7 @@ bool session_rewind(Session& s, TickId target) {
     s.prev_dir = s.in.dir;
     s.req_open = 0;
     // D287: the step and the taps under way belong to the undone future.
+    s.keys.face = 0;                                  // D307: an undone jump does not go on
     s.keys.step = s.keys.first = s.keys.ntap = s.keys.fire_tap = 0;
     s.keys.served = s.keys.held;
     return ok;

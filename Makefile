@@ -744,11 +744,15 @@ build/tests/obj/menu.o: src/ui/menu.cpp src/ui/menu.h src/ui/font.h src/include/
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
-build/tests/t-menu.o: tests/t-menu.cpp src/ui/menu.h src/ui/font.h src/include/settings.h
+build/tests/obj/story.o: src/ui/story.cpp src/ui/story.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-menu.o: tests/t-menu.cpp src/ui/menu.h src/ui/story.h src/ui/font.h src/include/settings.h
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
 
-build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/story.o build/tests/obj/settings.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -1730,9 +1734,12 @@ test-ubsan:
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/menu.cpp \
 	    -o build/tests-ubsan/obj/menu.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/story.cpp \
+	    -o build/tests-ubsan/obj/story.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
 	    -c tests/t-menu.cpp -o build/tests-ubsan/t-menu.o
-	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o build/tests-ubsan/obj/story.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	# M3r (D209): the splash decoder under UBSan — pure data, so it links with

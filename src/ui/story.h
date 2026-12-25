@@ -1,0 +1,31 @@
+#pragma once
+// story.h — D311: the story's pages, read from data/story/*.story (its head says how a page is
+// written), and how they are drawn. Pure: no platform, no render, no allocation.
+#include "menu.h"
+
+constexpr u32 STORY_CORES = 5;
+constexpr u32 STORY_PAGES = 64, STORY_LINES = 9, STORY_TEXT = 40;
+enum StoryPart : u8 { PART_OPENING = 0, PART_CORE = 1, PART_FREE = 6, PART_COUNT = 10 };   // PART_CORE + c, PART_FREE + c
+enum StoryPicture : u8 { PIC_NONE = 0, PIC_MODULES, PIC_FROZEN, PIC_CORE, PIC_FREE, PIC_KATHY, PIC_NOTE, PIC_COUNT };
+
+struct StoryPage {
+    u8 part, picture, lines, pad;
+    char title[STORY_TEXT];
+    char text[STORY_LINES][STORY_TEXT];
+};
+struct Story { StoryPage page[STORY_PAGES]; u32 count; };
+
+// The names of the five Cores and their modules, for the hub's doors too.
+struct StoryCore { const char* name; const char* module; };
+extern const StoryCore STORY_CORE[STORY_CORES];
+
+// 0 when the file is good: every part has a page. Else the line that is wrong (the last + 1 for a
+// part without a page), and s holds no pages.
+u32 story_parse(Story& s, const char* data, size_t n);
+u32 story_count(const Story& s, u32 part);
+const StoryPage* story_page(const Story& s, u32 part, u32 n);   // the part's page n, or 0
+
+// The page's quads, rects first: the return is how many, *nrect how many of them are rects. 0 when they
+// do not fit. n of count is the page's place in its part. With kathy the picture is under it.
+constexpr u32 STORY_QUADS = 500;
+u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect);

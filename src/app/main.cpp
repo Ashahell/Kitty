@@ -15,6 +15,7 @@
 #include "look.h"
 #include "settings.h"
 #include "menu.h"
+#include "story.h"
 #include "session.h"
 #include "hub.h"
 #include "hub_parse.h"
@@ -60,6 +61,8 @@ struct Opts {
     bool menu_open;        // M3o D191: start with the settings menu open (render/test hook)
     const char* seq;         // M3q: play a .kseq cutscene (demo/test hook)
     const char* splash;      // M3r D208: a .ksplash boot splash to show before the game, or 0
+    bool no_story;           // D308: a fresh game without the story's pages (test hook)
+    bool title;              // D306: started without arguments: the splash of the game's era, until a key
     const char* skin;        // M3s D214: a .kskin skin package to draw the kitties from, or 0
     const char* room;        // M3w D235: a room file to play (--room FILE)
     const char* room_log;    // M3w D235: a 4 B/tick record log to replay (--room-log FILE)
@@ -75,7 +78,7 @@ static void usage(void) {
                   "[--palette FILE] [--bench] "
                   "[--overdraw 1|2|4] [--probe-candidate lavapipe] [--plant-bad-probe] [--plant-no-demote] [--seq FILE] "
                   "[--plant-loader-fail] [--menu-open] [--splash FILE] [--skin FILE] "
-                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--game] [--iso] [--save-root DIR]");
+                  "[--room FILE] [--room-log FILE] [--chapter FILE] [--game] [--no-story] [--iso] [--save-root DIR]");
 }
 
 static int parse_dump(const char* s, u32* out, u32 max) {
@@ -155,7 +158,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
     o.seconds = -1;
     o.overdraw = 1;
     o.out = ".";
-    o.game = argc <= 1;
+    o.game = o.title = argc <= 1;
     o.present_dump = -1;
     o.lp_threads = -1;
     o.plant_alpha = -1.0f;   // D173: the alpha override is unset until --plant-alpha (a value in 0..1)
@@ -174,6 +177,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         if (strcmp(a, "--plant-key-off") == 0) { o.plant_key_off = true; continue; }  // D163
         if (strcmp(a, "--plant-alpha-off") == 0) { o.plant_alpha_off = true; continue; }  // D173 (debug)
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
+        if (strcmp(a, "--no-story") == 0) { o.no_story = true; continue; }   // D308
         if (strcmp(a, "--game") == 0) { o.game = true; continue; }   // M4i D266
         if (strcmp(a, "--iso") == 0) { o.iso = true; continue; }   // M4j D270
         if (strcmp(a, "--menu-open") == 0) { o.menu_open = true; continue; }
@@ -325,6 +329,7 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
 // non-trivial init (kitty-lint L5).
 // M4g D260: the menu's background is decoded here too.
 static u8 g_splash_rgba[640 * 512 * 4];
+static Story g_story = {};            // D311: data/story/core_awakening.story
 
 // M4j D270: the --iso room's vertices and indices — far above the AROS
 // stack's 256 KiB, so static like the splash buffer; zero-initialised, no
@@ -339,7 +344,8 @@ static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape")
 
 // Around the last room: before it, once in a game, the swarm, the README and the Contribs (D301,
 // D302); after it the warm reboot and the credits (D298, D299).
-enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS };
+enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS,
+                    SC_OPENING, SC_CORE, SC_FREED };   // D308, D309: story_frame's pages
 constexpr u64 STORY_SEEN = 1ull << 60;    // progress flag: past the five chapters' twelve each
 constexpr u32 SWARM_CLONES = 3, SWARM_TICKS = 200, CONTRIBS_TICKS = 450;
 
@@ -415,8 +421,13 @@ struct RunArgs {
     // the others have the screen or the hub to themselves.
     u8 scene_on;            // SceneId
     u32 scene_tick;
-    bool sound;             // a windowed game: the scenes have their music (D304)
-    bool own_music;         // it is open, and plays only while a scene shows
+    u32 scene_page;
+    bool story;             // D308: a fresh game and the Cores have their pages
+    bool sound;             // a windowed game has its own music (D304), until a sound device fails
+    bool own_music;         // it is open, and plays only while a scene or the splash shows
+    const char* song;       // the module that is loaded
+    u8* song_data;
+    bool title;             // D306: the splash waits for a key
     u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
@@ -456,9 +467,11 @@ static const char* bottom_line(const RunArgs& a) {
         if (w.player.lose) return "fire: try again";
         if (w.player.win) {
             if (!a.chapter) return "fire: play again";
-            if (a.chapter_i + 1 < a.chapter->count) return "fire: next room";
+            static char done[40];                    // D310
+            rt_fmt(done, sizeof done, "room %u of %u done. fire: next", a.chapter_i + 1, a.chapter->count);
+            if (a.chapter_i + 1 < a.chapter->count) return done;
             if (last_room(a)) return "fire: warm reboot";
-            return a.chaps ? "fire: workbench" : "chapter finished";
+            return a.chaps ? "all rooms done. fire: go on" : "chapter finished";
         }
         if (session_on_keys(w)) return w.tasks.frozen ? "keep fire down and walk" : "hold fire: forbid";   // D300
         if (a.room_src->hint[0]) {
@@ -533,10 +546,13 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
             if (hub->scene_tick < CONTRIBS_TICKS / 2) caption_frame("The Contribs arrive", "They wrote the disks and READMEs", &uf);
             else caption_frame("Each will hold one lock", "All in the same order", &uf);
         } else if (p >= 0 && (u32)p < g.count) {
-            char name[HUB_NAME_LEN + 12];
-            if (g.ch[p].open) rt_fmt(name, sizeof name, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
-            else rt_fmt(name, sizeof name, "%s closed", hub->hd->place[p].name);
-            caption_frame(name, g.ch[p].open ? "fire: enter" : "", &uf);
+            char name[40], does[40] = {};            // D310: what is behind the door, and what for
+            const StoryCore& sc = STORY_CORE[(u32)p % STORY_CORES];
+            if (g.ch[p].open) {
+                rt_fmt(name, sizeof name, "%s %u/%u", sc.name, g.ch[p].won, g.ch[p].rooms);
+                rt_fmt(does, sizeof does, g.ch[p].won < g.ch[p].rooms ? "fire: free %s" : "%s is free", sc.module);
+            } else rt_fmt(name, sizeof name, "%s is closed", sc.name);
+            caption_frame(name, does, &uf);
         }
         r_append_ui(r, uf);
     } else if (iso) {
@@ -567,15 +583,31 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     r_present(r);
 }
 
-// D298, D302: the warm reboot and the README have the screen to themselves.
+// D311: the pages' part that shows, and its page.
+static u32 scene_part(const RunArgs& a) {
+    u32 c = (u32)(a.chapter - a.chaps);
+    return a.scene_on == SC_CORE ? PART_CORE + c : a.scene_on == SC_FREED ? PART_FREE + c : (u32)PART_OPENING;
+}
+
+static void menu_art(RunArgs& a);
+
+// D298, D302, D308: the warm reboot, the README and the story's pages have the screen to themselves.
 static void render_page(RunArgs& a, u32 tick) {
     RendCtx& r = *a.r;
+    const StoryPage* page = a.scene_on >= SC_OPENING ? story_page(g_story, scene_part(a), a.scene_page) : 0;
+    bool back = page && page->picture == PIC_KATHY;     // the menu's picture of her, in the era's style
+    if (back) { menu_art(a); back = a.art; }
     a.scene->nv = a.scene->ni = a.scene->ndraw = 0;
-    r_splash_want(r, false);
+    r_splash_want(r, back);
     r_begin(r, 0, tick);
     r_draw(r, a.scene->dl, 1);
+    if (back) r_splash_draw(r);
+    r_splash_want(r, false);
     UiFrame uf;
-    if (a.scene_on == SC_README) { readme_frame(&uf); r_append_ui(r, uf); }
+    if (page) {
+        u32 nr = 0, nq = story_frame(*page, a.scene_page, story_count(g_story, scene_part(a)), a.chapter->count, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_README) { readme_frame(&uf); r_append_ui(r, uf); }
     else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
     UIRects ui;
     std::memset(&ui, 0, sizeof ui);
@@ -586,7 +618,7 @@ static void render_page(RunArgs& a, u32 tick) {
 
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
-    if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
+    if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README || a.scene_on >= SC_OPENING) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
     render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
                 bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
 }
@@ -650,6 +682,7 @@ static void scene_end(RunArgs& a) {
     if (!a.scene_on) return;
     if (a.scene_on == SC_SWARM && a.au->opened) for (u8 c = 0; c < 4; c++) mod_mute(*a.au, c, false);
     if (a.scene_on == SC_CONTRIBS) hub_init(*a.hub, *a.hf, *a.hd, *a.hub_world, a.hf->rw, a.hf->rh);
+    if (a.scene_on >= SC_OPENING && a.own_music) a.au->fade = FADE_TICKS;
     a.scene_on = SC_NONE;
 }
 
@@ -689,7 +722,7 @@ static void hub_step(RunArgs& a) {
     }
     if (a.scene_on) return;              // Kitty rests while a scene shows
     // Kitty may leave the cell in the tick that ends the timer; no step is given up here.
-    session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0);
+    session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0, false);
     hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
     if (a.hint) a.hint--;
 }
@@ -749,27 +782,37 @@ static void room_begin(RunArgs& a) {
 
 static void room_goto(RunArgs& a, u32 i);
 
-// D304: the scenes' music. One file, opened at the first scene; without it, or without a sound
-// device, they are silent. A --music file plays on instead.
+// D304, D306: the game's own music: the splash's theme, and the scenes' file. The sound device is
+// opened for the first; without it, or without the file, they are silent. A --music file plays
+// on instead.
+static bool music_play(RunArgs& a, const char* path) {
+    Audio& au = *a.au;
+    if (au.mp.loaded && !a.own_music) a.sound = false;
+    if (!a.sound) return false;
+    au.fade = 0;
+    if (a.song == path) return true;
+    if (a.song_data) { mod_free(au); plat_free(a.song_data); a.song_data = 0; }
+    a.song = 0;
+    size_t n = 0;
+    if (plat_read_path(path, &a.song_data, &n, plat_alloc_fn(*a.plat))) mod_load(au, a.song_data, n);
+    if (!au.mp.loaded) { LOGF(*a.plat, "song_bad path=%s", path); return false; }
+    if (!au.opened) aud_open(au, 48000, 2);
+    a.sound = a.own_music = au.opened;
+    a.song = path;
+    return au.opened;
+}
+
 static void scene_music(RunArgs& a) {
-    if (a.sound) {
-        a.sound = false;                 // tried once
-        const char* path = "data/music/ending.mod";
-        u8* data = 0;
-        size_t n = 0;
-        if (!a.au->mp.loaded && plat_read_path(path, &data, &n, plat_alloc_fn(*a.plat))) {
-            mod_load(*a.au, data, n);
-            if (a.au->mp.loaded) aud_open(*a.au, 48000, 2);
-            a.own_music = a.au->opened;
-        }
-        LOGF(*a.plat, "scene_music=%s", a.own_music ? "on" : "off");
-    }
-    const u8 order[] = { 8, 0, 2, 3, 4, 5 };   // by SceneId, see tools/gen_ending_mod.py
-    if (a.own_music) mod_order(*a.au, order[a.scene_on]);
+    static const char* const file = "data/music/ending.mod";
+    if (!a.scene_on || a.splash_on) return;      // after the splash, not over it
+    bool first = a.sound && a.song != file, on = music_play(a, file);
+    if (first) LOGF(*a.plat, "scene_music=%s", on ? "on" : "off");
+    const u8 order[] = { 8, 0, 2, 3, 4, 5, 2, 2, 5 };   // by SceneId, see tools/gen_ending_mod.py
+    if (on) mod_order(*a.au, order[a.scene_on]);
 }
 
 static void scene_go(RunArgs& a, u8 id) {
-    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits" };
+    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "opening", "core", "freed" };
     if (id == SC_SWARM) {
         const char* why = room_open("data/story/swarm.room", *a.room_src, *a.room_bin, a.ghost->w);
         if (why) {
@@ -792,11 +835,13 @@ static void scene_go(RunArgs& a, u8 id) {
             r.timer = 0;
         }
     }
+    bool plays = id == SC_CORE && a.scene_on == SC_OPENING;   // one piece for both
     scene_end(a);
     a.scene_on = id;
-    a.scene_tick = 0;
+    a.scene_tick = a.scene_page = 0;
     LOGF(*a.plat, "scene=%s", name[id]);
-    scene_music(a);
+    if (plays) a.au->fade = 0;
+    else scene_music(a);
 }
 
 // What comes after the scene that shows: by itself, or by FIRE.
@@ -810,6 +855,16 @@ static void scene_next(RunArgs& a) {
         scene_go(a, SC_NONE);
         a.in_hub = false;
         room_goto(a, a.chapter->count - 1);
+    } else if (a.scene_on >= SC_OPENING && a.scene_page + 1 < story_count(g_story, scene_part(a))) {
+        a.scene_page++;
+    } else if (a.scene_on == SC_OPENING) {
+        scene_go(a, SC_CORE);
+    } else if (a.scene_on == SC_CORE) {
+        scene_go(a, SC_NONE);
+        room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
+    } else if (a.scene_on == SC_FREED) {
+        scene_go(a, SC_NONE);
+        hub_enter(a);
     } else scene_go(a, SC_NONE);
 }
 
@@ -820,7 +875,7 @@ static void scene_step(RunArgs& a) {
         if (s.joins < SWARM_CLONES || session_recording(s)) { a.scene_tick = 0; return; }
     }
     a.scene_tick++;
-    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS };
+    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS, 0, 0, 0 };
     if (len[a.scene_on] && a.scene_tick >= len[a.scene_on]) scene_next(a);
 }
 
@@ -859,6 +914,7 @@ static void room_next(RunArgs& a) {
             LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
         }
         if (last_room(a)) scene_go(a, SC_REBOOT);   // M5b D298
+        else if (a.story) scene_go(a, SC_FREED);
         else if (a.chaps) hub_enter(a);
         return;
     }
@@ -872,6 +928,7 @@ static void hub_fire(RunArgs& a) {
     a.in_hub = false;
     a.chapter = &a.chaps[p];
     LOGF(*a.plat, "hub=close chapter=%s", a.chapter->name);
+    if (a.story && !chapter_won(*a.chapter, a.progress.flags)) { game_era(a); scene_go(a, SC_CORE); return; }   // D309
     room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
 }
 
@@ -880,6 +937,7 @@ static void game_start(RunArgs& a) {
     a.chapter = &a.chaps[0];
     a.in_hub = false;
     if (a.progress.flags) hub_enter(a);
+    else if (a.story) { a.chapter_i = 0; game_era(a); scene_go(a, SC_OPENING); }   // D308
     else room_goto(a, 0);
 }
 
@@ -1064,7 +1122,7 @@ static void pie_poll(Plat& plat, const PlatEvent* ev, u32 count, Pie& pie) {
 static const u32 SPLASH_HEAD = 120;
 static const u64 SPLASH_US = 10000000ull;
 
-static bool splash_over(Plat& plat, const PlatEvent* ev, u32 count, u32 frame_i, u64 t0_us, bool windowed) {
+static bool splash_over(Plat& plat, const PlatEvent* ev, u32 count, u32 frame_i, u64 t0_us, bool windowed, bool title) {
     if (!windowed) return frame_i >= SPLASH_HEAD;
     for (u32 k = 0; k < count; k++) {
         // Any key press (Return included), a mouse press, or fire down ends it.
@@ -1072,7 +1130,7 @@ static bool splash_over(Plat& plat, const PlatEvent* ev, u32 count, u32 frame_i,
         if (ev[k].kind == 2 && ev[k].b == 1) return true;
         if (ev[k].kind == PEV_FIRE && ev[k].a == 1) return true;
     }
-    return (pl_now_us(plat) - t0_us) >= SPLASH_US;
+    return !title && (pl_now_us(plat) - t0_us) >= SPLASH_US;
 }
 
 // M3r D208: true while the splash still shows this frame. The end latches
@@ -1080,9 +1138,9 @@ static bool splash_over(Plat& plat, const PlatEvent* ev, u32 count, u32 frame_i,
 // frame; while it shows, the caller drops the frame's events so no key opens
 // the menu or the hub behind it, and the key that ends it is consumed too.
 static bool splash_showing(bool& on, Plat& plat, const PlatEvent* ev, u32& count,
-                           u32 frame_i, u64 t0_us, bool windowed) {
+                           u32 frame_i, u64 t0_us, bool windowed, bool title) {
     if (!on) return false;
-    bool over = splash_over(plat, ev, count, frame_i, t0_us, windowed);
+    bool over = splash_over(plat, ev, count, frame_i, t0_us, windowed, title);
     count = 0;
     if (over) on = false;
     return !over;
@@ -1096,6 +1154,18 @@ static void render_splash(RendCtx& r, u32 frame_i) {
     r_splash_draw(r);
     r_splash_want(r, false);
     r_present(r);
+}
+
+// D306: the splash of the era the game is in, for a start without arguments.
+static void title_splash(RunArgs& a) {
+    char path[32];
+    rt_fmt(path, sizeof path, "data/splash/l%u.ksplash", a.menu_level ? a.menu_level : 1u);
+    Buf b;
+    SplashInfo si;
+    a.splash_on = a.title = pl_read_file(*a.plat, path, &b) &&
+                            splash_decode((const u8*)b.data, b.n, &si, g_splash_rgba, sizeof g_splash_rgba) &&
+                            r_splash_upload(*a.r, g_splash_rgba, si.w, si.h);
+    LOGF(*a.plat, a.title ? "title=%s" : "splash_bad path=%s", path);
 }
 
 // M4g D260: read the menu's picture once. Without it the menu is on black, as before.
@@ -1126,7 +1196,7 @@ static void menu_art(RunArgs& a) {
         }
         a.sink->tail = a.sink->head;
         bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, i,
-                                         t0_us, a.splash_windowed);
+                                         t0_us, a.splash_windowed, a.title);
 
         // Hub toggle (M3w D235: in room mode the h key does nothing)
         if (!a.room_mode) {
@@ -1230,6 +1300,7 @@ static void menu_art(RunArgs& a) {
 
 [[gnu::noinline]] static void run_seconds(RunArgs& a, u64 target, u64& ticks, u64& dropped, u64& frames) {
     if (a.plant_present) plat_exit_watchdog_ms(*a.plat, 2000, r_validation_counter(*a.r));
+    if (a.splash_on && music_play(a, "data/music/theme.mod")) LOGF(*a.plat, "splash_music=on");   // D306
     u64 t0_us = pl_now_us(*a.plat);
     while (ticks + dropped < target && !a.plat->quit) {
         // Poll events once per frame; every consumer sees every event so no
@@ -1241,8 +1312,13 @@ static void menu_art(RunArgs& a) {
             ev_copy[k] = a.sink->ev[(a.sink->tail + k) % 64u];
         }
         a.sink->tail = a.sink->head;
+        bool splash_was = a.splash_on;
         bool splash_now = splash_showing(a.splash_on, *a.plat, ev_copy, ev_count, (u32)frames,
-                                         t0_us, a.splash_windowed);
+                                         t0_us, a.splash_windowed, a.title);
+        if (splash_was && !splash_now) {
+            if (a.scene_on) scene_music(a);          // D308: the theme stops dead: the System has frozen
+            else if (a.own_music) a.au->fade = FADE_TICKS;
+        }
 
         // Hub toggle (M3w D235: in room mode the h key does nothing)
         if (!a.room_mode) {
@@ -1299,6 +1375,7 @@ static void menu_art(RunArgs& a) {
         // a key or 10 seconds windowed).
         if (splash_now) {
             render_splash(*a.r, (u32)frames);
+            if (a.own_music) aud_tick(*a.au);
             frames++;
             plat_sleep_us(16000);
             continue;
@@ -1357,7 +1434,7 @@ static void menu_art(RunArgs& a) {
             if (show) frames++;
             if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
-            if (a.au->opened && (!a.own_music || a.scene_on)) aud_tick(*a.au);
+            if (a.au->opened && (!a.own_music || a.scene_on || a.au->fade > 1u)) aud_tick(*a.au);
             if (a.plant_present) break;
         }
         if (a.plant_present) break;
@@ -1991,8 +2068,17 @@ struct EngineState {
     else game_era(ra);                                  // M4k D274: the fresh game's era
     if (o.iso && o.look && !ra.chaps) flat_art(ra, ra.menu_level);   // M4r D291: a 3D room in the look's era
     if (menu.open) menu_fill(ra);
+    if (o.title) title_splash(ra);                       // D306
+    if (o.game && !o.headless && !o.no_story) {          // D311: without a good file the game has no pages
+        const char* path = "data/story/core_awakening.story";
+        Buf b;
+        u32 bad = pl_read_file(plat, path, &b) ? story_parse(g_story, (const char*)b.data, b.n) : 0;
+        ra.story = g_story.count > 0;
+        if (!ra.story) LOGF(plat, "story_bad path=%s line=%u", path, bad);
+    }
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);
+    if (ra.story && !ra.progress.flags) game_start(ra);  // D308
 
     if (o.frames >= 0) {
         run_frames(ra, (u32)o.frames, ticks, frames);
@@ -2012,6 +2098,7 @@ struct EngineState {
               sess.world.head.tick, sess.world.player.win, sess.world.player.lose,
               (unsigned long long)h.fnv);
     }
+    if (ra.song_data) { mod_free(au); plat_free(ra.song_data); }
     plat_exit_stats(plat);
     if (o.music || au.opened) {
         LOGF(plat, "audio_device=%s audio_frames_queued=%llu",

@@ -409,6 +409,45 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 - The owner approved the music on 2026-12-25.
 - **Open:** the game with it did not run on the Dell yet.
 
+## M5e — theme music for the splash screen (built 2026-12-25)
+
+- **D305:** the music player knows the classic ProTracker effects (arpeggio, slides, vibrato and more).
+- **D306:** `data/music/theme.mod`, made by `tools/gen_theme_mod.py`, plays on the splash. The game started without arguments now
+  shows the splash of its era until a key ([record](../../raw/reviews/2026-12-25-m5e-splash-theme.md)).
+- **Checked:** the 9 gates and the live gates M4g to M4p without M4m.
+- The owner approved the theme on 2026-12-25.
+- **Open:** not tried on the Dell; not pushed yet.
+
+## M5f — FIRE jumps the block by itself (built 2026-12-25)
+
+- **D307:** the owner could not get past the block in room 3: the arrow had to follow FIRE within about 0.15 s. Now FIRE beside a
+  block carries Kitty over it. Only the live keys changed ([record](../../raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md)).
+- **Checked:** the 9 gates and the live gates M4g to M4p without M4m. Not committed yet.
+
+## M5g — the game says what its goal is (built 2026-12-25)
+
+- **D308:** a fresh game opens with two pages: the ring of five modules that wait for each other, and what Kitty is to do.
+- **D309:** a page when a Core is begun, and one when its module is free.
+- **D310:** the hub's door names the Core and the module; room 1 says where to walk; a win says how many rooms are done
+  ([record](../../raw/reviews/2026-12-25-m5g-the-goal-of-the-game.md)).
+- **Checked:** the 9 gates, the live gates, and a new one, `m5g_story_gates.sh`.
+- The owner found the problem it tells fine, and asked for Kathy and more backstory: M5h.
+
+## M5h — Kathy, and a backstory that can grow (built 2026-12-25)
+
+- The player is Kathy, and the game is meant to be long ([decision](../../raw/project/2026-12-25-player-is-kathy-and-long-game.md)).
+- **D311:** the story's pages are data, `data/story/core_awakening.story`; more pages need no code. The opening has six pages, every
+  Core one of its own before its goal ([record](../../raw/reviews/2026-12-25-m5h-kathy-and-the-backstory.md)).
+- **Checked:** the 9 gates, the live gates and `m5g_story_gates.sh`.
+- **Open:** not on the Dell; not pushed yet.
+
+## M5i — the notes of C (built 2026-12-25)
+
+- The old notes are by C, who is mysterious; the story hints that he is a developer ([decision](../../raw/project/2026-12-25-c-wrote-the-old-notes.md)).
+- **D312:** a `note` page, and five notes, one per Core ([record](../../raw/reviews/2026-12-25-m5i-the-notes-of-c.md)).
+- **Checked:** the 9 gates, `m5g_story_gates.sh`, M4i and M4k.
+- **Open:** the owner has not read the notes; not on the Dell; not pushed yet.
+
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
 Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.
@@ -440,7 +479,7 @@ collects targets in the four corners; `DISK_GRAVITY` handling added to `disk_val
 `disk_tick`, `disk_render`. `src/include/modules.h` adds gravity marble function declarations.
 Fred Fish numbers per GDD v3: Boing! #1121, Marchers #1154, Gravity Marble #1187.
 
-**D204 — Second-Kitty seeds** (content, doable now): `data/readme/prev_kitty_0{1,2,3}.txt`
+**D204 — Second-Kitty seeds** (content, doable now): `data/readme/prev_kitty_0{1,2,3}.txt` (since M5i by C, not by the previous Kitty)
 — three README fragments from "the previous Kitty," an earlier init process still resident at the
 edge of the System. Seeds the post-game Second-Kitty arc (bittersweet ending, sequel hook per
 GDD v3 §4). Content-only; no engine changes required — a future discovery/README system will

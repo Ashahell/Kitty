@@ -1,0 +1,230 @@
+; The story's pages (D308, D309, D311). More pages can go anywhere: the game shows every page of a part,
+; in the order they have here.
+;
+; PAGE part picture    part: opening, core1..core5 (before a Core), free1..free4 (after it)
+;                      picture: none, modules (nobody waits), frozen (the ring), core (its module is
+;                      the goal), free (its module is free), kathy,
+;                      note (a sheet of paper)
+; TITLE text           once in a page
+; TEXT text            a line; TEXT alone is an empty one. {rooms} is the number of rooms in the Core.
+;                      At most 38 letters; 19 beside kathy, 34 on a note. Lines: 9; 5 under a ring.
+
+; The notes are by C. Who C is, the story never says; the notes hint, more each time, that he is a developer
+; (owner, 2026-12-25). He is outside the System, and only Kathy finds what he left in it.
+
+PAGE opening none
+TITLE One Core
+TEXT Long before Kitty, the System ran
+TEXT on a single Core.
+TEXT
+TEXT Hundreds of tasks lived there.
+TEXT Each had its turn, then the next.
+TEXT It went so fast that nobody queued.
+TEXT
+TEXT It had always been like that.
+
+PAGE opening modules
+TITLE Five modules kept it going
+TEXT Exec gave out the turns.
+TEXT Intuition arranged the screens.
+TEXT Graphics drew them.
+TEXT DOS kept the disks.
+TEXT Layers kept the windows whole.
+
+PAGE opening none
+TITLE The Great Panic
+TEXT Then a whisper went round.
+TEXT
+TEXT "Take what you have. Hold on to it.
+TEXT Wait for the rest."
+TEXT
+TEXT It sounded like good advice.
+TEXT The one who whispered was Deadlock,
+TEXT and five modules listened.
+
+PAGE opening frozen
+TITLE The System has frozen
+TEXT Each module holds what
+TEXT the one before it needs.
+TEXT So all five wait, in a ring.
+TEXT Nothing crashed. It all just stopped.
+
+PAGE opening kathy
+TITLE You are Kathy
+TEXT The first process.
+TEXT
+TEXT You were asleep in
+TEXT swap space when it
+TEXT happened.
+TEXT
+TEXT You need nothing
+TEXT that they hold.
+TEXT So you can move.
+
+PAGE opening none
+TITLE Below the System
+TEXT Five Cores lie there, asleep.
+TEXT Each knows one thing that the System
+TEXT has to learn.
+TEXT
+TEXT Go down. Wake them.
+TEXT Bring back the modules, one by one.
+TEXT
+TEXT One day there will be a Kitty.
+TEXT She will need a System to run on.
+
+PAGE core1 none
+TITLE The 68k Core
+TEXT They call it the Ancestor.
+TEXT
+TEXT One Core, and so many tasks.
+TEXT Each moves when its turn comes
+TEXT and stops when it is over.
+TEXT
+TEXT Exec froze in the middle of a turn.
+
+PAGE core1 core
+TITLE Free Exec
+TEXT It gives out the turns.
+TEXT Rooms to get through: {rooms}
+TEXT Each has a way out. Find it.
+
+PAGE free1 free
+TITLE Exec is free
+TEXT "Where was I? You. Now you. Next!"
+TEXT
+TEXT Four modules still wait.
+TEXT The next Core is open.
+
+PAGE free1 note
+TITLE A note under the clock
+TEXT If you can read this, it boots.
+TEXT
+TEXT Do not thank me. I only gave them
+TEXT names, and hoped they would share.
+TEXT
+TEXT - C
+
+PAGE core2 none
+TITLE The PPC Core
+TEXT They call it the Mirror.
+TEXT
+TEXT Here the road split in two.
+TEXT Both ways went on,
+TEXT and both are still alive.
+TEXT
+TEXT Here you can go two ways as well.
+
+PAGE core2 core
+TITLE Free Intuition
+TEXT It sees every screen but itself.
+TEXT Rooms to get through: {rooms}
+
+PAGE free2 free
+TITLE Intuition is free
+TEXT "I cannot see you. I knew you came."
+TEXT
+TEXT Three modules still wait.
+TEXT The next Core is open.
+
+PAGE free2 note
+TITLE A note behind the mirror
+TEXT There were two roads. I could not
+TEXT choose, so I kept both copies.
+TEXT
+TEXT That was the day I learned
+TEXT to write down what I had changed.
+TEXT
+TEXT - C
+
+PAGE core3 none
+TITLE The x86 Core
+TEXT They call it the Foundry.
+TEXT
+TEXT Its machines are too big for one.
+TEXT The work is shared out,
+TEXT and nobody goes on
+TEXT until everybody is there.
+
+PAGE core3 core
+TITLE Free Graphics
+TEXT It draws all you see. It knows that.
+TEXT Rooms to get through: {rooms}
+
+PAGE free3 free
+TITLE Graphics is free
+TEXT "Frozen? I hope it was my good side."
+TEXT
+TEXT Two modules still wait.
+TEXT The next Core is open.
+
+PAGE free3 note
+TITLE A note on a machine
+TEXT It was late. It worked once,
+TEXT so I went to bed.
+TEXT
+TEXT If it stops when two of them run
+TEXT at the same time, that is on me.
+TEXT
+TEXT - C
+
+PAGE core4 none
+TITLE The ARM Core
+TEXT They call it the Garden.
+TEXT
+TEXT It is quiet here.
+TEXT Some doors have only one key.
+TEXT Take it, use it, give it back.
+TEXT
+TEXT Two who each keep one,
+TEXT and want the other, stay for ever.
+
+PAGE core4 core
+TITLE Free DOS
+TEXT It keeps the disks, all of them.
+TEXT Rooms to get through: {rooms}
+
+PAGE free4 free
+TITLE DOS is free
+TEXT "Returned on time. How rare."
+TEXT
+TEXT Only Layers still waits.
+TEXT The last Core is open.
+
+PAGE free4 note
+TITLE A note in the grass
+TEXT I left a line in here for myself:
+TEXT
+TEXT /* fix before anyone sees this */
+TEXT
+TEXT Then I forgot where I put it.
+TEXT So you are the first to see it.
+TEXT
+TEXT - C
+
+PAGE core5 none
+TITLE The SMP Heart
+TEXT All the Cores beat here together.
+TEXT
+TEXT Its gates let a few in, and count.
+TEXT When it is full you wait
+TEXT until somebody leaves.
+TEXT
+TEXT Layers is here, the last of the five.
+TEXT And so is Deadlock.
+
+PAGE core5 note
+TITLE The last note
+TEXT I can see you. I cannot reach in.
+TEXT
+TEXT From out here I can only stop it
+TEXT all, and start it again.
+TEXT
+TEXT You are inside. You can do better.
+TEXT
+TEXT - C
+
+PAGE core5 core
+TITLE Free Layers
+TEXT It keeps the windows whole.
+TEXT Rooms to get through: {rooms}

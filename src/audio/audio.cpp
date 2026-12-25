@@ -40,6 +40,10 @@ void aud_tick(Audio& a) {
     i16 buf[960 * 2];
     for (u32 k = 0; k < 4u && pl_audio_queued_frames(*a.p) < 3840u; k++) {
         mod_render(a.mp, buf, 960);
+        if (a.fade) {                            // a buffer is a tick long
+            for (u32 i = 0; i < 960 * 2; i++) buf[i] = (i16)((i32)buf[i] * (i32)(a.fade - 1u) / (i32)FADE_TICKS);
+            if (a.fade > 1u) a.fade--;
+        }
         pl_audio_queue(*a.p, buf, 960u);
     }
 }

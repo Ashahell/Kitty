@@ -182,7 +182,7 @@ bool menu_click(MenuState& m, Settings& s, float x, float y, u8* field) {
     return false;
 }
 
-static void frame_rect(UiFrame* f, float x0, float y0, float x1, float y1, u8 pal) {
+void frame_rect(UiFrame* f, float x0, float y0, float x1, float y1, u8 pal) {
     if (f->nrect >= UI_QUAD_MAX) return;
     UiQuad& q = f->quads[f->nrect++];
     q.x0 = x0; q.y0 = y0; q.x1 = x1; q.y1 = y1;
@@ -192,7 +192,7 @@ static void frame_rect(UiFrame* f, float x0, float y0, float x1, float y1, u8 pa
     f->nquad++;
 }
 
-static void frame_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
+void frame_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
     if (!s) return;
     for (u32 i = 0; s[i]; i++) {
         if (f->nquad >= UI_QUAD_MAX) return;
@@ -364,7 +364,7 @@ static void roll_text(UiFrame* f, float y, float y0, float y1, const char* s, u8
 
 bool credits_frame(u32 tick, UiFrame* out) {
     static const char* const line[] = {
-        "Kitty: Core Awakening", "The system runs again", "",
+        "Core Awakening", "The system runs again", "",
         "A game by", "Ashahel", "",
         "Made for AROS", "Thank you to all who build it", "",
         "For Fred Fish", "who shared the disks", "",             // GDD v3 D2: a dedication, never a picture
@@ -379,7 +379,7 @@ bool credits_frame(u32 tick, UiFrame* out) {
 }
 
 // A line of capitals without quads for its blanks.
-static void page_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
+void page_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
     for (u32 i = 0; s[i]; i++) {
         char c[2] = { s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 'a' + 'A') : s[i], 0 };
         if (s[i] != ' ') frame_text(f, x + (float)(i * FONT_GLYPH_W), y, c, pal);

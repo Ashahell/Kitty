@@ -29,6 +29,7 @@ struct SessKeys {
     u32 fire_tap;                     // fire was pressed since the last tick
     u32 step, first;                  // the step under way; it is its press's first
     u32 tap[SESS_TAPS], ntap;         // presses let go before their step could start
+    u32 face;                         // the direction she last went or tried to go (D307)
     u32 dialog;                       // the requester dialog was open at the last tick
 };
 
@@ -71,7 +72,7 @@ void session_restart(Session& s, const RoomBin& r);
 bool session_poll(Session& s, PlatEvents* pe);
 // D285: before each live tick, the directions and fire of its line, from the keys. `phase` is
 // how far the moving actor is into its cell: 0 = between steps, else 1..TICKS_PER_CELL-1.
-void session_keys(Session& s, u32 phase);
+void session_keys(Session& s, u32 phase, bool room = true);   // room: not the hub
 // The menu or the splash shows: the keys are up, a step under way is finished afterwards.
 void session_quiet(Session& s);
 void session_tick(Session& s);

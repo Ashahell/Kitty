@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <initializer_list>
 #include "platform.h"
 #include "modules.h"
 #include "plat_priv.h"
@@ -293,6 +294,77 @@ int main(int argc, char** argv) {
         bool silent = true;
         hash_render(m, 48000u * 3u, &silent);
         check("ending_heart_left", !silent);
+    }
+
+    // D305: the ProTracker effects, on a pattern of one's own. Periods 428 and 214 are C-2 and C-3.
+    {
+        static u8 pat[1024];
+        auto play = [&](std::initializer_list<u32> cells, u32 ticks) {      // channel 1, a cell a row
+            std::memset(pat, 0, sizeof pat);
+            u32 r = 0;
+            for (u32 c : cells) {
+                for (u32 b = 0; b < 4; b++) pat[r * 16 + b] = (u8)(c >> (24 - 8 * b));
+                r++;
+            }
+            ModState m = base;
+            mod_reset(m);
+            m.pat = pat;
+            m.order[0] = 0;
+            mod_advance(m, ticks);
+            return m;
+        };
+        auto cell = [](u32 smp, u32 period, u32 fx) { return ((smp & 0xF0u) << 24) | (period << 16) | ((smp & 15u) << 12) | fx; };
+        auto at = [&](u32 period) { return play({ cell(1, period, 0) }, 1).ch[0].step; };
+        const u32 arp = cell(1, 428, 0x047);
+        check("arpeggio", play({ arp }, 1).ch[0].step == at(428) && play({ arp }, 2).ch[0].step == at(339) &&
+                          play({ arp }, 3).ch[0].step == at(285) && play({ arp }, 4).ch[0].step == at(428));
+        check("arpeggio_ends", play({ arp, 0 }, 7).ch[0].step == at(428));
+        check("slide_up", play({ cell(1, 428, 0x104) }, 6).ch[0].period == 408u);
+        check("slide_down", play({ cell(1, 428, 0x204) }, 6).ch[0].period == 448u);
+        check("slide_stops", play({ cell(1, 120, 0x1FF) }, 6).ch[0].period == 113u && play({ cell(1, 850, 0x2FF) }, 6).ch[0].period == 856u);
+        const u32 to = cell(1, 214, 0x330);
+        check("slide_to_note", play({ cell(1, 428, 0), to }, 7).ch[0].period == 428u &&
+                               play({ cell(1, 428, 0), to }, 8).ch[0].period == 380u && play({ cell(1, 428, 0), to }, 12).ch[0].period == 214u);
+        const ModState v = play({ cell(1, 428, 0x484) }, 3);
+        check("vibrato", v.ch[0].period == 428u && v.ch[0].step < at(428) && play({ cell(1, 428, 0x484), 0 }, 7).ch[0].step == at(428));
+        check("volume_slide", play({ cell(1, 428, 0xA04) }, 6).ch[0].volume == 44u && play({ cell(1, 428, 0xA0F) }, 6).ch[0].volume == 0u &&
+                              play({ cell(1, 428, 0xAF0) }, 6).ch[0].volume == 64u);
+        check("sample_offset", play({ cell(1, 428, 0x902) }, 1).ch[0].pos == 512u << 16);
+        check("note_cut", play({ cell(1, 428, 0xEC3) }, 3).ch[0].volume == 64u && play({ cell(1, 428, 0xEC3) }, 4).ch[0].volume == 0u);
+        check("note_delay", !play({ cell(1, 428, 0xED3) }, 3).ch[0].active && play({ cell(1, 428, 0xED3) }, 4).ch[0].active);
+        check("fine_slides", play({ cell(1, 428, 0xE14) }, 6).ch[0].period == 424u && play({ cell(1, 428, 0xEB4) }, 6).ch[0].volume == 60u);
+    }
+
+    // D306: the splash's theme.
+    {
+        Mod e;
+        setup(e);
+        bool got = plat_read_path("data/music/theme.mod", &e.data, &e.n, plat_alloc_fn(e.p));
+        if (got) mod_load(e.au, e.data, e.n);
+        ModState& m = e.au.mp;
+        check("theme_loads", got && m.loaded && m.effects_ignored == 0);
+        mod_order(e.au, 0);
+        i32 top = 0;
+        u32 quiet = 0, still = 0, back = 0;
+        for (u32 t = 0; t < 3000; t++) {
+            if (t && !back && m.order_i == 1 && m.row == 0 && m.tick_in_row == 0 && t > 192) back = t;
+            i16 buf[960 * 2];
+            mod_render(m, buf, 960);
+            bool any = false;
+            for (u32 i = 0; i < 960 * 2; i++) {
+                i32 x = buf[i] < 0 ? -(i32)buf[i] : buf[i];
+                if (x > top) top = x;
+                if (x > 200) any = true;
+            }
+            still = any ? 0 : still + 1;
+            if (still > quiet) quiet = still;
+        }
+        std::printf("theme peak=%d quiet=%u loop=%u\n", (int)top, quiet, back);
+        check("theme_not_clipped", top < 32767 && top > 16000);
+        check("theme_no_gap", quiet < 10);
+        check("theme_goes_round", back == 192u + 6u * 384u);
+        mod_free(e.au);
+        check("theme_freed", !m.loaded && !m.smp[0].data);
     }
 
     std::printf("hash10s=%016llx\n", (unsigned long long)h_all);

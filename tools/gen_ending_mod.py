@@ -209,20 +209,25 @@ def silence():
     return p
 
 
-def build():
-    pats = [*swarm(), readme(), contribs(), reboot(), *credits(), silence()]
-    out = bytearray(b"kitty: the ending".ljust(20, b"\0"))
+def pack(title, samples, pats, orders, restart):
+    """The file: samples as (name, data, volume, loop start, loop length), all even."""
+    out = bytearray(title.ljust(20, b"\0"))
     for i in range(31):
-        name, data, volume, start, loop = SAMPLES[i] if i < len(SAMPLES) else ("", b"", 0, 0, 0)
+        name, data, volume, start, loop = samples[i] if i < len(samples) else ("", b"", 0, 0, 0)
         assert len(data) % 2 == 0
         out += name.encode().ljust(22, b"\0") + (len(data) // 2).to_bytes(2, "big") + bytes((0, volume))
         out += (start // 2).to_bytes(2, "big") + ((loop or 2) // 2).to_bytes(2, "big")
-    out += bytes((len(pats), 8)) + bytes(range(len(pats))).ljust(128, b"\0") + b"M.K."
+    out += bytes((len(orders), restart)) + bytes(orders).ljust(128, b"\0") + b"M.K."
     for p in pats:
         out += p.d
-    for s in SAMPLES:
+    for s in samples:
         out += s[1]
     return bytes(out)
+
+
+def build():
+    pats = [*swarm(), readme(), contribs(), reboot(), *credits(), silence()]
+    return pack(b"kitty: the ending", SAMPLES, pats, range(len(pats)), 8)
 
 
 if __name__ == "__main__":

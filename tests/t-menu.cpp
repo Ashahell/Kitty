@@ -13,6 +13,7 @@
 #include <initializer_list>
 #include "font.h"
 #include "menu.h"
+#include "story.h"
 #include "settings.h"
 
 static int g_fail = 0;
@@ -749,7 +750,50 @@ static void test_ending() {
     check(f.nrect == 2 && f.nquad < UI_QUAD_MAX && f.quads[f.nquad - 1].y0 == 244.0f, "D302: the README fits, FIRE line and all");
 }
 
+// D308, D309, D311: the story's file is good, and every page fits.
+static void test_story() {
+    static Story s;
+    static char buf[65536];
+    static UiQuad q[STORY_QUADS];
+    FILE* f = std::fopen("data/story/core_awakening.story", "rb");
+    size_t n = f ? std::fread(buf, 1, sizeof buf, f) : 0;
+    if (f) std::fclose(f);
+    u32 bad = story_parse(s, buf, n);
+    std::printf("story: %u pages, bad line %u\n", s.count, bad);
+    check(n && n < sizeof buf && bad == 0, "D311: the story's file is good");
+    u32 most = 0, out = 0;
+    for (u32 part = 0; part < PART_COUNT; part++) {
+        for (u32 i = 0; i < story_count(s, part); i++) {
+            u32 nr = 0, k = story_frame(*story_page(s, part, i), i, story_count(s, part), 12, q, STORY_QUADS, &nr);
+            if (!k || !nr) out++;
+            if (k > most) most = k;
+            for (u32 g = 0; g < k; g++) {
+                if (q[g].x0 < 0.0f || q[g].x1 > (float)UI_W || q[g].y0 < 0.0f || q[g].y1 > (float)UI_H || q[g].x1 <= q[g].x0) out++;
+            }
+        }
+    }
+    std::printf("story: at most %u quads\n", most);
+    check(out == 0, "D308: every page fits");
+    check(!story_page(s, PART_OPENING, story_count(s, PART_OPENING)), "D311: after the last page there is none");
+    u32 nr = 0;
+    check(story_frame(*story_page(s, 0, 0), 0, 1, 1, q, 20, &nr) == 0, "D311: too few quads: nothing");
+
+    auto refuse = [&](const char* t, u32 line, const char* what) { check(story_parse(s, t, std::strlen(t)) == line && s.count == 0, what); };
+    refuse("", 1, "D311: an empty file");
+    refuse("TITLE a\n", 1, "D311: a title without a page");
+    refuse("PAGE opening none\nPAGE opening none\n", 2, "D311: a page without a title");
+    refuse("PAGE opening nothing\n", 1, "D311: an unknown picture");
+    refuse("PAGE core6 none\n", 1, "D311: an unknown part");
+    refuse("PAGE opening core\n", 1, "D311: a goal without a Core");
+    refuse("PAGE opening kathy\nTITLE a\nTEXT 12345678901234567890\n", 3, "D311: too long beside Kathy");
+    refuse("PAGE free1 note\nTITLE a\nTEXT 12345678901234567890123456789012345\n", 3, "D312: too long for a note");
+    refuse("PAGE opening frozen\nTITLE a\nTEXT\nTEXT\nTEXT\nTEXT\nTEXT\nTEXT\n", 8, "D311: a sixth line under a ring");
+    refuse("PAGE opening none\nTITLE a\nTITLE b\n", 3, "D311: two titles");
+    refuse("PAGE opening none\nTITLE a\n", 3, "D311: a Core without a page");
+}
+
 int main() {
+    test_story();
     font_checks();
     settings_helper_checks();
     menu_state_checks();

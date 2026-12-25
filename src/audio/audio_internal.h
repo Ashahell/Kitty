@@ -24,6 +24,11 @@ struct ModCh {
     u8 sample;
     bool active;
     bool muted;
+    // D305: the row's effect and what the effects remember
+    u8 eff, param;
+    u8 slide_to_speed, vib_speed, vib_depth, vib_pos;
+    u32 target;       // 3xx: the period it slides to
+    u32 delayed;      // EDx: the period that waits for its tick
 };
 
 struct ModState {
@@ -51,6 +56,8 @@ struct ModState {
     bool loaded;
 };
 
+constexpr u32 FADE_TICKS = 40;
+
 struct Audio {
     u32 rate;
     u16 channels;
@@ -59,9 +66,11 @@ struct Audio {
     GuruCtx* g;
     ModState mp;
     bool opened;
+    u32 fade;         // ticks of a fade that are left; at 1 it is silent (D306)
 };
 
 void mod_reset(ModState&);
+void mod_row_effect(ModState&, u8 ch, u8 eff, u8 param);   // the parts of a row's first tick (D305)
 void mod_apply_effect(ModState&, u8 ch, u8 eff, u8 param);
 u32  mod_tick_frames(ModState&);
 u32  mod_step_at(ModState&, u32 tick);

@@ -14,7 +14,7 @@ contents at the next handoff; the details live in the linked pages.
 - The game is playable from start to end of what exists: Chapters 1 to 4, Chapter 5 with its ending, a 3D hub, a main menu, three saved games,
   changeable keys, full screen. Chapters 1 and 2 are flat, 3 to 5 are in 3D.
 - M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284), M4o (every tap is a step, gliding, D285 and D286), M4p (Backspace rewinds, D287) and M4q (look 4 faster, D289 and D290) came after it; of these only M4q was tested there: look 4 went from 21.4 to 24.9 fps. The rest is not yet played there. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D305.
+- No dispatch is running. The next free decision number is D313.
 
 ## Next
 
@@ -26,6 +26,12 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 2. **The game on the Dell with the ending's music (M5d, D304, [record](../../raw/reviews/2026-12-25-m5d-sound-of-the-ending.md)).**
    The owner approved the music, after hearing it alone on the Dell from a small player that needs no graphics driver. Built
    and tested, on `main` since `286f023`. The game itself with this music is not tested there.
+
+3. **The owner reads the opening and the Cores' pages (M5g to M5i, D308 to D312, with C's notes, [record](../../raw/reviews/2026-12-25-m5h-kathy-and-the-backstory.md)):** NEW GAME in the menu shows them.
+   Built and tested, not pushed yet.
+4. **Push M5e to M5i, when the owner asks.** They are committed on `main`. M5e: the splash screen's theme (D305, D306,
+   [record](../../raw/reviews/2026-12-25-m5e-splash-theme.md)), approved by the owner; the game now starts with the splash, which waits
+   for a key. M5f: FIRE alone jumps the block in room 3 (D307, [record](../../raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md)). All are built and tested, not on the Dell.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.
@@ -41,6 +47,8 @@ Questions for the owner are in [open questions](open-questions.md).
   ([practice](wiki-branch-practice.md)).
 - Ask before every Dell run, and separately before a reboot.
 - The owner picks the model for each dispatch.
+- The player is Kathy, Kitty's ancestor: text in the game calls her Kathy. The old notes are by C, never named
+  as the developer he is hinted to be ([decision](../../raw/project/2026-12-25-c-wrote-the-old-notes.md)). The game is meant to be long and to grow ([decision](../../raw/project/2026-12-25-player-is-kathy-and-long-game.md)).
 
 ## Dispatching
 
@@ -63,12 +71,13 @@ Questions for the owner are in [open questions](open-questions.md).
 - **Dell:** it is shared with the Vulkan4AROS sessions. Ask them first, check the spool is empty, delete only your own
   folder in `RAM:`, and say when you are done. Never fill its memory or run `Avail FLUSH`: only the owner can reset
   it. See [Verification and CI](verification-and-ci.md).
-- **Linux tests:** draw with lavapipe only, never on the NVIDIA card. `kitty` without options plays full screen; use
+- **Linux tests:** draw with lavapipe only, never on the NVIDIA card. `kitty` without options plays full screen and waits at the splash for a key; use
   `SDL_VIDEODRIVER=offscreen` in scripts.
 - **Gates:** `tools/gates.sh` tests the last commit. For uncommitted work, stage new files with `git add -N`, write
   `git diff --binary HEAD` to a file and pass it with `--patch FILE`.
 - **Live gates** (`Docs/Development/dispatch/*_gates.sh`): at most two side by side. They depend on timing, and M4k and M4l write
   `build/spv` anew while they run.
+- **Live gates that play a fresh game** need `--no-story`, or FIRE for the opening's pages (D308).
 - **AROS builds:** source `Docs/Development/aros-env.sh` first.
 
 ## See Also

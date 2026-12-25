@@ -601,6 +601,30 @@ static void test_live_keys() {
     check(kx() == 1, "D285: taps do not reach into the next room");
     check(keys(R, "+! -! 1").world.player.jump_timer != 0, "D285: a fire tap within a tick jumps");
 
+    // D307: the block is at 4; she walks up to it and stands at 3.
+    const char* B = "r03_block";
+    keys(B, "+E 30 -E 10");
+    check(kx() == 3, "D307: a block stops her");
+    keys(0, "+! 4 -! 40");
+    check(kx() == 5 && g_ps.world.player.state == 0, "D307: fire alone carries her over the block, and no further");
+    keys(0, "+! 4 -! 40");
+    check(kx() == 5, "D307: a jump with nothing before her is on the spot");
+    keys(0, "+W 2 -W 10 +! 4 -! 40");
+    check(kx() == 3, "D307: and back over it");
+    for (u32 n = 0; n <= 40; n += 5) {
+        char k[64], what[64];
+        std::snprintf(k, sizeof k, "+E 30 -E 10 +! 2 -! %u +E 60", n + 1);
+        std::snprintf(what, sizeof what, "D307: fire, then right %u ticks later", n);
+        keys(B, k);
+        check(g_ps.world.player.win == 1, what);
+    }
+    keys(B, "+E 30 -E 10 +W 2 -W 20 +! 2 -! 40");
+    check(kx() == 2, "D307: turned away from the block she stays");
+    keys(B, "+E 30 -E 10 +! 2 -!");
+    check(session_rewind(g_ps, g_ps.world.head.tick), "D307: a rewind in the jump");
+    keys(0, "40");
+    check(kx() == 3, "D307: does not go on with it");
+
     keys("r10_requester", "+E 24 1");
     check(g_ps.req_open == 1 && g_ps.req_sel == 0, "D285: walking in leaves the dialog on Retry");
     keys("r10_requester", "+E 23 -E +W -W +E -E 40");

@@ -17,6 +17,7 @@ void aud_fill(Audio&, i16* buf, size_t frames);
 void mod_load(Audio&, const u8* mod, size_t n);
 void mod_mute(Audio&, u8 channel, bool muted);
 void mod_seek(Audio&, u32 position);
+void mod_free(Audio&);
 void mod_order(Audio&, u8 order);          // from the start of a place in the order table (D304)
 struct GuruCtx;
 void guru_report(GuruCtx&, const char* file, u32 line, const char* msg);
