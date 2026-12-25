@@ -1577,3 +1577,9 @@
 - Raw: raw/project/2026-12-25-c-wrote-the-old-notes.md
 - Updated: Game design v3
 - Updated: Handoff: start here
+
+## [2026-12-25] ingest | Wiki branch practice
+- Disposition: Update
+- Raw: raw/process/2026-12-25-main-push-8be5b06.md
+- Updated: Handoff: start here
+- Updated: M4 implementation

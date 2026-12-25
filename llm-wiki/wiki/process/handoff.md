@@ -28,8 +28,8 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
    and tested, on `main` since `286f023`. The game itself with this music is not tested there.
 
 3. **The owner reads the opening and the Cores' pages (M5g to M5i, D308 to D312, with C's notes, [record](../../raw/reviews/2026-12-25-m5h-kathy-and-the-backstory.md)):** NEW GAME in the menu shows them.
-   Built and tested, not pushed yet.
-4. **Push M5e to M5i, when the owner asks.** They are committed on `main`. M5e: the splash screen's theme (D305, D306,
+   Built and tested, on `main` since `8be5b06`.
+4. **M5e to M5i are on `main` since `8be5b06`.** M5e: the splash screen's theme (D305, D306,
    [record](../../raw/reviews/2026-12-25-m5e-splash-theme.md)), approved by the owner; the game now starts with the splash, which waits
    for a key. M5f: FIRE alone jumps the block in room 3 (D307, [record](../../raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md)). All are built and tested, not on the Dell.
 

@@ -416,7 +416,7 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
   shows the splash of its era until a key ([record](../../raw/reviews/2026-12-25-m5e-splash-theme.md)).
 - **Checked:** the 9 gates and the live gates M4g to M4p without M4m.
 - The owner approved the theme on 2026-12-25.
-- **Open:** not tried on the Dell; not pushed yet.
+- **Open:** not tried on the Dell; on `main` since `8be5b06`.
 
 ## M5f — FIRE jumps the block by itself (built 2026-12-25)
 
@@ -439,14 +439,14 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 - **D311:** the story's pages are data, `data/story/core_awakening.story`; more pages need no code. The opening has six pages, every
   Core one of its own before its goal ([record](../../raw/reviews/2026-12-25-m5h-kathy-and-the-backstory.md)).
 - **Checked:** the 9 gates, the live gates and `m5g_story_gates.sh`.
-- **Open:** not on the Dell; not pushed yet.
+- **Open:** not on the Dell; on `main` since `8be5b06`.
 
 ## M5i — the notes of C (built 2026-12-25)
 
 - The old notes are by C, who is mysterious; the story hints that he is a developer ([decision](../../raw/project/2026-12-25-c-wrote-the-old-notes.md)).
 - **D312:** a `note` page, and five notes, one per Core ([record](../../raw/reviews/2026-12-25-m5i-the-notes-of-c.md)).
 - **Checked:** the 9 gates, `m5g_story_gates.sh`, M4i and M4k.
-- **Open:** the owner has not read the notes; not on the Dell; not pushed yet.
+- **Open:** the owner has not read the notes; not on the Dell; on `main` since `8be5b06`.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
