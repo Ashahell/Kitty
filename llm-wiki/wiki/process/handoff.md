@@ -25,7 +25,7 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
    credits. Built and tested, on `main` since `f1de592`. Still open: a Dell run.
 2. **The game on the Dell with the ending's music (M5d, D304, [record](../../raw/reviews/2026-12-25-m5d-sound-of-the-ending.md)).**
    The owner approved the music, after hearing it alone on the Dell from a small player that needs no graphics driver. Built
-   and tested, not pushed yet. The game itself with this music is not tested there.
+   and tested, on `main` since `286f023`. The game itself with this music is not tested there.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.
