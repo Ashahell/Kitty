@@ -378,9 +378,9 @@ static void cache_limit() {
         u32 slot = ff_cache_add(c, w, 8, 8, &goal, 1, g_queue);
         check(slot == i, "D107 limit: four cached fields are accepted, in order");
     }
-    u32 fifth = 0;
-    check(ff_cache_add(c, w, 8, 8, &fifth, 1, g_queue) == FF_MAX_FIELDS,
-          "D107 limit: a fifth cached field is refused");
+    u32 extra = 0;
+    check(ff_cache_add(c, w, 8, 8, &extra, 1, g_queue) == FF_MAX_FIELDS,
+          "D107 limit: one cached field too many is refused");
     check(c.count == FF_MAX_FIELDS, "D107 limit: a refused add does not change the count");
 }
 

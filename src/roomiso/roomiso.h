@@ -23,8 +23,8 @@ struct IsoScene {
 
 // Scale and origin for a room of w x h cells; false (s untouched) when it cannot be shown.
 bool iso_place(u32 w, u32 h, IsoScene* s);
-// The whole room. era 1 to 4 (D291): with artwork, in the era's colours (palette 16 to 23, r_set_era);
-// 4 is the garden, the others are the foundry. era 0: plain blocks. False when the room cannot be shown or something did not fit in the arrays;
+// The whole room. era 1 to 5 (D291): with artwork, in the era's colours (palette 16 to 23, r_set_era);
+// 4 is the garden, 5 the SMP Heart with a region for each of them (D295), the others are the foundry. era 0: plain blocks. False when the room cannot be shown or something did not fit in the arrays;
 // never writes past capv or capi. `cat` is a skin's mesh, or 0: then a block in era 0, and the
 // game's own cat in the others (D292).
 bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoScene* s,

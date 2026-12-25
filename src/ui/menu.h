@@ -112,6 +112,16 @@ void caption_frame(const char* line1, const char* line2, UiFrame* out);
 constexpr u32 REQ_QUADS = 32;
 void requester_frame(u32 sel, UiFrame* out);
 
+// M5b (D298): the warm reboot, REBOOT_TICKS long: the four regions of Chapter 5 turn white one
+// by one, the screen goes dark once, and the five modules report. The whole frame; false when
+// it is over. The white comes and goes once: nothing flickers.
+constexpr u32 REBOOT_TICKS = 300;
+bool reboot_frame(u32 tick, UiFrame* out);
+// M5b (D299): the credits, two lines at a time for CREDIT_TICKS each, under the hub in a
+// caption_frame. False when they are over.
+constexpr u32 CREDIT_TICKS = 175;
+bool credits_line(u32 tick, const char** line1, const char** line2);
+
 // M4g (D259), M4n (D283): one centred line on a small panel at the bottom, letters shown
 // as capitals. The panel joins the frame's rects and the text its glyphs, so it can be
 // added after either. False, and nothing added, for an empty line, one of more than 38

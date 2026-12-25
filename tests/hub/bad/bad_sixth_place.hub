@@ -1,4 +1,4 @@
-; a fifth place: FF_MAX_FIELDS is 4 (D135)
+; a sixth place: FF_MAX_FIELDS is 5 (D135)
 HUB hub_v0
 ROOM tests/hub/hub_v0.room
 PLACE a 1,1
@@ -6,3 +6,4 @@ PLACE b 2,1
 PLACE c 3,1
 PLACE d 4,1
 PLACE e 5,1
+PLACE f 6,1

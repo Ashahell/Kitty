@@ -80,6 +80,16 @@ static bool parse_id(const char* s, char* name, size_t n) {
     return true;
 }
 
+// The gate has a pad of its own: a mutex gate its pedestal (D221), a semaphore gate its exit
+// pad (D293), a forkjoin gate a Fork Pad (D294). They ride in the seal pair, marked by retry.
+static bool has_pad(const RoomSrcGate& g) {
+    return (g.kind == G_MUTEX || g.kind == G_SEMA || g.kind == G_FORKJOIN) && g.retry;
+}
+
+static const char* pad_name(u32 kind) {
+    return kind == G_SEMA ? "exit pad" : kind == G_FORKJOIN ? "fork pad" : "pedestal";
+}
+
 static u32 id_hash(const char* s) {
     HashState h;
     h.fnv = FNV_OFFSET;
@@ -281,6 +291,8 @@ bool room_parse_file(const char* path, RoomSource* out) {
                     // M3u: on a mutex gate the retry flag marks its pedestal
                     // (see below), so a bare retry there is refused.
                     if (k == G_MUTEX) { ok = fail("retry not on a mutex gate"); break; }
+                    if (k == G_SEMA) { ok = fail("retry not on a semaphore gate"); break; }
+                    if (k == G_FORKJOIN) { ok = fail("retry not on a forkjoin gate"); break; }
                     retry = 1;
                 } else if (std::strncmp(tok[i], "cancel-seals=", 13) == 0) {
                     if (!parse_pos(tok[i] + 13, &sx, &sy)) { ok = fail("cancel-seals must be x,y"); break; }
@@ -293,6 +305,21 @@ bool room_parse_file(const char* path, RoomSource* out) {
                     have_ped = true;
                     if (px >= r.w || py >= r.h) { ok = fail("pedestal out of bounds"); break; }
                     if (!floor_at(r, px, py)) { ok = fail("pedestal not on floor"); break; }
+                } else if (std::strncmp(tok[i], "leave=", 6) == 0) {
+                    // D293: the exit pad of a counting semaphore: a thread gives its place
+                    // back by stepping onto it.
+                    if (k != G_SEMA) { ok = fail("leave= only on a semaphore gate"); break; }
+                    if (!parse_pos(tok[i] + 6, &px, &py)) { ok = fail("GATE leave must be x,y"); break; }
+                    have_ped = true;
+                    if (px >= r.w || py >= r.h) { ok = fail("exit pad out of bounds"); break; }
+                    if (!floor_at(r, px, py)) { ok = fail("exit pad not on floor"); break; }
+                } else if (std::strncmp(tok[i], "pad=", 4) == 0) {
+                    // D294: the Fork Pad: with one in the room, recordings start only there.
+                    if (k != G_FORKJOIN) { ok = fail("pad= only on a forkjoin gate"); break; }
+                    if (!parse_pos(tok[i] + 4, &px, &py)) { ok = fail("GATE pad must be x,y"); break; }
+                    have_ped = true;
+                    if (px >= r.w || py >= r.h) { ok = fail("fork pad out of bounds"); break; }
+                    if (!floor_at(r, px, py)) { ok = fail("fork pad not on floor"); break; }
                 } else {
                     ok = fail("unknown GATE field '%s'", tok[i]);
                     break;
@@ -301,6 +328,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             if (!ok) break;
             if (!have_pos) { ok = fail("GATE needs pos="); break; }
             if (k == G_FORKJOIN && n > JOIN_COUNT_MAX) { ok = fail("forkjoin n= must be 1 to 4"); break; }   // D281
+            if (k == G_SEMA && have_ped && (n == 0 || n > SEMA_COUNT_MAX)) { ok = fail("semaphore n= must be 1 to 4 with leave="); break; }
             if (gx >= r.w || gy >= r.h) { ok = fail("GATE pos out of bounds"); break; }
             if (!floor_at(r, gx, gy)) { ok = fail("GATE pos not on floor"); break; }
             if (r.gate_count + r.req_count >= MAX_GATES + MAX_REQUESTERS) { ok = fail("too many gates"); break; }
@@ -354,13 +382,13 @@ bool room_parse_file(const char* path, RoomSource* out) {
                     if (!taken && r.spawn_x == px && r.spawn_y == py) taken = true;
                     if (!taken) {
                         for (u32 j = 0; j + 1 < r.gate_count; j++) {
-                            if (r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
+                            if (has_pad(r.gate[j]) &&
                                 r.gate[j].seal_x == px && r.gate[j].seal_y == py) {
                                 taken = true; break;
                             }
                         }
                     }
-                    if (taken) ok = fail("pedestal cell taken");
+                    if (taken) ok = fail("%s cell taken", pad_name(k));
                     if (!ok) break;
                 }
             }
@@ -398,9 +426,9 @@ bool room_parse_file(const char* path, RoomSource* out) {
             // M3u (D221): a pedestal may not sit on the goal — the goal is
             // known only now, after the object list.
             for (u32 j = 0; j < r.gate_count; j++) {
-                if (r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
+                if (has_pad(r.gate[j]) &&
                     r.gate[j].seal_x == r.goal_x && r.gate[j].seal_y == r.goal_y) {
-                    ok = fail("pedestal cell taken");
+                    ok = fail("%s cell taken", pad_name(r.gate[j].kind));
                     break;
                 }
             }
@@ -420,17 +448,17 @@ bool room_parse_file(const char* path, RoomSource* out) {
     // after the pedestal on its cell.
     for (u32 i = 0; i < r.gate_count; i++) {
         const RoomSrcGate& pg = r.gate[i];
-        if (pg.kind != G_MUTEX || !pg.retry) continue;
+        if (!has_pad(pg)) continue;
         u32 px = pg.seal_x, py = pg.seal_y;
         for (u32 j = 0; j < r.gate_count; j++) {
-            if (r.gate[j].x == px && r.gate[j].y == py) return fail("pedestal cell taken");
-            if (j != i && r.gate[j].kind == G_MUTEX && r.gate[j].retry &&
-                r.gate[j].seal_x == px && r.gate[j].seal_y == py) return fail("pedestal cell taken");
+            if (r.gate[j].x == px && r.gate[j].y == py) return fail("%s cell taken", pad_name(pg.kind));
+            if (j != i && has_pad(r.gate[j]) &&
+                r.gate[j].seal_x == px && r.gate[j].seal_y == py) return fail("%s cell taken", pad_name(pg.kind));
         }
         for (u32 j = 0; j < r.req_count; j++)
-            if (r.req[j].x == px && r.req[j].y == py) return fail("pedestal cell taken");
+            if (r.req[j].x == px && r.req[j].y == py) return fail("%s cell taken", pad_name(pg.kind));
         for (u32 j = 0; j < r.win_count; j++)
-            if (r.win[j].x == px && r.win[j].y == py) return fail("pedestal cell taken");
+            if (r.win[j].x == px && r.win[j].y == py) return fail("%s cell taken", pad_name(pg.kind));
     }
     if (!floor_at(r, r.goal_x, r.goal_y)) return fail("WIN pos not on floor");
     *out = r;
@@ -477,7 +505,7 @@ void room_compile(const RoomSource& src, RoomBin* out, u16 room_id) {
         // M3u (D221): a mutex gate with a pedestal carries it in the gate's
         // pad fields (pad0 = x, pad1 = y, pad2 = 1). Rooms without pedestal=
         // keep pad0..pad3 = 0 and compile byte-identically.
-        if (src.gate[i].kind == G_MUTEX && src.gate[i].retry) {
+        if (has_pad(src.gate[i])) {   // D293, D294: the other pads the same way
             rb.gate[i].pad0 = (u16)src.gate[i].seal_x;
             rb.gate[i].pad1 = (u16)src.gate[i].seal_y;
             rb.gate[i].pad2 = 1;

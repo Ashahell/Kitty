@@ -2,7 +2,7 @@
 
 > Sources: Kitty session handoff, 2026-12-24; Arrow keys in 3D (owner decision), 2026-12-24; M4q look 4 speed, 2026-12-24
 > Raw: [Session handoff](../../raw/process/2026-12-24-session-handoff.md); [Arrow keys in 3D](../../raw/project/2026-12-24-arrow-keys-in-3d-decision.md); [M4q look 4 speed](../../raw/reviews/2026-12-24-m4q-look-4-speed.md)
-> Updated: 2026-12-24
+> Updated: 2026-12-25
 
 ## Overview
 
@@ -11,16 +11,18 @@ contents at the next handoff; the details live in the linked pages.
 
 ## State
 
-- The game is playable from start to end of what exists: Chapters 1 to 4, a 3D hub, a main menu, three saved games,
-  changeable keys, full screen. Chapters 1 and 2 are flat, 3 and 4 are in 3D.
+- The game is playable from start to end of what exists: Chapters 1 to 4, Chapter 5 with its ending, a 3D hub, a main menu, three saved games,
+  changeable keys, full screen. Chapters 1 and 2 are flat, 3 to 5 are in 3D.
 - M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284), M4o (every tap is a step, gliding, D285 and D286), M4p (Backspace rewinds, D287) and M4q (look 4 faster, D289 and D290) came after it; of these only M4q was tested there: look 4 went from 21.4 to 24.9 fps. The rest is not yet played there. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D293.
+- No dispatch is running. The next free decision number is D300.
 
 ## Next
 
-Proposed order; none of it is approved yet.
+The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-semaphore-and-order-decisions.md)).
 
-1. **Chapter 5 and the finale.**
+1. **What is left of the finale (GDD v3 3.3):** Kitty's failed swarm, the Archivist's README, the arrival of the Contribs, and
+   FORBID in the last room. Ask the owner first. Chapter 5 with its last room, the warm reboot and the credits are built
+   (M5a and M5b, D293 to D299, [record](../../raw/reviews/2026-12-25-m5b-finale.md)), not committed on 2026-12-25.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.
@@ -62,6 +64,8 @@ Questions for the owner are in [open questions](open-questions.md).
   `SDL_VIDEODRIVER=offscreen` in scripts.
 - **Gates:** `tools/gates.sh` tests the last commit. For uncommitted work, stage new files with `git add -N`, write
   `git diff --binary HEAD` to a file and pass it with `--patch FILE`.
+- **Live gates** (`Docs/Development/dispatch/*_gates.sh`): at most two side by side. They depend on timing, and M4k and M4l write
+  `build/spv` anew while they run.
 - **AROS builds:** source `Docs/Development/aros-env.sh` first.
 
 ## See Also

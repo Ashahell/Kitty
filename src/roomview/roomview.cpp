@@ -131,14 +131,16 @@ void draw_waits(RoomView& v, const RoomGlide* gl) {
 }
 
 // D281: above a join gate that asks for clones, one mark for each: green once it is there.
+// D293: above a semaphore with an exit pad, one for each place: green while it is free.
 void draw_counts(RoomView& v) {
     for (u32 g = 0; g < MAX_GATES; g++) {
         const GateRec& gr = v.w.gate[g];
-        if (gr.pos == 0 || gr.kind != G_FORKJOIN) continue;
-        u32 here = gr.count ? gate_clones(v.w, g) : 0;
-        float x = ccx(v, gr.pos & 0xFFFFu) - (float)gr.count * 3.0f + 1.0f;
+        if (gr.pos == 0) continue;
+        u32 n = gr.kind == G_FORKJOIN ? gr.count : sema_places(v.w, g);      // D293: its places
+        u32 here = n == 0 ? 0 : gr.kind == G_FORKJOIN ? gate_clones(v.w, g) : gr.count;
+        float x = ccx(v, gr.pos & 0xFFFFu) - (float)n * 3.0f + 1.0f;
         float y = (float)(v.oy + (gr.pos >> 16) * v.cell) - 6.0f;
-        for (u32 i = 0; i < gr.count; i++, x += 6.0f) add_rect(v, x, y, x + 4.0f, y + 4.0f, i < here ? 6 : 14);
+        for (u32 i = 0; i < n; i++, x += 6.0f) add_rect(v, x, y, x + 4.0f, y + 4.0f, i < here ? 6 : 14);
     }
 }
 
@@ -195,6 +197,7 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
         if (w.gate[g].pos == 0) continue;
         gates++;
         if (w.gate[g].kind == G_FORKJOIN) { forkjoin = 1; gates += w.gate[g].count; }   // D281: the marks
+        gates += sema_places(w, g);
     }
     // M3x D239: a cancelled requester seals its cell with a wall; the seal
     // adds at most one wall run, so one more quad per sealed requester.
@@ -204,7 +207,7 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
         if (w.req[i].seal != 0) seals++;
     }
     for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind != E_NONE) ents++;
-    for (u32 i = 2; i < 10; i++) if (w.pad[i].kind == K_PEDESTAL) peds++;
+    for (u32 i = 2; i < 10; i++) if (w.pad[i].kind == K_PEDESTAL || w.pad[i].kind == K_LEAVE || w.pad[i].kind == K_FORKPAD) peds++;
     n += gates + reqs + ents + 2 * peds + seals;
     if (forkjoin) n += MAX_CLONES;
     if (forkjoin && (w.head.flags & WF_LOCKS)) n += 2 * MAX_CLONES;
@@ -240,6 +243,11 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
     // free 0, held by Kitty 7, held by a clone 5
     for (u32 i = 2; i < 10; i++) {
         const PadRec& p = v.w.pad[i];
+        if (p.kind == K_LEAVE || p.kind == K_FORKPAD) {   // D293, D294: a plate of the gate's colour
+            add_mark(v, ccx(v, p.x), ccy(v, p.y), 7, p.kind == K_LEAVE ? 10 : 8);
+            add_mark(v, ccx(v, p.x), ccy(v, p.y), 5, p.state == 0 ? 0 : (p.state & 1u) ? 7 : 5);
+            continue;
+        }
         if (p.kind != K_PEDESTAL) continue;
         add_mark(v, ccx(v, p.x), ccy(v, p.y), 8, 9);
         u8 inner = (p.state == 0) ? 0 : ((p.state == 1) ? 7 : 5);
@@ -290,6 +298,8 @@ void glide_step(RoomGlide& g, const World& w, const ForkRec* forks) {
             bool runs = c.cursor > 0 && c.cursor < c.length && c.cursor <= FORK_TICKS;
             phase = runs ? c.pad0 : 0;
             dir = runs ? forks[i - 1].input[c.cursor - 1][0] : 0;
+            // D293: one that waits for a place stands before the gate, not halfway in it.
+            if (runs && sema_waits(w, i, cx, cy, forks[i - 1].input[c.cursor][0])) phase = 0;
         }
         if (dir) g.dir[i] = (u8)dir;
         float part = (float)phase / (float)TICKS_PER_CELL;

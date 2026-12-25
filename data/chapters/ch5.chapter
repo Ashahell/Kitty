@@ -1,0 +1,7 @@
+; D293: chapter 5, the SMP Heart: SEMAPHORE. More rooms go at the end (D253: a flag is a position).
+CHAPTER ch5
+ROOM tests/rooms/r51_sema_intro.room
+ROOM tests/rooms/r52_sema_return.room
+ROOM tests/rooms/r53_sema_two.room
+ROOM tests/rooms/r54_sema_lock.room
+ROOM tests/rooms/r55_finale.room

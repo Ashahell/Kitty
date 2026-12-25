@@ -94,7 +94,8 @@ static const char* k_rooms[] = {
     "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
-    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin", "r51_sema_intro",
+    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale",
 };
 
 static void test_rooms() {
@@ -411,7 +412,7 @@ static void test_hub() {
     scene_init(s);
     check(iso_hub(w, h, hf, d, g, 0, 0, &s) && s.ndraw == 2, "D282: the hub draws, Kitty last");
     u32 dark = of_pal(s, 12), lit = of_pal(s, 4);
-    check(dark > 0 && lit > 0, "D282: two buildings are lit and two are dark");
+    check(dark > 0 && lit > 0, "D282: two buildings are lit and the others dark");
     float x = 0, y = 0;
     check(box_of(s, s.draw[1], &x, &y) && std::fabs(x - 9.5f) < 0.01f && std::fabs(y - 2.5f) < 0.01f,
           "D282: she stands at the shop");
@@ -421,7 +422,8 @@ static void test_hub() {
     iso_hub(w, h, hf, d, g, 0, 0, &s);
     check(box_of(s, s.draw[1], &x, &y) && std::fabs(x - 9.0f) < 0.01f && std::fabs(y - 2.5f) < 0.01f,
           "D282: halfway a step she is between the cells");
-    g.ch[2].open = g.ch[3].open = 1;
+    g.count = d.place_count;
+    for (u32 i = 0; i < g.count; i++) g.ch[i].open = g.ch[i].rooms = 1;
     scene_init(s);
     iso_hub(w, h, hf, d, g, 0, 0, &s);
     check(of_pal(s, 12) == 0 && of_pal(s, 4) > lit, "D282: all open, none is dark");
@@ -459,6 +461,51 @@ static void test_count_marks() {
     check(green[1] == green[0] + 12 && green[2] == green[0] + 24, "D281: a green one for each that is there");
 }
 
+// --- the counting semaphore and its pads (D293, D294) ------------------------------
+static void test_sema_marks() {
+    RoomSource src;
+    RoomBin rb;
+    check(room_parse_file("tests/rooms/r53_sema_two.room", &src), "D293: r53 parses");
+    room_compile(src, &rb, 0);
+    static World w;
+    lv_world_from_room(w, rb);
+    IsoScene s;
+    u32 green[3] = {}, red[3] = {}, kitty[2] = {};
+    for (u32 n = 0; n < 3; n++) {        // free places: 2, 1, 0; Kitty has the first taken one
+        w.gate[0].count = 2 - n;
+        w.pad[2].state = (1u << n) - 1;
+        scene_init(s);
+        check(iso_room(w, rb.w, rb.h, 0, 0, &s), "D293: it draws");
+        green[n] = of_pal(s, 6);
+        red[n] = of_pal(s, 14);
+    }
+    check(green[0] == green[1] + 12 && green[1] == green[2] + 12, "D293: a green mark for each free place");
+    check(red[1] == red[0] + 12 && red[2] == red[1] + 12, "D293: a red one for each that is taken");
+    for (u32 n = 0; n < 2; n++) {
+        w.pad[2].state = n;
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 5);
+        kitty[n] = of_pal(s, 7);
+    }
+    check(kitty[1] == kitty[0] + 12, "D293: the exit pad shows that Kitty has a place");
+    u32 used = 0;                        // D295: the colours of all four regions
+    for (u32 i = 0; i < s.nv; i++) used |= 1u << s.v[i].c[0];
+    check((used >> 16 & 0xFFu) == 0xFFu, "D295: every region is in the picture");
+
+    // D297: lock 1 has one gold cube on its pedestal and one over its door, lock 2 two of each.
+    check(room_parse_file("tests/rooms/r55_finale.room", &src), "D297: r55 parses");
+    room_compile(src, &rb, 0);
+    lv_world_from_room(w, rb);
+    u32 gold[2] = {};
+    for (u32 n = 0; n < 2; n++) {
+        if (n) w.pad[6].kind = 0;        // lock 2's pedestal gone: one lock left, no numbers
+        scene_init(s);
+        iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 5);
+        gold[n] = of_pal(s, 7);
+    }
+    check(rb.gate[4].kind == G_MUTEX && gold[0] == gold[1] + 6 * 12, "D297: two locks are numbered, one is not");
+}
+
 // --- the artwork (D291) ------------------------------------------------------------
 static bool faces_camera(const IsoScene& s, u32 d = 0) {
     for (u32 t = s.draw[d].first; t + 2 < s.draw[d].first + s.draw[d].count; t += 3) {
@@ -483,7 +530,7 @@ static void test_art_rooms() {
         lv_world_from_room(w, rb);
         IsoScene s;
         scene_init(s);
-        for (u32 era = 1; era <= 4; era++) {
+        for (u32 era = 1; era <= 5; era++) {
             scene_init(s);
             bool ok = iso_room(w, rb.w, rb.h, 0, 0, &s, 0, era);
             for (u32 i = 0; i < s.ni; i++) ok = ok && s.ix[i] < s.nv;
@@ -540,14 +587,14 @@ static void test_art_hub() {
     hub_init(h, hf, d, w, rb.w, rb.h);
     HubGame g;
     std::memset(&g, 0, sizeof g);
-    g.count = 4;
-    for (u32 i = 0; i < 4; i++) g.ch[i].rooms = 3;
+    g.count = 5;
+    for (u32 i = 0; i < 5; i++) g.ch[i].rooms = 3;
     hub_kitty_init(g.kitty, d, 0);
     for (u32 era = 1; era <= 4; era++) {
         IsoScene s;
         u32 dark[2];
         for (u32 all = 0; all < 2; all++) {
-            for (u32 i = 0; i < 4; i++) g.ch[i].open = i == 0 || all;
+            for (u32 i = 0; i < 5; i++) g.ch[i].open = i == 0 || all;
             scene_init(s);
             check(iso_hub(w, h, hf, d, g, 0, 0, &s, era) && s.ndraw == 2, "D291: the hub draws, Kitty last");
             check(faces_camera(s) && s.draw[0].count / 3 <= 4400, "D291: it faces the camera, within the budget");
@@ -671,6 +718,7 @@ int main() {
     test_art_gate();
     test_art_hub();
     test_hub();
+    test_sema_marks();
     test_count_marks();
     test_place();
     test_exact();

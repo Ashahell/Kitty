@@ -31,7 +31,8 @@ constexpr u32 SOLVE_DEFAULT_BUDGET = 500000;
 // grammar has no pad object, so the gate's presence is the pad). With the cap
 // the edge's branching stays bounded, so the budget and "INCONCLUSIVE, never
 // hangs" are unchanged.
-constexpr u32 FORK_THREAD_MACROS = 4;    // macro moves in a recorded thread
+constexpr u32 FORK_THREAD_MACROS = 9;    // macro moves in a recorded thread, at most
+static u32 g_thread_max = 4;             // and in this room (set in search)
 constexpr u32 FORK_VERB_COMMITS = 2;     // V_FORK_COMMIT + V_JOIN_WAIT
 
 // One recorded thread, as the macro moves whose InputLines the player held
@@ -51,6 +52,12 @@ struct ThreadSpec {
 // search is exactly as before.
 static bool g_lock_room = false;
 static bool g_counted = false;           // a join gate asks for a number of clones (D281)
+// D293: the room has a counting semaphore. A clone has farther to go there, so a thread may be
+// up to 9 moves long; to keep that searchable it has no waits (a full gate makes the clone wait
+// by itself) and no steps into walls. In a room with a Fork Pad (D294) the fork edge is
+// offered on the pad, wherever the gates are.
+static bool g_sema_room = false;
+static bool g_fork_pads = false;
 constexpr u8 TMV_TAP = 5;                // a thread's pedestal tap: fire down, fire up
 
 // mv 1..4 maps onto the direction bits N/E/S/W in order.
@@ -238,6 +245,9 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
         for (u32 i = 0; i < 10; i++) ps[i] = w.pad[i].state;
         fnv1a_bytes(&h, ps, sizeof ps);
     }
+    for (u32 g = 0; g < MAX_GATES; g++) {              // D293: who has a place
+        if (sema_counts(w, g)) fnv1a_bytes(&h, &w.pad[2 + g].state, sizeof w.pad[2 + g].state);
+    }
     fnv1a_bytes(&h, w.grid, GRID_BYTES);
     if (g_session_mode) {
         for (u32 i = 0; i < MAX_CLONES; i++) {
@@ -264,17 +274,63 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
 
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
 
+// The cells from every cell to a join gate that asks for clones, through walls never; and the
+// ticks one recording for it takes at least (0 for any other gate). Set in search.
+static u16 g_gate_far[MAX_GATES][GRID_W * GRID_H];
+static u32 g_pad_far[MAX_GATES];
+static u32 one_fork(u32 g) {
+    return g_pad_far[g] ? PIE_HOLD_TICKS + g_pad_far[g] * TICKS_PER_CELL + 1u : 0u;
+}
+
+static void gate_far(const World& w) {
+    static u16 todo[GRID_W * GRID_H];
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        const GateRec& gr = w.gate[g];
+        g_pad_far[g] = 0;
+        if (gr.pos == 0 || gr.kind != G_FORKJOIN || gr.count == 0) continue;
+        u16* far = g_gate_far[g];
+        for (u32 i = 0; i < GRID_W * GRID_H; i++) far[i] = 0xFFFF;
+        u32 n = 0, at = (gr.pos >> 16) * GRID_W + (gr.pos & 0xFFFFu);
+        far[at] = 0;
+        todo[n++] = (u16)at;
+        for (u32 i = 0; i < n; i++) {
+            u32 x = todo[i] % GRID_W, y = todo[i] / GRID_W;
+            const u32 nx[4] = { x + 1, x - 1, x, x }, ny[4] = { y, y, y + 1, y - 1 };
+            for (u32 d = 0; d < 4; d++) {
+                if (nx[d] >= GRID_W || ny[d] >= GRID_H || sim_wall_at(w, nx[d], ny[d])) continue;
+                u32 cell = ny[d] * GRID_W + nx[d];
+                if (far[cell] == 0xFFFF) { far[cell] = (u16)(far[todo[i]] + 1); todo[n++] = (u16)cell; }
+            }
+        }
+        u32 near = 0;
+        for (u32 k = 2; g_fork_pads && k < 2 + MAX_GATES; k++) {
+            if (w.pad[k].kind != K_FORKPAD) continue;
+            u32 d = far[w.pad[k].y * GRID_W + w.pad[k].x];
+            if (!near || d < near) near = d;
+        }
+        g_pad_far[g] = near ? near : 1u;
+    }
+}
+
 // D281: ticks that must still go into recordings before a join gate that asks for clones
 // opens. 0 unless every way to the goal leads through one that is short of clones. A fork is
-// made beside the gate, so its thread has a move in it: hold, one cell, press. Clones never
-// come from anywhere else, so the bound is admissible.
+// made beside the gate, or on the Fork Pad (D294), so its thread has the cells to the gate in
+// it: hold, the cells, press. A clone counts while it is on the gate or has the lines left to
+// get there; walls only grow, so g_gate_far never says too much. Clones never come from
+// anywhere else, so the bound is admissible.
 u32 clones_due(const World& w) {
-    u32 live = 0;
-    for (u32 i = 0; i < MAX_CLONES; i++) live += w.clone[i].active ? 1u : 0u;
     u32 due = 0;
     for (u32 g = 0; g < MAX_GATES; g++) {
         const GateRec& gr = w.gate[g];
-        if (gr.pos == 0 || gr.kind != G_FORKJOIN || gr.count <= live) continue;
+        if (gr.pos == 0 || gr.kind != G_FORKJOIN || gr.count == 0) continue;
+        u32 live = 0;
+        for (u32 i = 0; i < MAX_CLONES; i++) {
+            const CloneRec& c = w.clone[i];
+            if (!c.active) continue;
+            u32 left = c.length > c.cursor ? c.length - c.cursor + c.pad0 : 0u;   // pad0: into a step
+            if (g_gate_far[g][c.cur_y * GRID_W + c.cur_x] * TICKS_PER_CELL <= left) live++;
+        }
+        if (gr.count <= live) continue;
         static u8 seen[GRID_W * GRID_H];
         static u16 todo[GRID_W * GRID_H];
         std::memset(seen, 0, sizeof seen);
@@ -293,7 +349,7 @@ u32 clones_due(const World& w) {
                 if (!seen[cell]) { seen[cell] = 1; todo[n++] = (u16)cell; }
             }
         }
-        u32 need = (gr.count - live) * (PIE_HOLD_TICKS + TICKS_PER_CELL + 1u);
+        u32 need = (gr.count - live) * one_fork(g);
         if (!seen[goal] && need > due) due = need;
     }
     return due;
@@ -509,7 +565,7 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
                 w.pad[2 + g].kind != K_PEDESTAL) {
                 kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_MUTEX_CLAIM; n++;
             }
-            if (w.gate[g].kind == G_SEMA && w.gate[g].count > 0) {
+            if (w.gate[g].kind == G_SEMA && !sema_counts(w, g) && w.gate[g].count > 0) {
                 kinds[n] = M_VERB; dirs[n] = (u8)g; args[n] = V_SEMA_PASS; n++;
             }
         }
@@ -543,6 +599,37 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
 
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs);
 
+// D293: the thread's last move does something: a step not into a wall, a tap on a pedestal.
+// D296: nor a step straight back, unless it was to an exit pad or a join gate; and a whole
+// thread ends with a tap, on an exit pad or on a join gate: any steps after that do nothing.
+static bool thread_goes(const World& w, const ThreadSpec& t, u32 n) {
+    static const i32 dx[5] = { 0, 0, 1, 0, -1 }, dy[5] = { 0, -1, 0, 1, 0 };   // wait, N, E, S, W
+    i32 x = (i32)w.player.cell_x, y = (i32)w.player.cell_y, px = x, py = y;
+    for (u32 i = 0; i < n; i++) {
+        px = x; py = y;
+        if (t.mv[i] != TMV_TAP) { x += dx[t.mv[i]]; y += dy[t.mv[i]]; }
+    }
+    auto matters = [&](i32 cx, i32 cy) {
+        for (u32 g = 0; g < MAX_GATES; g++) {
+            if (w.gate[g].kind == G_FORKJOIN && w.gate[g].pos == ((u32)cx | ((u32)cy << 16))) return true;
+        }
+        for (u32 i = 2; i < 2 + MAX_GATES; i++) {
+            if (w.pad[i].kind == K_LEAVE && w.pad[i].x == (u32)cx && w.pad[i].y == (u32)cy) return true;
+        }
+        return false;
+    };
+    u8 mv = t.mv[n - 1];
+    if (mv != TMV_TAP) {
+        if (sim_wall_at(w, (u32)x, (u32)y)) return false;
+        if (n >= 2 && t.mv[n - 2] != TMV_TAP && (mv + 1) % 4 + 1 == t.mv[n - 2] && !matters(px, py)) return false;
+        return n < t.n || matters(x, y);
+    }
+    for (u32 i = 2; i < 2 + MAX_GATES; i++) {
+        if (w.pad[i].kind == K_PEDESTAL && w.pad[i].x == (u32)x && w.pad[i].y == (u32)y) return true;
+    }
+    return false;
+}
+
 // D131: enumerate the fork edge's threads. Every sequence of 1..
 // FORK_THREAD_MACROS macro moves is a thread the player could have recorded;
 // the cap keeps the edge's branching (and so the search) bounded. Each
@@ -555,7 +642,8 @@ static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
         u32 ends = cost + PIE_HOLD_TICKS + thread_lines(t) + (g_lock_room ? PIE_HOLD_TICKS + 1u : 1u) +
                    goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
         if (g_counted) {
-            u32 due = clones_due(w), one = PIE_HOLD_TICKS + TICKS_PER_CELL + 1u;
+            u32 due = clones_due(w), one = 0;   // the thread at hand is one of them at most
+            for (u32 g = 0; g < MAX_GATES; g++) if (one_fork(g) > one) one = one_fork(g);
             if (due > one) ends += due - one;
         }
         if (ends > c.bound || (c.best.found && ends > c.best.ticks)) return;
@@ -577,8 +665,9 @@ static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
         c.cur_len--;
         return;
     }
-    for (u32 mv = 0; mv <= (g_lock_room ? (u32)TMV_TAP : 4u); mv++) {
+    for (u32 mv = g_sema_room ? 1u : 0u; mv <= (g_lock_room ? (u32)TMV_TAP : 4u); mv++) {
         t.mv[depth] = (u8)mv;
+        if (g_sema_room && !thread_goes(w, t, depth + 1)) continue;
         fork_thread(c, w, cost, verbs, gate, t, depth + 1);
         if (c.expansions >= c.budget) return;
     }
@@ -624,8 +713,13 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
             u32 gy = (w.gate[g].pos >> 16) & 0xFFFFu;
             i32 dx = (i32)gx - (i32)w.player.cell_x;
             i32 dy = (i32)gy - (i32)w.player.cell_y;
-            if (dx < -1 || dx > 1 || dy < -1 || dy > 1) continue;
-            for (u32 tn = 1; tn <= FORK_THREAD_MACROS; tn++) {
+            if (g_fork_pads) {
+                const PadRec& p = w.pad[2 + g];
+                if (p.kind != K_FORKPAD || p.x != w.player.cell_x || p.y != w.player.cell_y) continue;
+            } else if (dx < -1 || dx > 1 || dy < -1 || dy > 1) {
+                continue;
+            }
+            for (u32 tn = 1; tn <= g_thread_max; tn++) {
                 ThreadSpec t;
                 std::memset(&t, 0, sizeof t);
                 t.n = (u8)tn;
@@ -782,10 +876,18 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     World w;
     lv_world_from_room(w, rb);
     g_lock_room = g_session_mode && (w.head.flags & WF_LOCKS) != 0;
+    g_sema_room = false;
+    g_fork_pads = false;
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        if (sema_counts(w, g)) g_sema_room = true;
+        if (w.pad[2 + g].kind == K_FORKPAD) g_fork_pads = true;
+    }
+    g_thread_max = g_sema_room ? FORK_THREAD_MACROS : 4;
     g_counted = false;
     for (u32 g = 0; g < src.gate_count; g++) {
         if (src.gate[g].kind == G_FORKJOIN && src.gate[g].n > 0) g_counted = true;
     }
+    gate_far(w);
     goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
     walk(*c, w, 0, 0);
     std::memset(out, 0, sizeof *out);

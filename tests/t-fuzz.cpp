@@ -54,6 +54,11 @@ static const RoomEntry k_rooms[] = {
     { "r33_join_merge",  true  },
     { "r34_join_two",    true  },
     { "r43_forkjoin",    true  },
+    { "r51_sema_intro",  true  },
+    { "r52_sema_return", true  },
+    { "r53_sema_two",    true  },
+    { "r54_sema_lock",   true  },
+    { "r55_finale",      true  },
 };
 
 // --- the generator (D241) ----------------------------------------------------
@@ -196,12 +201,20 @@ static void check_wall(const Session& s, const RoomBin& rb, RoomState& rs,
 // changes the two in a fixed order inside a tick — the pedestal state in its
 // steps 1-3, the linked door's holders mirroring it in step 4 — so after a
 // whole tick the two agree; this check runs after every line.
-static void check_holder(const Session& s, RoomState& rs, const char* room,
+static void check_holder(const Session& s, const RoomBin& rb, RoomState& rs, const char* room,
                          u32 play, u32 line) {
     g_checks++;
     const World& w = s.world;
     char seen[96];
     for (u32 g = 0; g < MAX_GATES; g++) {
+        // D293: a counting semaphore never loses or gains a place: those free and those taken
+        // are the room's n.
+        if (sema_counts(w, g) && sema_places(w, g) != rb.gate[g].n) {
+            std::snprintf(seen, sizeof seen, "semaphore g=%u free=%u holders=%x n=%u", g,
+                          w.gate[g].count, w.pad[2 + g].state, (u32)rb.gate[g].n);
+            fail(rs, CK_HOLDER, room, play, line, seen);
+            return;
+        }
         if (w.gate[g].kind != G_MUTEX) continue;
         const PadRec& p = w.pad[2 + g];
         if (p.kind != K_PEDESTAL) continue;
@@ -270,7 +283,7 @@ static void play_one(u32 ri, const RoomEntry& re, u32 play, const RoomBin& rb,
         session_tick_line(*s1, lines[i]);   // D241: no verb is committed
         fed = i + 1;
         check_wall(*s1, rb, rs, re.name, play, fed);
-        check_holder(*s1, rs, re.name, play, fed);
+        check_holder(*s1, rb, rs, re.name, play, fed);
         check_bound(*s1, rb, bound, rs, re.name, play, fed);
         if (s1->world.player.win || s1->world.player.lose) break;
     }

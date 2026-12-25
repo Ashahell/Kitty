@@ -1,0 +1,16 @@
+; r53_sema_two — SMP Heart/Ch5: two places, three threads (D293). The join gate asks for two
+; clones, and Kitty comes after them: one of the clones must leave its place on the way.
+ROOM r53_sema_two 9 4 ch5
+SEED 0x53
+PAR 172 4 2
+HINT two places for the three of you
+GRID
+#########
+#.......#
+####.####
+#########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=3,1 n=2 leave=4,2
+GATE j1 forkjoin pos=5,1 n=2 pad=2,1
+WIN exit pos=7,1

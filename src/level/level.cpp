@@ -57,6 +57,16 @@ void lv_world_from_room(World& w, const RoomBin& rb) {
             w.pad[2 + i].state = 0;
             w.head.flags |= WF_LOCKS;
         }
+        if (g.kind == G_SEMA && g.pad2 == 1) {   // D293: the exit pad of a counting semaphore
+            w.pad[2 + i].x = g.pad0;
+            w.pad[2 + i].y = g.pad1;
+            w.pad[2 + i].kind = K_LEAVE;
+        }
+        if (g.kind == G_FORKJOIN && g.pad2 == 1) {   // D294: the Fork Pad
+            w.pad[2 + i].x = g.pad0;
+            w.pad[2 + i].y = g.pad1;
+            w.pad[2 + i].kind = K_FORKPAD;
+        }
     }
     for (u32 i = 0; i < rb.win_count && i < MAX_WINDOWS; i++) {
         const RoomWindowBin& p = rb.win[i];

@@ -405,6 +405,10 @@ struct RunArgs {
     u32 menu_level;
     bool art_tried, art;
     KeySet* keys;           // M4h D261: the player's keys (Kitty/Keys)
+    // M5b D298, D299: the ending, after the last room: the warm reboot, then the credits over
+    // the hub. ending_tick counts the ticks of the part that shows.
+    u8 ending;              // 0 none, 1 the reboot, 2 the credits
+    u32 ending_tick;
     u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
@@ -418,17 +422,24 @@ static void hint_start(RunArgs& a) {
     LOGF(*a.plat, "hint=menu");
 }
 
+// The game's last room, whose win brings the ending (M5b D298).
+static bool last_room(const RunArgs& a) {
+    return a.chaps && a.chapter == &a.chaps[a.chap_n - 1] && a.chapter_i + 1 == a.chapter->count;
+}
+
 // M4n D283, D284: the line under the picture while a player plays, or 0. A room that is
 // over says what FIRE does; else the room's own HINT, or how to end its recording; else
 // "ESC: MENU" for its time.
 static const char* bottom_line(const RunArgs& a) {
     if (a.room_log || !a.splash_windowed) return 0;
+    if (a.ending) return a.ending == 2 ? "fire: skip" : 0;
     if (!a.in_hub) {
         const World& w = a.session->world;
         if (w.player.lose) return "fire: try again";
         if (w.player.win) {
             if (!a.chapter) return "fire: play again";
             if (a.chapter_i + 1 < a.chapter->count) return "fire: next room";
+            if (last_room(a)) return "fire: warm reboot";
             return a.chaps ? "fire: workbench" : "chapter finished";
         }
         if (a.room_src->hint[0]) {
@@ -498,7 +509,9 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         else hub_game_frame(*hub->hub, *hub->hd, g, &uf);
         if (line) line_frame(line, &uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
-        if (p >= 0 && (u32)p < g.count) {
+        const char *l1 = 0, *l2 = 0;
+        if (hub->ending == 2 && credits_line(hub->ending_tick, &l1, &l2)) caption_frame(l1, l2, &uf);
+        else if (p >= 0 && (u32)p < g.count) {
             char name[HUB_NAME_LEN + 12];
             if (g.ch[p].open) rt_fmt(name, sizeof name, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
             else rt_fmt(name, sizeof name, "%s closed", hub->hd->place[p].name);
@@ -533,8 +546,25 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     r_present(r);
 }
 
+// D298: the warm reboot has the screen to itself.
+static void render_reboot(RunArgs& a, u32 tick) {
+    RendCtx& r = *a.r;
+    a.scene->nv = a.scene->ni = a.scene->ndraw = 0;
+    r_splash_want(r, false);
+    r_begin(r, 0, tick);
+    r_draw(r, a.scene->dl, 1);
+    UiFrame uf;
+    if (reboot_frame(a.ending_tick, &uf)) r_append_ui(r, uf);
+    UIRects ui;
+    std::memset(&ui, 0, sizeof ui);
+    ui.quads = 1;
+    r_overlay(r, ui, 1);
+    r_present(r);
+}
+
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
+    if (a.ending == 1 && !(a.menu && a.menu->open)) { render_reboot(a, tick); return; }
     render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
                 bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
 }
@@ -611,13 +641,30 @@ static void hub_enter(RunArgs& a) {
     while (at + 1 < a.chap_n && a.hub_game.ch[at].won == a.hub_game.ch[at].rooms) at++;
     hub_kitty_init(a.hub_game.kitty, *a.hd, at);
     a.in_hub = true;
+    a.ending = 0;
     LOGF(*a.plat, "hub=open at=%s", a.hd->place[at].name);
     game_era(a);
+}
+
+// D298, D299: the reboot, then the credits over the hub, then the hub is Kitty's again.
+static void ending_go(RunArgs& a, u8 part) {
+    if (part == 2) hub_enter(a);
+    a.ending = part;
+    a.ending_tick = 0;
+    LOGF(*a.plat, "ending=%s", part == 1 ? "reboot" : part == 2 ? "credits" : "done");
+}
+
+static void ending_step(RunArgs& a) {
+    a.ending_tick++;
+    const char *l1, *l2;
+    if (a.ending == 1 && a.ending_tick >= REBOOT_TICKS) ending_go(a, 2);
+    else if (a.ending == 2 && !credits_line(a.ending_tick, &l1, &l2)) ending_go(a, 0);
 }
 
 // One tick of the hub.
 static void hub_step(RunArgs& a) {
     hub_tick(*a.hub, *a.hf);
+    if (a.ending) return;                // Kitty rests while the credits show
     // Kitty may leave the cell in the tick that ends the timer; no step is given up here.
     session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0);
     hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
@@ -671,6 +718,7 @@ static void room_rewind(RunArgs& a) {
 static void room_goto(RunArgs& a, u32 i) {
     const ChapterDef& ch = *a.chapter;
     a.chapter_i = i;
+    a.ending = 0;
     a.chapter_end = false;
     // Every room was opened before the window opened; a file that went away
     // since ends the chapter here, and the finished room stays.
@@ -704,7 +752,8 @@ static void room_next(RunArgs& a) {
             a.chapter_end = true;
             LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
         }
-        if (a.chaps) hub_enter(a);
+        if (last_room(a)) ending_go(a, 1);   // M5b D298
+        else if (a.chaps) hub_enter(a);
         return;
     }
     room_goto(a, a.chapter_i + 1);
@@ -1017,7 +1066,8 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
+                if (a.ending) { if (fire) ending_go(a, a.ending == 1 ? 2 : 0); }   // M5b D298: skip
+                else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
@@ -1029,8 +1079,9 @@ static void menu_art(RunArgs& a) {
                 render_splash(*a.r, i);
             } else {
                 render_play(a, sim_tick);
-                if (!paused && a.in_hub) {
-                    hub_step(a);
+                if (!paused && (a.in_hub || a.ending)) {
+                    if (a.in_hub) hub_step(a);
+                    if (a.ending) ending_step(a);
                     advance = true;
                 } else if (!paused && !a.room_done) {
                     room_step(a);
@@ -1122,7 +1173,8 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
+                if (a.ending) { if (fire) ending_go(a, a.ending == 1 ? 2 : 0); }   // M5b D298: skip
+                else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
                 else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
@@ -1185,7 +1237,8 @@ static void menu_art(RunArgs& a) {
                 // way so the run ends (the windowed run is not tested here).
                 if (show) render_play(a, tick);
                 if (a.in_hub) hub_step(a);
-                else if (!a.room_done) room_step(a);
+                else if (!a.ending && !a.room_done) room_step(a);
+                if (a.ending) ending_step(a);
                 ticks++;
             } else {
                 // M4e D251: the hub steps once per due tick — and not at
@@ -1330,7 +1383,7 @@ static void game_era(RunArgs& a) {
     else n = (u32)(a.chapter - a.chaps) + 1;
     a.iso_on = a.in_hub || a.iso_force || n >= 3;
     u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
-    flat_art(a, level);   // M4l D278, M4r D291: the era's artwork
+    flat_art(a, a.in_hub ? level : n);   // M4l D278, M4r D291: the era's artwork; chapter 5 has its own (D295)
     if (a.look_fixed || level == a.menu_level) return;
     a.menu_level = level;
     a.art_tried = false; a.art = false;   // the menu reads its picture again
@@ -1485,7 +1538,7 @@ struct EngineState {
     // logs chapter_refused and ends with rc 2; then every room is opened
     // once, so a bad one ends the run with room_refused before the window
     // opens; then the first room loads as with --room.
-    // M4i D266: --game does the same for data/chapters/ch1 to ch4, one per hub place.
+    // M4i D266: --game does the same for data/chapters/ch1 to ch5, one per hub place.
     if (o.chapter || o.game) {
         u32 chap_n = o.game ? hd.place_count : 1u;
         for (u32 c = 0; c < chap_n; c++) {

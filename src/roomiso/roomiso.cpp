@@ -232,6 +232,19 @@ constexpr IsoEra k_eras[4] = {
     { 17, 16, 17, 235, 235, 18, 18, 20, 19, 21, 20, 9 },
 };
 
+// D295, the SMP Heart (era 5): "every earlier look at once, one per region of the screen" (GDD
+// v3 3.2). The room is cut in four along x: Kickstart blue, Workbench grey, the foundry's
+// brown and the garden's green, with the foundry's shapes.
+constexpr IsoEra k_heart[4] = {
+    { 12, 16, 16, 235, 205, 16, 13, 17, 17, 17, 0, 0 },
+    { 19, 18, 18, 235, 205, 18, 13, 19, 19, 13, 0, 0 },
+    { 12, 20, 20, 235, 205, 21, 20, 21, 20, 7, 0, 0 },
+    { 23, 22, 22, 235, 205, 23, 22, 22, 23, 7, 0, 0 },
+};
+
+// The era of the cells in column x.
+const IsoEra& era_at(const IsoEra& e, u32 x, u32 w_) { return &e == k_heart ? k_heart[x * 4u / w_] : e; }
+
 // A fixed number for a cell, so the small things look scattered and never move.
 u32 scatter(u32 x, u32 y) { return (x * 7u + y * 13u + x * y * 5u) ^ ((x + 3u) * (y + 5u)); }
 
@@ -273,9 +286,10 @@ void add_roof(IsoRoom& r, bool ax, float cx, float cy, float u0, float u1, float
 }
 
 // The floor, drawn last because the rest hides much of it: steel plates with a grate here and there, or grass with tufts and flowers.
-void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
+void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& all, bool garden) {
     for (u32 y = 0; y < h_; y++) {
         for (u32 x = 0; x < w_; x++) {
+            const IsoEra& e = era_at(all, x, w_);
             if (sim_wall_at(r.w, x, y)) continue;
             float fx = (float)x, fy = (float)y;
             u32 k = scatter(x, y);
@@ -296,7 +310,19 @@ void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
             }
         }
     }
-    add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, e.seam, garden ? 235 : 255);
+    if (&all != k_heart) {
+        add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, all.seam, garden ? 235 : 255);
+        return;
+    }
+    for (u32 x0 = 0, x = 1; x <= w_; x++) {   // a region's own ground, and a bright line where two meet
+        if (x < w_ && x * 4u / w_ == x0 * 4u / w_) continue;
+        add_top(r, (float)x0, 0.0f, (float)x, (float)h_, 0.0f, era_at(all, x0, w_).seam, 255);
+        for (u32 y = 0; x < w_ && y < h_; y++) {
+            if (!sim_wall_at(r.w, x, y) && !sim_wall_at(r.w, x - 1, y))
+                add_top(r, (float)x - 0.04f, (float)y, (float)x + 0.04f, (float)y + 1.0f, 0.025f, 7, 255);
+        }
+        x0 = x;
+    }
 }
 
 // What hangs on a far wall, on the side that faces the room; ax: the wall along x, at y 0.
@@ -376,7 +402,7 @@ void art_wall(IsoRoom& r, u32 x, u32 y, u32 w_, u32 h_, const IsoEra& e, bool ga
 void art_walls(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
     for (u32 y = 0; y < h_; y++)
         for (u32 x = 0; x < w_; x++)
-            if (sim_wall_at(r.w, x, y)) art_wall(r, x, y, w_, h_, e, garden);
+            if (sim_wall_at(r.w, x, y)) art_wall(r, x, y, w_, h_, era_at(e, x, w_), garden);
 }
 
 // The goal: a white plate with a green ring and a stud at each corner.
@@ -425,6 +451,24 @@ void art_pedestal(IsoRoom& r, float cx, float cy, u8 inner) {
     add_block(r, cx, cy, 8, 0.0f, 0.06f, 9);
     add_slab(r, cx - 0.5f, cy - 0.5f, cx + 0.5f, cy + 0.5f, 0.06f, 0.12f, 0.1f, 9);
     add_block(r, cx, cy, 6, 0.12f, 0.16f, inner);
+}
+
+// D297: a lock's number in the last room, as dice show it: n gold cubes in a row, on the
+// front of its pedestal and over its door.
+void art_number(IsoRoom& r, float cx, float cy, float z, float half, u32 n) {
+    for (u32 i = 0; i < n; i++) {
+        float x = cx + ((float)i - (float)(n - 1) / 2.0f) * half * 3.0f;
+        add_box(r, x - half, cy - half, x + half, cy + half, z, z + 2.0f * half, 7);
+    }
+}
+
+// D293, D294: the plates to step on. An exit pad shows who has a place, as a pedestal shows who
+// has the lock; a Fork Pad has two halves.
+void art_plate(IsoRoom& r, float cx, float cy, bool fork, u8 inner) {
+    add_block(r, cx, cy, 7, 0.0f, 0.05f, fork ? 8 : 10);
+    if (!fork) { add_block(r, cx, cy, 5, 0.05f, 0.07f, inner); return; }
+    add_box(r, cx - 0.3f, cy - 0.2f, cx - 0.04f, cy + 0.2f, 0.05f, 0.07f, 13);
+    add_box(r, cx + 0.04f, cy - 0.2f, cx + 0.3f, cy + 0.2f, 0.05f, 0.07f, 13);
 }
 
 // A requester: a screen on a foot; a flat plate once it is answered.
@@ -505,7 +549,7 @@ void art_hub_ground(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
     add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, e.seam, 255);
 }
 
-// The hub's four places with artwork: the plain ones' sizes and spots. A closed one is dark.
+// The hub's five places with artwork: the plain ones' sizes and spots. A closed one is dark.
 void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, const IsoEra& e) {
     u8 body = open ? 4 : 3, trim = !open ? 12 : won ? 6 : 13, lit = open ? 7 : 12, roof = open ? e.roof_a : 12;
     if (kind == 0) {          // Exec's clock tower
@@ -541,6 +585,21 @@ void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, c
         add_box(r, x + 0.42f, y, x + 0.58f, y + 0.14f, 0.6f, 0.76f, open ? 9 : 12);
         add_roof(r, true, x, y, -0.06f, 1.06f, -0.2f, 0.36f, 1.1f, 1.45f, roof);
         add_box(r, x - 0.06f, y + 0.34f, x + 1.06f, y + 0.38f, 1.06f, 1.12f, trim);
+    } else if (kind == 4) {   // the SMP Heart: a column of five cores with a heart on it
+        add_box(r, x + 0.02f, y - 0.14f, x + 0.98f, y + 0.42f, 0.0f, 0.16f, open ? 2 : 12);
+        for (u32 i = 0; i < 5; i++) {
+            float z = 0.16f + 0.3f * (float)i;
+            add_box(r, x + 0.24f, y - 0.02f, x + 0.76f, y + 0.3f, z, z + 0.06f, open ? 10 : 12);
+            add_box(r, x + 0.14f, y - 0.08f, x + 0.86f, y + 0.36f, z + 0.06f, z + 0.3f, body);
+        }
+        add_box(r, x + 0.08f, y - 0.12f, x + 0.92f, y + 0.4f, 1.66f, 1.74f, trim);
+        static const float heart[5][3] = { { 0.0f, 0.07f, 0.0f }, { 0.0f, 0.14f, 0.09f }, { 0.0f, 0.21f, 0.18f }, { 0.0f, 0.25f, 0.27f }, { 0.13f, 0.1f, 0.36f } };
+        for (u32 i = 0; i < 5; i++) {       // rows of it, the top one in two halves
+            for (u32 k = 0; k < (i == 4 ? 2u : 1u); k++) {
+                float m = x + 0.5f + (k ? 1.4f * heart[i][0] : -1.4f * heart[i][0]), z = 1.78f + 1.2f * heart[i][2];
+                add_box(r, m - 1.4f * heart[i][1], y + 0.05f, m + 1.4f * heart[i][1], y + 0.25f, z, z + 0.108f, open ? 14 : 12);
+            }
+        }
     } else {                  // the garden gate
         for (u32 i = 0; i < 2; i++) {
             float a = i ? x + 0.94f : x - 0.22f;
@@ -714,12 +773,12 @@ void add_cat(IsoRoom& r, float cx, float cy, float z, u32 dir, const CatLook& lo
     sc->ndraw++;
 }
 
-// How high she stands: on the goal's plate and on a pedestal, going up at their edge.
+// How high she stands: on the goal's plate, on a pad and on a pedestal, going up at their edge.
 float cat_floor(const World& w, float x, float y) {
     float z = 0.02f;
     for (u32 i = 0; i < 10; i++) {
         const PadRec& p = w.pad[i];
-        float top = i == 0 && p.kind == K_GOAL ? 0.08f : i >= 2 && p.kind == K_PEDESTAL ? 0.16f : 0.0f;
+        float top = i == 0 && p.kind == K_GOAL ? 0.08f : i >= 2 && p.kind == K_PEDESTAL ? 0.16f : p.kind == K_LEAVE || p.kind == K_FORKPAD ? 0.07f : 0.0f;
         float dx = x - (float)p.x, dy = y - (float)p.y, d = dx < 0.0f ? -dx : dx, d2 = dy < 0.0f ? -dy : dy;
         if (d2 > d) d = d2;
         if (top == 0.0f || d >= 0.75f) continue;
@@ -748,7 +807,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     s->ndraw = 0;
     if (!iso_place(w_, h_, s)) return false;
     IsoRoom r = { w, s, false };
-    const IsoEra* e = era >= 1 && era <= 4 ? &k_eras[era - 1] : 0;   // D291
+    const IsoEra* e = era == 5 ? k_heart : era >= 1 && era <= 4 ? &k_eras[era - 1] : 0;   // D291, D295
     if (e) art_walls(r, w_, h_, *e, era == 4);
     else add_ground(r, w_, h_);
     // 3. goal (pad[0], K_GOAL): block 6/8, 0 to 0.08.
@@ -757,6 +816,11 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         else add_block(r, (float)w.pad[0].x + 0.5f, (float)w.pad[0].y + 0.5f, 6,
                   0.0f, 0.08f, 6);
     }
+    u32 locks = 0, lock_no[MAX_GATES] = {};     // D297: numbered in the file's order
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        if (w.gate[g].kind == G_MUTEX && w.pad[2 + g].kind == K_PEDESTAL) lock_no[g] = ++locks;
+    }
+    bool numbers = e == k_heart && locks > 1;
     // 4. gates with pos != 0: block 8/8, 0 to 0.7, or to 0.05 while
     // gate_open.
     for (u32 g = 0; g < MAX_GATES; g++) {
@@ -765,13 +829,16 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         u32 gx = gr.pos & 0xFFFFu;
         u32 gy = gr.pos >> 16;
         float z1 = gate_open(w, g) ? 0.05f : 0.7f;
-        if (e) art_gate(r, gx, gy, gr.kind, gate_open(w, g), e->cap);
+        if (e) art_gate(r, gx, gy, gr.kind, gate_open(w, g), era_at(*e, gx, w_).cap);
         else add_block(r, (float)gx + 0.5f, (float)gy + 0.5f, 8, 0.0f, z1, gate_pal(gr.kind));
-        if (gr.kind != G_FORKJOIN || gr.count == 0) continue;
+        if (numbers && lock_no[g]) art_number(r, (float)gx + 0.5f, (float)gy + 0.5f, 1.3f, 0.12f, lock_no[g]);
         // D281: over a join gate that asks for clones, one mark for each: green once it is there.
-        u32 here = gate_clones(w, g);
-        for (u32 i = 0; i < gr.count; i++) {
-            float mx = (float)gx + 0.5f + ((float)i - (float)(gr.count - 1) / 2.0f) * 0.55f;
+        // D293: over a semaphore, one for each place: green while it is free.
+        u32 n = gr.kind == G_FORKJOIN ? gr.count : sema_places(w, g);
+        if (n == 0) continue;
+        u32 here = gr.kind == G_FORKJOIN ? gate_clones(w, g) : gr.count;
+        for (u32 i = 0; i < n; i++) {
+            float mx = (float)gx + 0.5f + ((float)i - (float)(n - 1) / 2.0f) * 0.55f;
             add_block(r, mx, (float)gy + 0.5f, 3, 1.3f, 1.6f, i < here ? 6 : 14);
         }
     }
@@ -780,11 +847,22 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     // a clone 5.
     for (u32 i = 2; i < 10; i++) {
         const PadRec& p = w.pad[i];
+        if (p.kind == K_LEAVE || p.kind == K_FORKPAD) {
+            float px = (float)p.x + 0.5f, py = (float)p.y + 0.5f;
+            u8 who = (u8)(p.state == 0 ? 0 : (p.state & 1u) ? 7 : 5);
+            if (e) art_plate(r, px, py, p.kind == K_FORKPAD, who);
+            else add_block(r, px, py, 7, 0.0f, 0.05f, p.kind == K_FORKPAD ? 8 : 10);
+            continue;
+        }
         if (p.kind != K_PEDESTAL) continue;
         float cx = (float)p.x + 0.5f;
         float cy = (float)p.y + 0.5f;
         u8 inner = (p.state == 0) ? 0 : ((p.state == 1) ? 7 : 5);
-        if (e) { art_pedestal(r, cx, cy, inner); continue; }
+        if (e) {
+            art_pedestal(r, cx, cy, inner);
+            if (numbers) art_number(r, cx, cy + 0.44f, 0.12f, 0.06f, lock_no[i - 2]);
+            continue;
+        }
         add_block(r, cx, cy, 8, 0.0f, 0.12f, 9);
         add_block(r, cx, cy, 6, 0.12f, 0.16f, inner);
     }
@@ -835,7 +913,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
 }
 
 // D282: a hub building at its cell (x, y): thin, along the cell's far edge, so Kitty stands in
-// front of it. The four are a clock tower, a shop, a well and a gate, in the hub file's order.
+// front of it. The five are a clock tower, a shop, a well, a gate and the Heart, in the hub file's order.
 static void add_building(IsoRoom& r, u32 kind, float x, float y, u8 pal, u8 trim) {
     if (kind == 0) {
         add_box(r, x + 0.2f, y, x + 0.8f, y + 0.3f, 0.0f, 2.0f, pal);
@@ -850,6 +928,9 @@ static void add_building(IsoRoom& r, u32 kind, float x, float y, u8 pal, u8 trim
         add_box(r, x + 0.12f, y + 0.1f, x + 0.2f, y + 0.18f, 0.45f, 1.1f, pal);
         add_box(r, x + 0.8f, y + 0.1f, x + 0.88f, y + 0.18f, 0.45f, 1.1f, pal);
         add_box(r, x, y, x + 1.0f, y + 0.3f, 1.1f, 1.25f, trim);
+    } else if (kind == 4) {
+        for (u32 i = 0; i < 5; i++) add_box(r, x + 0.15f, y, x + 0.85f, y + 0.3f, 0.3f * (float)i, 0.3f * (float)i + 0.24f, pal);
+        add_box(r, x + 0.1f, y, x + 0.9f, y + 0.36f, 1.5f, 1.65f, trim);
     } else {
         add_box(r, x - 0.2f, y, x + 0.05f, y + 0.25f, 0.0f, 1.5f, pal);
         add_box(r, x + 0.95f, y, x + 1.2f, y + 0.25f, 0.0f, 1.5f, pal);

@@ -220,7 +220,7 @@ static const BadCase k_bad[] = {
     { "tests/hub/bad/bad_no_hub.hub",        2,  "HUB must be the first line" },
     { "tests/hub/bad/bad_no_room.hub",       2,  "missing ROOM" },
     { "tests/hub/bad/bad_unknown_kw.hub",    4,  "unknown keyword 'WINDOW'" },
-    { "tests/hub/bad/bad_fifth_place.hub",   8,  "a 5th place (FF_MAX_FIELDS)" },
+    { "tests/hub/bad/bad_sixth_place.hub",   9,  "a 6th place (FF_MAX_FIELDS)" },
     { "tests/hub/bad/bad_dup_place.hub",     5,  "duplicate place name plaza" },
     { "tests/hub/bad/bad_dup_nybble.hub",    6,  "duplicate resident id n1" },
     { "tests/hub/bad/bad_place_oob.hub",     4,  "PLACE out of bounds" },
@@ -385,7 +385,7 @@ static u32 run_ticks(HubState& h, const HubFields& hf, u32 n, u32* completions, 
 static void hub_v0_case() {
     HubDef d;
     check(hub_parse_file("tests/hub/hub_v0.hub", &d), "D138 hub_v0: the hub parses");
-    check(d.place_count == 4, "D138 hub_v0: four places");
+    check(d.place_count == 5, "D138 hub_v0: five places (D293: the Heart)");
     check(d.res_count == 6, "D138 hub_v0: six residents");
     RoomBin rb;
     check(room_compile_file(d.room, &rb, 0), "D138 hub_v0: its room compiles");
@@ -395,7 +395,7 @@ static void hub_v0_case() {
     static HubState h1;
     static HubFields hf1;
     check(hub_init(h1, hf1, d, w, rb.w, rb.h), "D138 hub_v0: hub_init");
-    check(hf1.cache.count == 4, "D138 hub_v0: one cached field per place");
+    check(hf1.cache.count == 5, "D138 hub_v0: one cached field per place");
     check(h1.res_count == 6, "D138 hub_v0: six residents in the state");
     for (u32 i = 0; i < h1.res_count; i++) {
         check(h1.res[i].stop == 0 && h1.res[i].timer == 0 && h1.res[i].mode == HUB_WALK,

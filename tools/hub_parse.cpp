@@ -149,7 +149,7 @@ bool hub_parse_file(const char* path, HubDef* out) {
         } else if (std::strcmp(tok[0], "PLACE") == 0) {
             if (!have_room) { ok = fail("PLACE before ROOM"); break; }
             if (nt != 3) { ok = fail("PLACE takes name x,y"); break; }
-            if (d.place_count >= HUB_MAX_PLACES) { ok = fail("a 5th place (FF_MAX_FIELDS)"); break; }
+            if (d.place_count >= HUB_MAX_PLACES) { ok = fail("a 6th place (FF_MAX_FIELDS)"); break; }
             HubPlace& pl = d.place[d.place_count];
             if (!parse_id(tok[1], pl.name, sizeof pl.name)) { ok = fail("PLACE name is not an id"); break; }
             if (place_taken(d, pl.name)) { ok = fail("duplicate place name %s", pl.name); break; }

@@ -5,7 +5,7 @@
 #include "sim_types.h"
 
 constexpr u16 FF_UNREACHED = 0xFFFFu;
-constexpr u32 FF_MAX_FIELDS = 4;
+constexpr u32 FF_MAX_FIELDS = 5;
 constexpr u32 FF_MAX_GOALS  = 16;
 
 struct FlowField {

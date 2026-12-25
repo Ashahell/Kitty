@@ -42,7 +42,8 @@ static const char* k_rooms[] = {
     "r06_forbid", "r07_sema", "r08_sema_series", "r09_mutex", "r10_requester",
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
-    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin",
+    "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin", "r51_sema_intro",
+    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale",
 };
 
 // The three exact pairs: quad count at tick 0 and the bound (D236).
@@ -813,14 +814,14 @@ static void test_chapter_flags() {
 
 // --- the chapter files of the game (D264) --------------------------------------
 static void test_game_chapters() {
-    static const char* const first[] = { "r01_corridor", "r21_fork_intro", "r31_join_intro", "r24_lock" };
-    for (u32 i = 0; i < 4; i++) {
+    static const char* const first[] = { "r01_corridor", "r21_fork_intro", "r31_join_intro", "r24_lock", "r51_sema_intro" };
+    for (u32 i = 0; i < 5; i++) {
         char path[64], room[64];
         std::snprintf(path, sizeof path, "data/chapters/ch%u.chapter", i + 1);
         std::snprintf(room, sizeof room, "tests/rooms/%s.room", first[i]);
         ChapterDef c;
         check(chapter_parse_file(path, &c), path);
-        check(c.count == (i == 0 ? 12u : i == 2 ? 4u : 3u) && !std::strcmp(c.room[0], room), "D264: its rooms");
+        check(c.count == (i == 0 ? 12u : i == 2 ? 4u : i == 4 ? 5u : 3u) && !std::strcmp(c.room[0], room), "D264: its rooms");
         check(chapter_bit(c, 0) == (int)i * 12, "D264: its name gives it its own flags");
     }
 }

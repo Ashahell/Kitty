@@ -1,7 +1,7 @@
 #pragma once
 // hub.h — M3d D135–D137: the hub (GDD v3 §7, delta F1 "one field per hub
 // place, all residents read it") and its simulation. A .hub file names the
-// room (an ordinary room file: the hub's grid), 1..4 places and 1..16
+// room (an ordinary room file: the hub's grid), 1..5 places and 1..16
 // residents, each walking a route of places with dwell times over the room's
 // cached flowfields (M3a D105/D107 — one field per place, slot == place index).
 //
@@ -17,7 +17,7 @@
 
 // Grammar and capacity caps (D135). Places are capped by the field cache
 // itself (FF_MAX_FIELDS); dwell is bounded so timer stays a small u32.
-constexpr u32 HUB_MAX_PLACES   = FF_MAX_FIELDS;   // 4
+constexpr u32 HUB_MAX_PLACES   = FF_MAX_FIELDS;   // 5
 constexpr u32 HUB_MAX_RESIDENTS = 16;
 constexpr u32 HUB_MAX_STOPS    = 8;
 constexpr u32 HUB_MAX_DWELL    = 65535u;

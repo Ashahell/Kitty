@@ -1,8 +1,8 @@
 # Room format
 
-> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M4a run, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Owner decisions, 2026-12-24; M4m round, 2026-12-24; M4n hints round, 2026-12-24
-> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [Owner decisions of 2026-12-24](../../raw/project/2026-12-24-stretch-hub-join-count-rewind-decisions.md); [M4m round](../../raw/reviews/2026-12-24-m4m-owner-decisions-round.md); [M4n hints round](../../raw/reviews/2026-12-24-m4n-hints-round.md)
-> Updated: 2026-12-24
+> Sources: Engine design rev 5, 2026-10-30; opencode prompt rev 5, 2026-10-29; Engine design rev 3 critique, 2026-10-29; Engine design rev 4 critique, 2026-10-29; M1 host implementation session record, 2026-12-09; Engine design delta proposal, 2026-12-10; F4 goal-field implementation record, 2026-12-10; Owner decisions on the splat/flowfield delta, 2026-12-10; M4a run, 2026-12-14; M4c dispatch prompt, 2026-12-15; M4c run, review and commit, 2026-12-15; Owner decisions, 2026-12-24; M4m round, 2026-12-24; M4n hints round, 2026-12-24; Exit pad and rooms first (owner decision), 2026-12-25; M5a semaphore rooms, 2026-12-25
+> Raw: [Engine design rev 5](../../raw/engine-design/2026-10-30-engine-design-rev5.md); [Rev 5 prompt](../../raw/dispatch/2026-10-29-engine-design-rev5-prompt.md); [Rev 3 critique](../../raw/reviews/2026-10-29-engine-design-rev3-critique.md); [Rev 4 critique](../../raw/reviews/2026-10-29-engine-design-rev4-critique.md); [Rev 5 hand patches](../../raw/reviews/2026-10-30-rev5-hand-patches.md); [M1 host implementation session record](../../raw/process/2026-12-09-m1-host-implementation.md); [Splat/flowfield delta](../../raw/engine-design/2026-12-10-splat-flowfield-delta.md); [F4 goal field in the tools](../../raw/process/2026-12-10-f4-goal-field-tools.md); [Owner decisions 1–3](../../raw/process/2026-12-10-splat-flowfield-owner-decisions-1-3.md); [M4a round](../../raw/process/2026-12-14-m4a-fork-join-round.md); [M4c dispatch prompt](../../raw/dispatch/2026-12-15-m4c-forkjoin-fix-prompt.md); [M4c run, review and commit](../../raw/reviews/2026-12-15-m4c-run-review-and-commit.md); [Owner decisions of 2026-12-24](../../raw/project/2026-12-24-stretch-hub-join-count-rewind-decisions.md); [M4m round](../../raw/reviews/2026-12-24-m4m-owner-decisions-round.md); [M4n hints round](../../raw/reviews/2026-12-24-m4n-hints-round.md); [Exit pad and rooms first](../../raw/project/2026-12-25-chapter-5-semaphore-and-order-decisions.md); [M5a semaphore rooms](../../raw/reviews/2026-12-25-m5a-semaphore-rooms.md)
+> Updated: 2026-12-25
 
 ## Overview
 
@@ -65,6 +65,12 @@ See [M4 implementation status](../process/m4-implementation.md).
 
 **A set number of clones (2026-12-24, D281):** `GATE id forkjoin pos=x,y n=N`, N from 1 to 4. The gate is open while
 at least N live clones stand on it. Without `n=` every live clone must stand on it, as before.
+
+## The exit pad and the Fork Pad (2026-12-25, M5a)
+
+- **D293:** `GATE id semaphore pos=x,y n=N leave=x,y`, N from 1 to 4. Entering the gate takes one of N places, the exit pad
+  gives it back. A clone waits at a full gate, Kitty is blocked. Without `leave=` nothing changes.
+- **D294:** `GATE id forkjoin pos=x,y pad=x,y`. In a room with a Fork Pad a recording starts only on it.
 
 ## Extensions (2026-12-10; accepted or deferred, not implemented)
 

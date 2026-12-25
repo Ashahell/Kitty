@@ -324,6 +324,42 @@ void requester_frame(u32 sel, UiFrame* out) {
     frame_text(out, 176.0f, 222.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
 }
 
+bool reboot_frame(u32 tick, UiFrame* out) {
+    if (!out) return false;
+    out->nrect = out->nquad = 0;
+    constexpr u32 TURN = 25, STEP = 12, DARK = 90, FIRST = 110, LINE = 20;
+    if (tick >= REBOOT_TICKS) return false;
+    if (tick < DARK) {
+        for (u32 i = 0; i < 4u; i++) {
+            frame_rect(out, 80.0f * (float)i, 0.0f, 80.0f * (float)(i + 1u), (float)UI_H,
+                       tick >= TURN + STEP * i ? (u8)MENU_PAL_TEXT : (u8)(16u + 2u * i));
+        }
+        return true;
+    }
+    frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, MENU_PAL_PANEL);
+    static const char* const line[7] = { "EXEC       RESIDENT", "INTUITION  RESIDENT", "GRAPHICS   RESIDENT",
+                                         "DOS        RESIDENT", "LAYERS     RESIDENT", "5 CORES ONLINE", "ALL SAVES KEPT" };
+    for (u32 i = 0; i < 7u && tick >= FIRST + LINE * i; i++) {
+        frame_text(out, 84.0f, 64.0f + 16.0f * (float)i + (i >= 5u ? 8.0f : 0.0f), line[i], i >= 5u ? MENU_PAL_HILITE : MENU_PAL_TEXT);
+    }
+    return true;
+}
+
+bool credits_line(u32 tick, const char** line1, const char** line2) {
+    static const char* const card[5][2] = {
+        { "Kitty: Core Awakening", "The system runs again" },
+        { "A game by", "Ashahel" },
+        { "Made for AROS", "Thank you to all who build it" },
+        { "For Fred Fish", "who shared the disks" },          // GDD v3 D2: a dedication, never a picture
+        { "And for you", "Thank you for playing" },
+    };
+    u32 i = tick / CREDIT_TICKS;
+    if (i >= 5u) return false;
+    *line1 = card[i][0];
+    *line2 = card[i][1];
+    return true;
+}
+
 bool line_frame(const char* text, UiFrame* out) {
     if (!text || !out) return false;
     u32 len = text_len(text);

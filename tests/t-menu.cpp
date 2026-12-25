@@ -716,6 +716,34 @@ static void workbench_checks() {
     caption_frame("a", "b", 0);    // must not dereference
 }
 
+// --- the ending (D298, D299) --------------------------------------------------------
+static void test_ending() {
+    UiFrame f;
+    u32 flips = 0, most = 0;
+    bool was = false;
+    for (u32 t = 0; t < REBOOT_TICKS; t++) {
+        check(reboot_frame(t, &f) && f.nrect > 0 && f.nquad <= UI_QUAD_MAX, "D298: every tick has a picture");
+        u32 white = 0;
+        for (u32 i = 0; i < f.nrect; i++) white += f.quads[i].pal == 13 ? 1u : 0u;
+        bool all = white == 4;
+        if (all != was) flips++;
+        was = all;
+        if (f.nquad - f.nrect > most) most = f.nquad - f.nrect;
+    }
+    check(flips == 2, "D298: the screen is white once");
+    check(most == 5 * 19 + 14 + 14, "D298: every line of the report fits");
+    check(!reboot_frame(REBOOT_TICKS, &f), "D298: and then it is over");
+    const char *a = 0, *b = 0;
+    u32 t = 0;
+    for (; credits_line(t, &a, &b); t += CREDIT_TICKS) {
+        u32 la = 0, lb = 0;
+        while (a[la]) la++;
+        while (b[lb]) lb++;
+        check(la && lb && la < 39 && lb < 39, "D299: the lines fit");
+    }
+    check(t == 5 * CREDIT_TICKS, "D299: five cards");
+}
+
 int main() {
     font_checks();
     settings_helper_checks();
@@ -726,6 +754,7 @@ int main() {
     requester_checks();
     hint_checks();
     workbench_checks();
+    test_ending();
 
     std::printf("t-menu checks=%d fails=%d\n", g_checks, g_fail);
     std::printf(g_fail ? "FAIL t-menu\n" : "PASS t-menu\n");

@@ -1,0 +1,17 @@
+; r51_sema_intro — SMP Heart/Ch5: the counting semaphore (D293). One place at the gate at
+; (3,1); the pad at (5,1) gives it back. The join gate behind it needs a clone, and clones are
+; made only on the Fork Pad at (2,1) (D294), so two threads must pass a gate for one: the
+; second waits there until the first is over the pad.
+ROOM r51_sema_intro 11 3 ch5
+SEED 0x51
+PAR 154 2 1
+HINT make a clone on the white pad
+GRID
+###########
+#.........#
+###########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=3,1 n=1 leave=5,1
+GATE j1 forkjoin pos=7,1 pad=2,1
+WIN exit pos=9,1

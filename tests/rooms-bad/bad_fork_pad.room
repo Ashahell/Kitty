@@ -1,0 +1,12 @@
+; D294: the Fork Pad lies on the floor
+ROOM bad_fork_pad 10 3 ch5
+SEED 0x1
+PAR 100 0 0
+GRID
+##########
+#........#
+##########
+ENDGRID
+SPAWN 1,1
+GATE j1 forkjoin pos=3,1 pad=4,0
+WIN exit pos=8,1

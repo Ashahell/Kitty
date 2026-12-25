@@ -111,6 +111,55 @@ bool gate_open(const World& w, u32 gi) {
     return false;
 }
 
+// ---------------------------------------------------------------------------
+// D293, the counting semaphore (GDD v3 5.1: "Up to N threads pass, and the N+1th waits until
+// one leaves"). A thread that steps onto the gate takes a place, and gives it back when it
+// steps onto the gate's exit pad. A thread has at most one place at a gate, and passes freely
+// while it has it. With no place free the gate is a wall for Kitty, and a clone waits before
+// it: its line stays, its cursor does not advance. A place stays taken when its thread ends or
+// dies, as a held lock does. `who` is 0 for Kitty, 1 + c for clone c. A World without an exit
+// pad gains no byte.
+// ---------------------------------------------------------------------------
+bool sema_counts(const World& w, u32 g) {
+    return g < MAX_GATES && w.gate[g].kind == G_SEMA && w.pad[2 + g].kind == K_LEAVE;
+}
+
+u32 sema_places(const World& w, u32 g) {
+    if (!sema_counts(w, g)) return 0;
+    u32 n = w.gate[g].count;
+    for (u32 held = w.pad[2 + g].state; held; held &= held - 1) n++;
+    return n;
+}
+
+static bool sema_shut(const World& w, u32 g, u32 who) {
+    return w.gate[g].count == 0 && !(w.pad[2 + g].state & (1u << who));
+}
+
+// The thread has just stepped onto cell (cx, cy).
+static void sema_step(World& w, u32 who, u32 cx, u32 cy) {
+    u32 bit = 1u << who;
+    for (u32 g = 0; g < MAX_GATES; g++) {
+        if (!sema_counts(w, g)) continue;
+        PadRec& p = w.pad[2 + g];
+        if (w.gate[g].pos == (cx | (cy << 16)) && !(p.state & bit) && w.gate[g].count > 0) {
+            w.gate[g].count--;
+            p.state |= bit;
+        } else if (p.x == cx && p.y == cy && (p.state & bit)) {
+            w.gate[g].count++;
+            p.state &= ~bit;
+        }
+    }
+}
+
+// The clone's next line walks into a gate with no free place.
+bool sema_waits(const World& w, u32 who, u32 cx, u32 cy, u32 dir) {
+    i32 dx, dy;
+    dir_delta(dir_normalize(dir), &dx, &dy);
+    if (dx == 0 && dy == 0) return false;
+    u32 g = gate_at(w, (u32)((i32)cx + dx), (u32)((i32)cy + dy));
+    return sema_counts(w, g) && sema_shut(w, g, who);
+}
+
 // One 1/8-cell of movement per held tick; the cell change lands when the
 // phase completes (TICKS_PER_CELL = 8 -> 6.25 cells/s, §5.1).
 //
@@ -120,8 +169,9 @@ bool gate_open(const World& w, u32 gi) {
 // open only when every live thread has arrived" — so the clone that must arrive
 // there is not turned away by the gate it arrives at; the player stays blocked
 // until the gate opens. No other gate kind, no other actor, no other rule.
+// who: 0 Kitty, 1 + c clone c.
 static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& in,
-                       bool jumping, bool clone) {
+                       bool jumping, u32 who) {
     u32 dir = dir_normalize(in.dir);
     if (dir == 0) { *phase = 0; return; }
     u32 held = requester_at(w, *cx, *cy);
@@ -136,8 +186,8 @@ static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& 
     if (nx < 0 || ny < 0) return;
     if (cell_blocked(w, (u32)nx, (u32)ny, jumping)) { *phase = 0; return; }
     u32 gi = gate_at(w, (u32)nx, (u32)ny);
-    if (gi < MAX_GATES && !gate_open(w, gi) &&
-        !(clone && w.gate[gi].kind == G_FORKJOIN)) {
+    bool shut = sema_counts(w, gi) ? sema_shut(w, gi, who) : gi < MAX_GATES && !gate_open(w, gi);
+    if (shut && !(who && w.gate[gi].kind == G_FORKJOIN)) {
         *phase = 0; return;
     }
     *phase += 1;
@@ -145,6 +195,7 @@ static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& 
         *cx = (u32)nx;
         *cy = (u32)ny;
         *phase = 0;
+        sema_step(w, who, *cx, *cy);
     }
 }
 
@@ -203,6 +254,7 @@ static void clone_step(World& w) {
         InputLine in;
         in.dir = (u8)(c.pad1 & 0xFFu);
         in.fire = (u8)((c.pad1 >> 8) & 0xFFu);
+        if (sema_waits(w, 1 + i, c.cur_x, c.cur_y, in.dir)) continue;   // D293: consume nothing
         c.pad1 = 0;
         c.cursor++;
         if (w.head.flags & WF_LOCKS) {
@@ -211,7 +263,7 @@ static void clone_step(World& w) {
             c.flags = (c.flags & ~1u) | fire;                  // bit 0: the line's fire bit
         }
         u32 phase = c.pad0;
-        move_actor(w, &c.cur_x, &c.cur_y, &phase, in, false, true);
+        move_actor(w, &c.cur_x, &c.cur_y, &phase, in, false, 1 + i);
         c.pad0 = phase;
         c.state = 1;
         for (u32 e = 0; e < MAX_ENTITIES; e++) {
@@ -314,7 +366,7 @@ void tick(World& w, const InputLine& in) {
     if (w.player.dir) w.hold[1]++;
     else w.hold[1] = 0;
     move_actor(w, &w.player.cell_x, &w.player.cell_y, &w.player.state, in,
-               w.player.jump_timer > 0, false);
+               w.player.jump_timer > 0, 0);
     w.player.off_x = (Fixed)((u32)w.player.state << 13);   // render-only, derived
     w.player.off_y = 0;
 
@@ -344,13 +396,14 @@ void tick(World& w, const InputLine& in) {
 
     // Step 5: locks/gates/window-depth evaluation. Gate cells stay closed
     // until their verb commits (§5.2); entering a semaphore cell spends one
-    // permit (permits are consumed, never returned); a requester opens its
+    // permit (permits are consumed, never returned; a gate with an exit pad
+    // did its own count in the move, D293); a requester opens its
     // dialog on enter; a forkjoin gate opens when every live clone arrived.
     u32 now_gi = gate_at(w, w.player.cell_x, w.player.cell_y);
     bool entered = w.player.cell_x != w.player.prev_cell_x ||
                    w.player.cell_y != w.player.prev_cell_y;
     if (entered && now_gi < MAX_GATES && w.gate[now_gi].kind == G_SEMA &&
-        w.gate[now_gi].count > 0) {
+        !sema_counts(w, now_gi) && w.gate[now_gi].count > 0) {
         w.gate[now_gi].count--;
     }
     u32 ri = requester_at(w, w.player.cell_x, w.player.cell_y);
@@ -445,7 +498,7 @@ u16 verb_commit(World& w, VerbId v, Arg a) {
     case V_SEMA_PASS: {
         if (a >= MAX_GATES) return E_SCHEMA;
         GateRec& g = w.gate[a];
-        if (g.kind != G_SEMA) return E_SCHEMA;
+        if (g.kind != G_SEMA || sema_counts(w, a)) return E_SCHEMA;   // D293: only by walking in
         if (g.count == 0) return E_SCHEMA;
         g.count--;
         return OK;

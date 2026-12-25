@@ -60,6 +60,7 @@ constexpr u32 MAX_REQUESTERS = 8;
 constexpr u32 MAX_GATES     = 8;
 constexpr u32 MAX_PADS      = 32;
 constexpr u32 JOIN_COUNT_MAX = 4;                    // clones a forkjoin gate can ask for (D281)
+constexpr u32 SEMA_COUNT_MAX = 4;                    // places of a gate with an exit pad (D293)
 constexpr u32 RING_KEYFRAMES = 19;                  // ceil(450/25)+1
 constexpr u32 KEYFRAME_PERIOD = 25;                 // 0.5 s
 constexpr u32 REWIND_TICKS  = 450;                  // 9 s [S1 NINE LIVES]
@@ -97,7 +98,12 @@ enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
 // A mutex gate g whose room declared `pedestal=x,y` carries its Lock Pedestal
 // (GDD v3 §5.1's MUTEX row) in w.pad[2 + g] (g = 0..7, slots 2..9): x, y the
 // cell, kind = K_PEDESTAL, state the holder (0 free, 1 Kitty, 2 + c clone c).
-enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE, K_PEDESTAL };
+// D293: a semaphore gate g whose room declared `leave=x,y` is a counting semaphore: its exit
+// pad is w.pad[2 + g] with kind = K_LEAVE and state the threads that have one of its places
+// (bit 0 Kitty, bit 1 + c clone c); gate.count is the number of free places.
+// D294: a forkjoin gate g whose room declared `pad=x,y` has the GDD's Fork Pad in w.pad[2 + g],
+// kind = K_FORKPAD: in a room with one, a recording starts only on it.
+enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE, K_PEDESTAL, K_LEAVE, K_FORKPAD };
 
 // Direction mask bits (InputLine byte 0, bits 0-3).
 constexpr u32 DIR_N = 1u << 0;
@@ -351,6 +357,13 @@ void sim_clone_feed(World&, u32 slot, const InputLine&);
 struct LockWait { u32 waiter; u32 gate; u32 holder; };
 u32 lock_waits(const World& w, LockWait* out, u32 cap);   // every waiting clone, slot order
 bool lock_deadlock(const World& w);                       // a cycle in the wait-for graph
+
+// D293: gate g is a counting semaphore (a semaphore gate with an exit pad), and the number of
+// places it has, taken or free (0 for any other gate).
+bool sema_counts(const World& w, u32 g);
+u32  sema_places(const World& w, u32 g);
+// Thread `who` (0 Kitty, 1 + c clone c) at (cx, cy) going dir finds no free place: a clone waits.
+bool sema_waits(const World& w, u32 who, u32 cx, u32 cy, u32 dir);
 
 // ---------------------------------------------------------------------------
 // snapshot/ interface (§3.1).

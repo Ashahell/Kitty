@@ -37,6 +37,19 @@ static bool room_has_forkjoin(const World& w) {
     return false;
 }
 
+// D294: Kitty can fork here: anywhere, or in a room with Fork Pads only on one.
+bool session_can_fork(const World& w) {
+    if (!room_has_forkjoin(w)) return false;
+    bool pads = false;
+    for (u32 i = 2; i < 2 + MAX_GATES; i++) {
+        const PadRec& p = w.pad[i];
+        if (p.kind != K_FORKPAD) continue;
+        if (p.x == w.player.cell_x && p.y == w.player.cell_y) return true;
+        pads = true;
+    }
+    return !pads;
+}
+
 // A live joined clone consumes one recorded line per tick from its record;
 // the offset is the clone's cursor, which lives in the World (R8).
 static void feed_clones(Session& s) {
@@ -265,13 +278,16 @@ bool session_fork_open(Session& s) {
     if (s.fork_slot != SESSION_NO_SLOT) return false;         // one at a time
     if (!s.has_world || s.world.player.win || s.world.player.lose) return false;
     bool locks = (s.world.head.flags & WF_LOCKS) != 0;
+    u32 held = 0;                                             // places taken at a semaphore
     for (u32 g = 0; g < MAX_GATES; g++) {                     // D281: a gate that counts clones
         if (s.world.gate[g].kind == G_FORKJOIN && s.world.gate[g].count > 0) locks = true;
+        if (sema_counts(s.world, g)) { locks = true; held |= s.world.pad[2 + g].state; }   // D293
     }
     u32 slot = SESSION_NO_SLOT;
     for (u32 i = 0; i < MAX_CLONES; i++) {
         if (s.ring.fork_live[i]) continue;
         if (locks && s.world.clone[i].active) continue;       // D228
+        if (held & (2u << i)) continue;                       // D293: a lost clone still has its place
         slot = i; break;
     }
     if (slot == SESSION_NO_SLOT) return false;                // the 16-slot cap
@@ -475,7 +491,7 @@ void session_tick(Session& s) {
     // commits here and the recording opens. D227 rule 5: not while the hold
     // that ended a recording is still down (fire_spent).
     if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent &&
-        room_has_forkjoin(s.world)) {
+        session_can_fork(s.world)) {
         if (commit(s, V_FORK_COMMIT, 0)) session_fork_open(s);
     }
 }

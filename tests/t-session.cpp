@@ -323,6 +323,65 @@ static void test_play_dialog() {
 // --- D281: a join gate that asks for two clones ---------------------------------
 static u32 h_now() { return session_hash(g_ps); }
 
+// --- D293, D294: the counting semaphore and the Fork Pad ------------------------
+static void test_semaphore() {
+    // r52: the Fork Pad at (2,1), the gate at (3,1) with one place, its exit pad at (5,2), the
+    // join gate at (7,1).
+    const World& w = g_ps.world;
+    play("r52_sema_return", "-!*30", 0);
+    check(!session_recording(g_ps) && g_ps.forks == 0, "D294: off the Fork Pad the hold records nothing");
+    check(sema_counts(w, 0) && !sema_counts(w, 1) && sema_places(w, 0) == 1 && sema_places(w, 1) == 0,
+          "D293: gate 0 counts one place, a join gate none");
+    const char* keep = "E*8 -!*25 -*1 E*40 -*1 -!*1 -*1";   // a thread straight to the join gate
+    play("r52_sema_return", keep, 0);
+    check(g_ps.joins == 1, "D294: on the pad it records");
+    feed(g_ps, "-*48");
+    check(w.clone[0].cur_x == 7 && w.gate[0].count == 0 && w.pad[2].state == 2,
+          "D293: the clone went through and still has the place");
+    feed(g_ps, "E*24");
+    check(w.player.cell_x == 2, "D293: so the gate is a wall for Kitty");
+    check(sema_places(w, 0) == 1, "D293: a taken place still counts as the gate's");
+    World v = w;
+    check(verb_commit(v, V_SEMA_PASS, 0) != OK && v.gate[0].count == 0, "D293: no verb takes a place");
+
+    // Kitty first: they step onto the gate in the same tick, and she goes first.
+    play("r52_sema_return", keep, 0);
+    feed(g_ps, "E*8");
+    check(w.player.cell_x == 3 && w.pad[2].state == 1 && w.clone[0].cur_x == 2, "D293: Kitty takes the place");
+    u32 at = w.clone[0].cursor;
+    feed(g_ps, "E*8 W*8 E*16");
+    check(w.player.cell_x == 5 && w.gate[0].count == 0, "D293: with a place she passes back and forth");
+    check(w.clone[0].cursor == at && w.clone[0].cur_x == 2, "D293: the clone waits and uses up no line");
+    feed(g_ps, "S*8");
+    check(w.clone[0].cur_x == 3 && w.pad[2].state == 2, "D293: on the exit pad the place goes to the clone");
+    feed(g_ps, "N*8 S*8");
+    check(w.gate[0].count == 0 && w.pad[2].state == 2, "D293: who has no place gives none back");
+
+    // Alone: a place taken, given back, and a rewind between the two.
+    play("r52_sema_return", "E*32", 0);
+    check(w.gate[0].count == 0 && w.pad[2].state == 1, "D293: she has it until the exit pad");
+    u32 before = h_now();
+    TickId t = w.head.tick;
+    feed(g_ps, "S*8 -*8");
+    check(w.gate[0].count == 1 && w.pad[2].state == 0, "D293: the exit pad gives the place back");
+    check(session_rewind(g_ps, t) && h_now() == before && w.pad[2].state == 1, "D293: a rewind takes it again");
+
+    // r53: two places, and the threads of two clones and Kitty.
+    const char* two = "-!*25 -*1 E*24 -*1 -!*1 -*1";
+    play("r53_sema_two", "E*8", 0);
+    feed(g_ps, two);
+    feed(g_ps, two);
+    feed(g_ps, "-*32");
+    check(w.gate[1].count == 2 && gate_open(w, 1) && w.gate[0].count == 0 && w.pad[2].state == 6,
+          "D293: two clones have both places");
+    feed(g_ps, "E*16");
+    check(w.player.cell_x == 2, "D293: there is none for a third");
+    v = w;
+    v.clone[0].active = 0;
+    g_ps.world = v;
+    check(!session_fork_open(g_ps) || g_ps.fork_slot == 2, "D293: a lost clone's slot stays its own while it has a place");
+}
+
 static void test_join_count() {
     // r34: from (4,2) the gate is one cell east. Fork, one step, commit.
     const char* one = "E*24 S*8 -!*25 -*1 E*8 -*1 -!*1 -*1";
@@ -1147,6 +1206,7 @@ int main() {
     test_play_fire();
     test_play_dialog();
     test_play_restart();
+    test_semaphore();
     test_join_count();
     test_rewind_joins();
 

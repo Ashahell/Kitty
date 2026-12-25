@@ -1,0 +1,16 @@
+; r52_sema_return — SMP Heart/Ch5: give your place back (D293). As r51, but the exit pad lies
+; in a corner off the way: whoever passes first must go there, or the other never gets in.
+ROOM r52_sema_return 11 4 ch5
+SEED 0x52
+PAR 162 2 1
+HINT visit the pad or the gate stays shut
+GRID
+###########
+#.........#
+#####.#####
+###########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=3,1 n=1 leave=5,2
+GATE j1 forkjoin pos=7,1 pad=2,1
+WIN exit pos=9,1

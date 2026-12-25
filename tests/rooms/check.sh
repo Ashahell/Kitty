@@ -128,6 +128,10 @@ check_neg "$HERE/../rooms-bad/bad_row_count.room" "7: row count 3 != declared 2"
 check_neg "$HERE/../rooms-bad/bad_tile.room" "6: illegal tile 'X' in row 1"
 check_neg "$HERE/../rooms-bad/bad_mutex_retry.room" "11: retry not on a mutex gate"
 check_neg "$HERE/../rooms-bad/bad_pedestal_late.room" "13: pedestal cell taken"
+check_neg "$HERE/../rooms-bad/bad_leave_mutex.room" "11: leave= only on a semaphore gate"
+check_neg "$HERE/../rooms-bad/bad_leave_count.room" "11: semaphore n= must be 1 to 4 with leave="
+check_neg "$HERE/../rooms-bad/bad_leave_late.room" "13: exit pad cell taken"
+check_neg "$HERE/../rooms-bad/bad_fork_pad.room" "11: fork pad not on floor"
 check_neg "$HERE/../rooms-bad/bad_hint_long.room" "5: HINT is longer than 36 letters"
 check_neg "$HERE/../rooms-bad/bad_par_below_bound.room" "5: PAR 32 below goal-distance bound 40"
 
@@ -151,7 +155,7 @@ PY
     gate "CC.self-load.$name" $?
 done
 
-echo "CENSUS rooms pass=$((${rooms}*3+8)) fails=$fails blocked=$blocked"
+echo "CENSUS rooms pass=$((${rooms}*3+12)) fails=$fails blocked=$blocked"
 [ $fails -eq 0 ] || exit 1
 echo "ROOMS PASS"
 exit 0
