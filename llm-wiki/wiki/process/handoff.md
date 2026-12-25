@@ -22,7 +22,7 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 
 1. **The owner looks at the story around the last room (M5c, D300 to D303,
    [record](../../raw/reviews/2026-12-25-m5c-story-of-the-finale.md)):** the swarm, the README, the Contribs, FORBID and the rolling
-   credits. Built and tested, not pushed yet. Still open: sound for the ending (the game has no music of its own) and a
+   credits. Built and tested, on `main` since `f1de592`. Still open: sound for the ending (the game has no music of its own) and a
    Dell run.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms

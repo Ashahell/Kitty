@@ -1525,3 +1525,8 @@
 - Updated: Game design v3
 - Updated: Room format
 - Updated: Handoff: start here
+
+## [2026-12-25] ingest | Wiki branch practice
+- Disposition: Update
+- Raw: raw/process/2026-12-25-main-push-f1de592.md
+- Updated: Handoff: start here
