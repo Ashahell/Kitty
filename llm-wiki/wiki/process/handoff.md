@@ -22,7 +22,7 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 
 1. **What is left of the finale (GDD v3 3.3):** Kitty's failed swarm, the Archivist's README, the arrival of the Contribs, and
    FORBID in the last room. Ask the owner first. Chapter 5 with its last room, the warm reboot and the credits are built
-   (M5a and M5b, D293 to D299, [record](../../raw/reviews/2026-12-25-m5b-finale.md)), not committed on 2026-12-25.
+   (M5a and M5b, D293 to D299, [record](../../raw/reviews/2026-12-25-m5b-finale.md)), on `main` since `4fbfc74`.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.
