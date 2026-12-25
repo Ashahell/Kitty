@@ -399,7 +399,15 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 - **D301, D302:** before the last room, once in a saved game: the swarm that fails, the Archivist's README, the Contribs.
 - **D303:** the credits roll instead of showing cards.
 - **Checked:** the 9 gates and the live gates M4i to M4p without M4m ([record](../../raw/reviews/2026-12-25-m5c-story-of-the-finale.md)).
-- **Open:** the owner has not looked at it; no sound of its own; not tried on the Dell.
+- **Open:** the owner has not looked at it; not tried on the Dell.
+
+## M5d — music for the story and the ending (built 2026-12-25)
+
+- **D304:** `data/music/ending.mod`, made by `tools/gen_ending_mod.py`, plays in the scenes around the last room, in step with
+  them ([record](../../raw/reviews/2026-12-25-m5d-sound-of-the-ending.md)).
+- The music alone played on the Dell without errors, and the owner heard it there (2026-12-25).
+- The owner approved the music on 2026-12-25.
+- **Open:** the game with it did not run on the Dell yet.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

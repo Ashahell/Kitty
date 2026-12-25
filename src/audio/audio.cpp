@@ -28,6 +28,11 @@ void mod_seek(Audio& a, u32 position) {
     mod_advance(a.mp, position);
 }
 
+void mod_order(Audio& a, u8 order) {
+    mod_reset(a.mp);
+    if (order < a.mp.song_len) a.mp.order_i = order;
+}
+
 /* Top up to the high-water mark (at most four buffers per tick), so the
    device's clock, not the tick rate, decides how much is rendered. */
 void aud_tick(Audio& a) {

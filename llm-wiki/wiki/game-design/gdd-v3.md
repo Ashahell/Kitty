@@ -1,7 +1,7 @@
 # Game design v3
 
-> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Owner settings-menu decision, 2026-12-18; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23; Exit pad and rooms first (owner decision), 2026-12-25; M5a semaphore rooms, 2026-12-25; M5b finale, 2026-12-25; M5c story of the finale, 2026-12-25
-> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md); [Exit pad and rooms first](../../raw/project/2026-12-25-chapter-5-semaphore-and-order-decisions.md); [M5a semaphore rooms](../../raw/reviews/2026-12-25-m5a-semaphore-rooms.md); [M5b finale](../../raw/reviews/2026-12-25-m5b-finale.md); [M5c story of the finale](../../raw/reviews/2026-12-25-m5c-story-of-the-finale.md)
+> Sources: Kitty GDD v3, 2026-10-31; Kitty art bible v2, 2026-10-31; Owner settings-menu decision, 2026-12-18; Flat first, 3D from Chapter 3 (owner decision), 2026-12-23; Exit pad and rooms first (owner decision), 2026-12-25; M5a semaphore rooms, 2026-12-25; M5b finale, 2026-12-25; M5c story of the finale, 2026-12-25; M5d sound of the ending, 2026-12-25
+> Raw: [GDD v3 rev a](../../raw/game-design/2026-10-31-gdd-v3a.md); [GDD v3](../../raw/game-design/2026-10-31-gdd-v3.md); [Art bible v2 rev a](../../raw/game-design/2026-10-31-art-bible-v2a.md); [Settings menu decision](../../raw/project/2026-12-18-settings-menu-decision.md); [Flat first, 3D from Chapter 3](../../raw/project/2026-12-23-flat-first-3d-from-chapter-3-decision.md); [Exit pad and rooms first](../../raw/project/2026-12-25-chapter-5-semaphore-and-order-decisions.md); [M5a semaphore rooms](../../raw/reviews/2026-12-25-m5a-semaphore-rooms.md); [M5b finale](../../raw/reviews/2026-12-25-m5b-finale.md); [M5c story of the finale](../../raw/reviews/2026-12-25-m5c-story-of-the-finale.md); [M5d sound of the ending](../../raw/reviews/2026-12-25-m5d-sound-of-the-ending.md)
 > Updated: 2026-12-25
 
 ## Overview
@@ -13,7 +13,7 @@ GDD v3 (`Docs/Development/kitty_core_awakening_design_v3.md`) is the current gam
 - **§3.2:** each chapter has a look level: Ch1 L1, Ch2 L2, Ch3 L3, Ch4 L4. Ch5 shows every earlier look at once, and the warm reboot resolves them all to L4.
   - Built so far (M5a, 2026-12-25): four regions in the chapters' colours, all in L4; not yet a real composite.
   - "Until one leaves" at a Semaphore Gate means: until a cat with a place steps on the gate's exit pad (owner, 2026-12-25).
-  - Of the finale (3.3) the last room, the warm reboot and the credits are built (M5b), and so are steps 1 to 3 and FORBID in the last room (M5c). The Contribs do not hold locks in the room yet, and there is no music to thin.
+  - Of the finale (3.3) the last room, the warm reboot and the credits are built (M5b), and so are steps 1 to 3 and FORBID in the last room (M5c). The Contribs do not hold locks in the room yet. The scenes have music since M5d, and the swarm thins it.
 - **§4:** the look level comes from the chapter and the device tier from the startup self-test. The two are independent.
   - Both tiers show the same level in each chapter.
   - NVK only adds resolution, frame rate and anti-aliasing.

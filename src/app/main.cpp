@@ -415,6 +415,8 @@ struct RunArgs {
     // the others have the screen or the hub to themselves.
     u8 scene_on;            // SceneId
     u32 scene_tick;
+    bool sound;             // a windowed game: the scenes have their music (D304)
+    bool own_music;         // it is open, and plays only while a scene shows
     u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
@@ -747,6 +749,25 @@ static void room_begin(RunArgs& a) {
 
 static void room_goto(RunArgs& a, u32 i);
 
+// D304: the scenes' music. One file, opened at the first scene; without it, or without a sound
+// device, they are silent. A --music file plays on instead.
+static void scene_music(RunArgs& a) {
+    if (a.sound) {
+        a.sound = false;                 // tried once
+        const char* path = "data/music/ending.mod";
+        u8* data = 0;
+        size_t n = 0;
+        if (!a.au->mp.loaded && plat_read_path(path, &data, &n, plat_alloc_fn(*a.plat))) {
+            mod_load(*a.au, data, n);
+            if (a.au->mp.loaded) aud_open(*a.au, 48000, 2);
+            a.own_music = a.au->opened;
+        }
+        LOGF(*a.plat, "scene_music=%s", a.own_music ? "on" : "off");
+    }
+    const u8 order[] = { 8, 0, 2, 3, 4, 5 };   // by SceneId, see tools/gen_ending_mod.py
+    if (a.own_music) mod_order(*a.au, order[a.scene_on]);
+}
+
 static void scene_go(RunArgs& a, u8 id) {
     static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits" };
     if (id == SC_SWARM) {
@@ -775,6 +796,7 @@ static void scene_go(RunArgs& a, u8 id) {
     a.scene_on = id;
     a.scene_tick = 0;
     LOGF(*a.plat, "scene=%s", name[id]);
+    scene_music(a);
 }
 
 // What comes after the scene that shows: by itself, or by FIRE.
@@ -1335,7 +1357,7 @@ static void menu_art(RunArgs& a) {
             if (show) frames++;
             if (listed(a.dump_list, a.dump_n, tick)) write_frame(*a.plat, *a.r, a.out, tick, r_pixels(*a.r));
             if ((ticks % 3000ull) == 0ull) plat_soak_sample(*a.plat);
-            if (a.au->opened) aud_tick(*a.au);
+            if (a.au->opened && (!a.own_music || a.scene_on)) aud_tick(*a.au);
             if (a.plant_present) break;
         }
         if (a.plant_present) break;
@@ -1931,6 +1953,7 @@ struct EngineState {
     ra.r = r;
     ra.scene = &scene;
     ra.au = &au;
+    ra.sound = o.game && !o.headless;
     ra.dump_list = dump_list;
     ra.dump_n = dump_n;
     ra.out = o.out;
@@ -1990,7 +2013,7 @@ struct EngineState {
               (unsigned long long)h.fnv);
     }
     plat_exit_stats(plat);
-    if (o.music) {
+    if (o.music || au.opened) {
         LOGF(plat, "audio_device=%s audio_frames_queued=%llu",
                   plat_audio_driver(plat), (unsigned long long)plat_audio_total_frames(plat));
     }

@@ -243,6 +243,58 @@ int main(int argc, char** argv) {
         if (data) plat_free(data);
     }
 
+    // D304: the ending's music keeps the scenes' times. A tick of the module is one of the game.
+    {
+        Mod e;
+        setup(e);
+        bool got = plat_read_path("data/music/ending.mod", &e.data, &e.n, plat_alloc_fn(e.p));
+        if (got) mod_load(e.au, e.data, e.n);
+        ModState& m = e.au.mp;
+        check("ending_loads", got && m.loaded && m.song_len == 9 && m.effects_ignored == 0);
+        // The tick at which a row of an order starts, or 0xffffffff when it is not reached by the end.
+        auto starts = [&](u8 order, u8 at_order, u32 row, u32 end) {
+            mod_order(e.au, order);
+            for (u32 t = 0; t <= end; t++) {
+                if (m.tick_in_row == 0 && m.order_i == at_order && m.row == row) return t;
+                mod_advance(m, 1);
+            }
+            return 0xffffffffu;
+        };
+        bool sync = true;                                   // reboot_frame's times
+        for (u32 i = 0; i < 4; i++) sync = sync && starts(4, 4, 5 + 2 * i, REBOOT_TICKS) == 25 + 12 * i;
+        sync = sync && starts(4, 4, 12, REBOOT_TICKS) == 90;
+        for (u32 i = 0; i < 7; i++) sync = sync && starts(4, 4, 13 + i, REBOOT_TICKS) == 110 + 20 * i;
+        check("ending_reboot_in_step", sync);
+        check("ending_contribs_length", starts(3, 8, 0, 450) == 448);
+        check("ending_credits_last_chord", starts(5, 7, 48, CREDITS_TICKS) == 880 && starts(5, 8, 0, CREDITS_TICKS) == 960);
+        check("ending_swarm_loops", starts(0, 1, 63, 2000) == 762 && m.pos_jump == false);
+        mod_order(e.au, 0);
+        mod_advance(m, 768);
+        check("ending_swarm_back", m.order_i == 0 && m.row == 0);
+        const u8 order[6] = { 0, 2, 3, 4, 5, 8 };
+        const u32 len[6] = { 768, 384, 450, REBOOT_TICKS, CREDITS_TICKS, 50 };
+        bool loud = true, clipped = false;
+        for (u32 s = 0; s < 6; s++) {
+            mod_order(e.au, order[s]);
+            i32 top = 0;
+            for (u32 t = 0; t < len[s]; t++) {
+                i16 buf[960 * 2];
+                mod_render(m, buf, 960);
+                for (u32 i = 0; i < 960 * 2; i++) if (buf[i] > top || -buf[i] > top) top = buf[i] < 0 ? -buf[i] : buf[i];
+            }
+            std::printf("ending order=%u peak=%d\n", (u32)order[s], (int)top);
+            if (order[s] == 8 ? top != 0 : top < 3000) loud = false;
+            if (top >= 32767) clipped = true;
+        }
+        check("ending_heard", loud);
+        check("ending_not_clipped", !clipped);
+        for (u8 c = 1; c < 4; c++) mod_mute(e.au, c, true);
+        mod_order(e.au, 0);
+        bool silent = true;
+        hash_render(m, 48000u * 3u, &silent);
+        check("ending_heart_left", !silent);
+    }
+
     std::printf("hash10s=%016llx\n", (unsigned long long)h_all);
     std::printf(g_fail ? "FAIL t-modplay\n" : "PASS t-modplay\n");
     return g_fail;
