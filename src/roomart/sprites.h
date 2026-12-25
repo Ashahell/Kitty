@@ -31,6 +31,21 @@ static const char* const k_nybble[12] = {
     "............",
     "............",
 };
+// D335: Level Seven, the boss of Chapter 1.
+static const char* const k_boss[12] = {
+    "r..r....r..r",
+    "rr.rrrrrr.rr",
+    ".rkkkkkkkkr.",
+    "rkkkkkkkkkkr",
+    "rkwwkkkkwwkr",
+    "rkrwwkkwwrkr",
+    "rkkwwkkwwkkr",
+    "rkkkkkkkkkkr",
+    "rkwkwkwkwkkr",
+    ".rkkkkkkkkr.",
+    "rr.rr..rr.rr",
+    "r...r..r...r",
+};
 static const char* const k_block[12] = {
     "kkkkkkkkkkkk",
     "kwwwwwwwwwbk",

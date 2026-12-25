@@ -54,6 +54,8 @@ static bool cell_blocked(const World& w, u32 cx, u32 cy, bool jumping) {
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         const Entity& e = w.ent[i];
         if (e.kind == E_NONE) continue;
+        if (e.kind == E_BOSS) continue;                // D339: she can step onto it, dazed or not
+        if (e.kind == E_PATROL && (w.head.flags & WF_POUNCE) && (jumping || e.dir)) continue;   // and onto him in a jump, or over him
         if (e.kind == E_BLOCK && jumping) continue;   // one airborne hop over an obstacle
         if (ent_at(e, cx, cy)) return true;
     }
@@ -209,19 +211,214 @@ static void move_actor(World& w, u32* cx, u32* cy, u32* phase, const InputLine& 
 // timing crossing always has a window. Positions stay Q16.16; while the world
 // is frozen the patrol clock accumulates in e.held, so a resumed sweep
 // continues from where it stopped instead of snapping back.
+// The ticks of a patrol's dwell at an end and of one leg.
+static void patrol_legs(const Entity& e, u32* dwell, u32* sweep) {
+    u32 d = e.period / 8;
+    if (d * 2u + 2u >= e.period) d = e.period / 8 ? e.period / 8 : 1;
+    *dwell = d;
+    *sweep = (e.period - 2 * d) / 2;
+}
+
+static u32 patrol_clock(const World& w, const Entity& e) {
+    i64 tt = ((i64)w.head.tick + (i64)e.phase - (i64)e.held) % (i64)e.period;
+    return (u32)(tt < 0 ? tt + (i64)e.period : tt);
+}
+
+// D333: a wall has come down on cell (x, y). A patrol whose way it crosses keeps the side it is on:
+// its way ends at the wall, and it walks on from where it is, at the pace it had. One
+// that stands under the wall steps back the way it came; with one cell left it stands still.
+static void patrol_cut(World& w, u32 x, u32 y) {
+    for (u32 i = 0; i < MAX_ENTITIES; i++) {
+        Entity& e = w.ent[i];
+        if (e.kind != E_PATROL || e.period <= 1) continue;
+        bool flat = e.ay == e.by;
+        if (flat == (e.ax == e.bx) || (flat ? e.ay >> 16 != (i32)y : e.ax >> 16 != (i32)x)) continue;
+        i32 a = flat ? e.ax : e.ay, b = flat ? e.bx : e.by, at = flat ? e.x : e.y, one = b > a ? 65536 : -65536;
+        i32 len = (b - a) / one, k = ((i32)(flat ? x : y) * 65536 - a) / one;     // in cells from A
+        if (k < 0 || k > len) continue;
+        u32 dwell, sweep, t = patrol_clock(w, e);
+        patrol_legs(e, &dwell, &sweep);
+        bool out = t < e.period / 2 + dwell;                                      // from A to B, or waiting
+        i32 gone = b > a ? at - a : a - at, wall = k * 65536;                     // from A, Q16.16
+        bool near = k > 0 && (gone < wall || (gone == wall && out) || k == len);
+        if (near) { b = a + (k - 1) * one; len = k - 1; }
+        else { a += (k + 1) * one; len -= k + 1; gone -= wall + 65536; }
+        if (gone < 0) gone = 0;
+        if (gone > len * 65536) gone = len * 65536;
+        u32 pace = e.period / (u32)(((flat ? e.bx - e.ax : e.by - e.ay) / one));  // ticks for a cell, there and back
+        (flat ? e.ax : e.ay) = a;
+        (flat ? e.bx : e.by) = b;
+        (flat ? e.x : e.y) = a + (one > 0 ? gone : -gone);
+        e.period = pace * (u32)len;
+        if (e.period <= 1) continue;
+        u32 was = dwell;
+        patrol_legs(e, &dwell, &sweep);
+        i64 whole = (i64)len * 65536;               // rounded so that the next tick is one step at most
+        u32 num = (u32)(((i64)gone * (i64)sweep + (out ? 0 : whole - 1)) / whole);
+        u32 now = t < was && near ? (t < dwell ? t : dwell) : out ? dwell + num : e.period - num;
+        i64 ph = ((i64)now - (i64)w.head.tick + (i64)e.held) % (i64)e.period;
+        e.phase = (u32)(ph < 0 ? ph + (i64)e.period : ph);
+    }
+}
+
+// D335: the boss. Its way to Kitty is the shortest one; walls, blocks and doors that nobody has
+// answered are in its way, but not the door she stands in. Forbid does not stop it: it is an interrupt.
+const Entity* sim_boss(const World& w) {
+    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind == E_BOSS) return &w.ent[i];
+    return 0;
+}
+
+static bool boss_barred(const World& w, u32 x, u32 y) {
+    if (sim_wall_at(w, x, y)) return true;
+    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind == E_BLOCK && ent_at(w.ent[i], x, y)) return true;
+    u32 q = requester_at(w, x, y), g = gate_at(w, x, y);
+    return (q < MAX_REQUESTERS && !(w.req[q].state & REQ_RESOLVED)) || (g < MAX_GATES && !gate_open(w, g));
+}
+
+static void boss_home(Entity& e);
+static void boss_step(World& w, Entity& e) {
+    if (e.dir) { if (!--e.dir) boss_home(e); return; }     // D339: dazed, then home
+    if (e.phase) {
+        // The first rest lasts until she has left the start.
+        if (e.state || w.player.cell_x != w.pad[1].x || w.player.cell_y != w.pad[1].y) e.phase--;
+        return;
+    }
+    if (e.timer == 0) {
+        // The cells from her outwards, until its own is reached: the one before it is the next step.
+        static u8 seen[GRID_BYTES] = {};
+        static u16 todo[GRID_W * GRID_H] = {};
+        std::memset(seen, 0, sizeof seen);
+        u32 n = 0, own = (u32)(e.ay >> 16) * GRID_W + (u32)(e.ax >> 16);
+        u32 her = w.player.cell_y * GRID_W + w.player.cell_x, next = own;
+        auto put = [&](u32 c) { seen[c >> 3] = (u8)(seen[c >> 3] | (1u << (c & 7u))); todo[n++] = (u16)c; };
+        put(her);
+        for (u32 i = 0; i < n && next == own; i++) {
+            u32 at = todo[i], x = at % GRID_W, y = at / GRID_W;
+            const u32 nx[4] = { x, x + 1, x, x - 1 }, ny[4] = { y - 1, y, y + 1, y };
+            for (u32 d = 0; d < 4; d++) {
+                if (!in_bounds(nx[d], ny[d])) continue;
+                u32 c = ny[d] * GRID_W + nx[d];
+                if (c == own) { next = at; break; }
+                if ((seen[c >> 3] >> (c & 7u) & 1u) || boss_barred(w, nx[d], ny[d])) continue;
+                put(c);
+            }
+        }
+        if (next == own) return;                    // no way to her: it waits
+        e.bx = (i32)(next % GRID_W) << 16;
+        e.by = (i32)(next / GRID_W) << 16;
+    }
+    e.timer++;
+    e.x = e.ax + (e.bx - e.ax) / (i32)e.period * (i32)e.timer;
+    e.y = e.ay + (e.by - e.ay) / (i32)e.period * (i32)e.timer;
+    if (e.timer < e.period) return;
+    e.timer = 0;
+    e.x = e.ax = e.bx;
+    e.y = e.ay = e.by;
+}
+
+// D337: no way is left from the boss to the exit. A door still to be answered counts as open.
+bool sim_boss_shut(const World& w) {
+    const Entity* b = sim_boss(w);
+    if (!b || w.pad[0].kind != K_GOAL) return false;
+    static u8 seen[GRID_BYTES] = {};
+    static u16 todo[GRID_W * GRID_H] = {};
+    std::memset(seen, 0, sizeof seen);
+    u32 n = 0, exit = w.pad[0].y * GRID_W + w.pad[0].x;
+    auto put = [&](u32 c) { seen[c >> 3] = (u8)(seen[c >> 3] | (1u << (c & 7u))); todo[n++] = (u16)c; };
+    put(b->dir ? (b->node >> 16) * GRID_W + (b->node & 0xFFFFu) : (u32)(b->by >> 16) * GRID_W + (u32)(b->bx >> 16));
+    for (u32 i = 0; i < n; i++) {
+        u32 at = todo[i], x = at % GRID_W, y = at / GRID_W;
+        if (at == exit) return false;
+        const u32 nx[4] = { x, x + 1, x, x - 1 }, ny[4] = { y - 1, y, y + 1, y };
+        for (u32 d = 0; d < 4; d++) {
+            if (!in_bounds(nx[d], ny[d])) continue;
+            u32 c = ny[d] * GRID_W + nx[d];
+            if ((seen[c >> 3] >> (c & 7u) & 1u) || sim_wall_at(w, nx[d], ny[d])) continue;
+            put(c);
+        }
+    }
+    return true;
+}
+
+static bool boss_near(const Entity& e, u32 cx, u32 cy, i32 reach) {
+    i32 dx = e.x - ((i32)cx << 16), dy = e.y - ((i32)cy << 16);
+    return e.kind == E_BOSS && !e.phase && !e.dir && dx < reach && dx > -reach && dy < reach && dy > -reach;
+}
+
+static void boss_home(Entity& e) {
+    e.timer = 0;
+    e.x = e.ax = e.bx = (i32)(e.node & 0xFFFFu) << 16;
+    e.y = e.ay = e.by = (i32)(e.node >> 16) << 16;
+    e.phase = BOSS_REST;
+    e.dir = 0;
+}
+
+void sim_boss_home(World& w) {
+    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind == E_BOSS) boss_home(w.ent[i]);
+}
+
+static void boss_hurt(Entity& e) {
+    e.period -= e.period / 5u;
+    if (++e.state >= BOSS_HITS) { e.kind = E_NONE; e.dir = 0; }
+}
+
+// D339: it lies dazed beside the wall on (x, y), on the side she can reach first.
+static void boss_daze(World& w, Entity& e, u32 x, u32 y) {
+    static u8 seen[GRID_BYTES] = {};
+    static u16 todo[GRID_W * GRID_H] = {};
+    std::memset(seen, 0, sizeof seen);
+    u32 n = 0;
+    auto put = [&](u32 c) { seen[c >> 3] = (u8)(seen[c >> 3] | (1u << (c & 7u))); todo[n++] = (u16)c; };
+    put(w.player.cell_y * GRID_W + w.player.cell_x);
+    boss_home(e);
+    for (u32 i = 0; i < n; i++) {
+        u32 cx = todo[i] % GRID_W, cy = todo[i] / GRID_W;
+        const u32 nx[4] = { cx, cx + 1, cx, cx - 1 }, ny[4] = { cy - 1, cy, cy + 1, cy };
+        for (u32 d = 0; d < 4; d++) {
+            if (nx[d] == x && ny[d] == y) {
+                e.x = e.ax = e.bx = (i32)cx << 16;
+                e.y = e.ay = e.by = (i32)cy << 16;
+                e.phase = 0;
+                e.dir = OUT_TICKS;
+                return;
+            }
+            if (!in_bounds(nx[d], ny[d])) continue;
+            u32 c = ny[d] * GRID_W + nx[d];
+            if (!(seen[c >> 3] >> (c & 7u) & 1u) && !sim_wall_at(w, nx[d], ny[d])) put(c);
+        }
+    }
+}
+
+// D339: she jumps onto the guard, and he is out; onto the dazed boss, and that is a hit.
+static void pounce(World& w) {
+    u32 cx = w.player.cell_x, cy = w.player.cell_y;
+    for (u32 i = 0; i < MAX_ENTITIES; i++) {
+        Entity& e = w.ent[i];
+        if (e.kind == E_PATROL && !e.dir && ent_at(e, cx, cy)) e.dir = OUT_TICKS;
+        if (e.kind == E_BOSS && e.dir && ent_at(e, cx, cy)) { boss_home(e); boss_hurt(e); }
+    }
+}
+
+// A wall has come down on (x, y). When any of it is there it is hit: dazed, and faster afterwards.
+static void boss_hit(World& w, u32 x, u32 y) {
+    for (u32 i = 0; i < MAX_ENTITIES; i++) {
+        Entity& e = w.ent[i];
+        if (!boss_near(e, x, y, 65536)) continue;
+        boss_daze(w, e, x, y);
+        boss_hurt(e);
+    }
+}
+
 static void entity_step(World& w) {
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         Entity& e = w.ent[i];
         if (e.kind == E_NONE) continue;
+        if (e.kind == E_BOSS) boss_step(w, e);
         if (e.kind != E_PATROL || e.period <= 1) continue;
+        if (e.dir) { e.dir--; e.held++; continue; }                // D339
         if (w.tasks.frozen) { e.held++; continue; }
-        i64 tt = ((i64)w.head.tick + (i64)e.phase - (i64)e.held) % (i64)e.period;
-        if (tt < 0) tt += (i64)e.period;
-        u32 t = (u32)tt;
-        u32 half = e.period / 2;
-        u32 dwell = e.period / 8;
-        if (dwell * 2u + 2u >= e.period) dwell = e.period / 8 ? e.period / 8 : 1;
-        u32 sweep = (e.period - 2 * dwell) / 2;     // ticks of motion per leg
+        u32 t = patrol_clock(w, e), half = e.period / 2, dwell, sweep;
+        patrol_legs(e, &dwell, &sweep);
         u32 num;
         if (t < dwell) num = 0;                     // dwelling at A
         else if (t < dwell + sweep) num = t - dwell;
@@ -382,10 +579,12 @@ void tick(World& w, const InputLine& in) {
 
     // Step 4: entities in fixed ID order.
     entity_step(w);
+    if ((w.head.flags & WF_POUNCE) && w.player.jump_timer) pounce(w);
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         const Entity& e = w.ent[i];
-        if (e.kind == E_PATROL && ent_at(e, w.player.cell_x, w.player.cell_y)) {
-            w.player.lose = 1;                             // touched a patrol: dead
+        if ((e.kind == E_PATROL && !e.dir && ent_at(e, w.player.cell_x, w.player.cell_y)) ||
+            boss_near(e, w.player.cell_x, w.player.cell_y, 40000)) {
+            w.player.lose = 1;                             // touched a patrol, or the boss: dead
             return;
         }
     }
@@ -414,7 +613,7 @@ void tick(World& w, const InputLine& in) {
 
     // Step 6: win/lose evaluation.
     const PadRec& goal = w.pad[0];
-    if (goal.kind == K_GOAL && w.player.cell_x == goal.x && w.player.cell_y == goal.y) {
+    if (goal.kind == K_GOAL && w.player.cell_x == goal.x && w.player.cell_y == goal.y && (!sim_boss(w) || sim_boss_shut(w))) {
         w.player.win = 1;
     }
 }
@@ -516,7 +715,11 @@ u16 verb_commit(World& w, VerbId v, Arg a) {
         RequesterRec& r = w.req[a];
         if (r.id == 0) return E_SCHEMA;
         r.state |= REQ_CANCEL | REQ_RESOLVED;
-        if (r.seal != 0) sim_wall_set(w, r.seal & 0xFFFFu, (r.seal >> 16) & 0xFFFFu, true);
+        if (r.seal != 0) {
+            sim_wall_set(w, r.seal & 0xFFFFu, (r.seal >> 16) & 0xFFFFu, true);
+            patrol_cut(w, r.seal & 0xFFFFu, (r.seal >> 16) & 0xFFFFu);
+            boss_hit(w, r.seal & 0xFFFFu, (r.seal >> 16) & 0xFFFFu);
+        }
         w.player.held_verb = V_REQUESTER_CANCEL;
         return OK;
     }

@@ -59,6 +59,10 @@ static const RoomEntry k_rooms[] = {
     { "r53_sema_two",    true  },
     { "r54_sema_lock",   true  },
     { "r55_finale",      true  },
+    { "r08_zigzag",      true  },
+    { "r10_two_doors",   false },   // D331: needs its doors answered
+    { "r07_one_pass",    false },   // D328: likewise
+    { "r02_gaps",        false },   // D323: its shortest log freezes the guards; t-level wins it by walking
 };
 
 // --- the generator (D241) ----------------------------------------------------

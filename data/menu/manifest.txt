@@ -1,4 +1,4 @@
-l1 320x256 ncolours=4 bytes=5515 fnv1a64=7676a5a9af4c2b23
-l2 640x256 ncolours=16 bytes=8495 fnv1a64=d39be4321244b2f5
-l3 640x512 ncolours=24 bytes=285434 fnv1a64=ca4f887fb6e959c1
-l4 640x512 ncolours=0 bytes=994057 fnv1a64=c934d33456953a39
+l1 320x256 ncolours=4 bytes=5641 fnv1a64=ac995e7470918733
+l2 640x256 ncolours=16 bytes=8623 fnv1a64=3ec66049ad8765a5
+l3 640x512 ncolours=24 bytes=285594 fnv1a64=3c74a3de3c2002a5
+l4 640x512 ncolours=0 bytes=994103 fnv1a64=1a5801ce4de42f96

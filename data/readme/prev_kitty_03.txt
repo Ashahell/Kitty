@@ -1,4 +1,4 @@
-; README-03 — fragment from the edge of the System
+; README-03 -- fragment from the edge of the System
 ;
 ;  I built this for one, and it will have to hold two.
 ;  The next one has a name already. The rest of her is an empty
@@ -6,4 +6,4 @@
 ;
 ;  Leave the light on when the reboot comes.
 ;
-; — C
+; - C

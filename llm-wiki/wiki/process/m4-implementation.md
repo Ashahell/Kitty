@@ -484,6 +484,19 @@ AROS ([record](../../raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md)).
 In that town Frederick has scales and rayed fins and Kathy has strands of hair, made in the shader and moving with them (D322). Built and tested,
 on `main` since `21722c3`, not on AROS. The small Kathy stays blond (owner's choice). Record: [M5p](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md).
 
+## M5q — a harder room 2, a new font, multiple Cores (built 2026-12-25)
+
+Room 2 is `r02_gaps` with two guards (D323), the font is new and easier to read (D324), and the story no longer counts the Cores (D325).
+Of two arrows held, the last one pressed wins (D326); when all are up, no taps wait (D327, changes D285).
+Room 7 is `r07_one_pass`, green gates show their passes, and a jump is seen (D328). Room 8 is
+`r08_zigzag`, and the player is told when she is shut in and how to go back (D329). Nine lives for each chapter (D330). Doors say what they do, and a new room 10 (D331, D332). Guards turn at a wall a door puts down (D333). Built and tested, not pushed yet, not on AROS. Record: [M5q](../../raw/reviews/2026-12-25-m5q-room-2-font-and-cores.md).
+
+## M5r — a real Boing! ball and the first boss (built 2026-12-25)
+
+Boing! looks like the demo and states its goal, and Frederick starts a found disk at once (D334). The story says "core components" for Exec and
+the others. Chapter 1 ends with a boss, Level Seven: an interrupt that Forbid does not stop, and that only a falling wall hits (D335); a lost fight can be undone (D336), and shutting the boss in wins too (D337); its guard is a fifth slower (D338). There Kathy can pounce: on the guard, and on the boss while a wall has it dazed (D339). All story pages and notes look like README files of the 1980s (D340). Built and
+tested, not pushed yet, not on AROS. Record: [M5r](../../raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md)
+
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
 Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.

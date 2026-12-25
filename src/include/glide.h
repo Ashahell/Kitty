@@ -11,6 +11,11 @@ struct RoomGlide {
     u8 dir[1 + MAX_CLONES];      // D292: the DIR_ bits they last went by, 0 before the first
 };
 void glide_step(RoomGlide& g, const World& w, const ForkRec* forks);
+// D328: how high Kathy is in her jump, 0 on the floor to 1 at the top. For the picture only.
+inline float hop_height(const World& w) {
+    float t = (float)w.player.jump_timer / (float)JUMP_TICKS;
+    return 4.0f * t * (1.0f - t);
+}
 inline void glide_at(const RoomGlide* g, u32 i, u32 cx, u32 cy, float* x, float* y) {
     bool on = g && g->on[i];
     *x = on ? g->x[i] : (float)cx;

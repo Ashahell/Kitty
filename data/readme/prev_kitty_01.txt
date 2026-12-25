@@ -1,4 +1,4 @@
-; README-01 — recovered from the boot sector, sector 7, track 0
+; README-01 -- recovered from the boot sector, sector 7, track 0
 ;
 ;  init log, cycle 0x0001:
 ;  > mount root /dev/hd0
@@ -10,4 +10,4 @@
 ; appear and forgot my coffee.
 ; I put her somewhere safe. I meant to come back for her.
 ;
-; — C
+; - C

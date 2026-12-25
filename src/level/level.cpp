@@ -38,6 +38,7 @@ void lv_world_from_room(World& w, const RoomBin& rb) {
         d.x = d.ax;
         d.y = d.ay;
         d.state = 0;
+        if (e.kind == E_BOSS) { d.node = (u32)e.ax | ((u32)e.ay << 16); w.head.flags |= WF_POUNCE; }
     }
     for (u32 i = 0; i < rb.gate_count && i < MAX_GATES; i++) {
         const RoomGateBin& g = rb.gate[i];

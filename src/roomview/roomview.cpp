@@ -269,7 +269,7 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         const Entity& e = v.w.ent[i];
         if (e.kind == E_NONE) continue;
-        u8 pal = (e.kind == E_PATROL) ? 14 : 2;
+        u8 pal = e.kind == E_PATROL ? 14 : e.kind == E_BOSS ? 13 : 2;
         add_mark(v, fpx(e.x, v.ox, v.cell), fpx(e.y, v.oy, v.cell), 6, pal);
     }
     // 8. active clones: mark 5/8 at cur_x, cur_y

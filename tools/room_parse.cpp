@@ -234,6 +234,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             u32 kind;
             if (std::strcmp(tok[2], "nybble") == 0) kind = E_PATROL;
             else if (std::strcmp(tok[2], "block") == 0) kind = E_BLOCK;   // M1 addition to the kind set
+            else if (std::strcmp(tok[2], "boss") == 0) kind = E_BOSS;     // D335: speed is its first pace, phase its first rest
             else { ok = fail("unknown entity kind '%s'", tok[2]); break; }
             if (std::strcmp(tok[3], "patrol") != 0) { ok = fail("ENTITY expects 'patrol'"); break; }
             char* arrow = std::strstr(tok[4], "->");
@@ -263,7 +264,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             u32 dist = bx > ax ? bx - ax : ax - bx;
             u32 disty = by > ay ? by - ay : ay - by;
             if (disty > dist) dist = disty;
-            e.period = kind == E_BLOCK ? 1 : 2u * (dist > 0 ? dist : 1u) * (speed > 0 ? speed : 1u);
+            e.period = kind == E_BLOCK ? 1 : kind == E_BOSS ? (speed > 0 ? speed : 1u) : 2u * (dist > 0 ? dist : 1u) * (speed > 0 ? speed : 1u);
             bool inb = ax < r.w && ay < r.h && bx < r.w && by < r.h;
             if (!inb) { ok = fail("ENTITY endpoint out of bounds"); break; }
             if (!floor_at(r, ax, ay) || !floor_at(r, bx, by)) {

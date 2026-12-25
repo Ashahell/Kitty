@@ -21,15 +21,16 @@ struct SessEvent { u32 tick; u8 verb, arg; u16 pad; u32 join; };     // join: Se
 struct SessJoin  { u32 seq, slot, start, len; i32 x, y; ForkRec rec; };
 
 // D285: the player's keys, live play only. A press shorter than a tick, or than a step, still
-// moves one cell; a replay's log holds the lines that came out, so it needs none of this.
-constexpr u32 SESS_TAPS = 3;
+// moves one cell; D327: when all arrows are up she stops at the nearest cell, nothing waits; a replay's log holds the lines that came out, so it needs none of this.
 struct SessKeys {
     u32 held, fire;                   // the keys that are down
     u32 served;                       // the held directions that have started a step
     u32 fire_tap;                     // fire was pressed since the last tick
     u32 step, first;                  // the step under way; it is its press's first
-    u32 tap[SESS_TAPS], ntap;         // presses let go before their step could start
+    u32 tap;                          // a press let go before its step could start
     u32 face;                         // the direction she last went or tried to go (D307)
+    u32 last;                         // the direction pressed last (D326)
+    u32 passed;                       // held when a step went another way: no tap when let go (D326)
     u32 dialog;                       // the requester dialog was open at the last tick
 };
 
@@ -69,10 +70,15 @@ void session_init(Session& s);
 void session_load_room(Session& s, const RoomBin& r);
 // M3z (D247): start the room again, keeping live play and the keys that are down.
 void session_restart(Session& s, const RoomBin& r);
+void session_put(Session& s, const RoomBin& r, const World& w);
 bool session_poll(Session& s, PlatEvents* pe);
 // D285: before each live tick, the directions and fire of its line, from the keys. `phase` is
 // how far the moving actor is into its cell: 0 = between steps, else 1..TICKS_PER_CELL-1.
-void session_keys(Session& s, u32 phase, bool room = true);   // room: not the hub
+void session_keys(Session& s, u32 phase, bool room = true, u32 ways = 0);   // room: not the hub; ways: session_ways
+u32 session_boss_left(const World& w);            // D335: walls that must still hit the boss, 0 without one
+u32 session_boss_doors(const World& w);           // D337: doors that still have a wall to drop
+bool session_shut_in(const World& w);             // D329: used-up green gates cut her off from the exit
+u32 session_ways(const World& w, u32 x, u32 y);   // D326: the directions without a wall
 // The menu or the splash shows: the keys are up, a step under way is finished afterwards.
 void session_quiet(Session& s);
 void session_tick(Session& s);

@@ -655,6 +655,31 @@ void art_requester(IsoRoom& r, float cx, float cy, bool resolved) {
     add_box(r, cx - 0.26f, cy + 0.16f, cx + 0.26f, cy + 0.19f, 0.54f, 0.64f, 8);
 }
 
+// D335: Level Seven: a black cube with red spikes that floats, its eyes wide while it hunts; above it
+// a light for each wall that must still hit it.
+void art_boss(IsoRoom& r, float cx, float cy, const Entity& b, u32 tick) {
+    bool rests = b.phase || b.dir;
+    u32 t = tick % 32u;
+    float z = rests ? 0.03f : 0.12f + 0.006f * (float)(t < 16u ? t : 32u - t);
+    add_box(r, cx - 0.36f, cy - 0.36f, cx + 0.36f, cy + 0.36f, z, z + 0.62f, 12);
+    for (u32 i = 0; i < 4; i++) {
+        float sx = cx + (i & 1u ? 0.3f : -0.3f), sy = cy + (i & 2u ? 0.3f : -0.3f);
+        add_box(r, sx - 0.1f, sy - 0.1f, sx + 0.1f, sy + 0.1f, z + 0.62f, z + 0.84f, 24);
+    }
+    add_box(r, cx - 0.44f, cy - 0.44f, cx + 0.44f, cy + 0.44f, z + 0.1f, z + 0.18f, 24);
+    float eye = rests ? 0.03f : 0.16f;
+    u8 pal = rests ? 24 : 28;
+    for (u32 i = 0; i < 2; i++) {
+        float o = i ? 0.17f : -0.17f;
+        add_box(r, cx + o - 0.09f, cy + 0.36f, cx + o + 0.09f, cy + 0.39f, z + 0.34f, z + 0.34f + eye, pal);
+        add_box(r, cx + 0.36f, cy + o - 0.09f, cx + 0.39f, cy + o + 0.09f, z + 0.34f, z + 0.34f + eye, pal);
+    }
+    for (u32 i = b.state; i < BOSS_HITS; i++) {
+        float mx = cx + ((float)i - 1.0f) * 0.3f;
+        add_box(r, mx - 0.09f, cy - 0.09f, mx + 0.09f, cy + 0.09f, 1.25f, 1.43f, 28);
+    }
+}
+
 // A patrol is a red robot on treads, a block a crate with bands.
 void art_entity(IsoRoom& r, float cx, float cy, bool patrol) {
     if (patrol) {
@@ -1455,6 +1480,10 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         const RequesterRec& q = w.req[i];
         if (q.id == 0) continue;
         bool res = (q.state & REQ_RESOLVED) != 0;
+        if (e && q.seal && !res) {               // D331: the cell its Cancel shuts
+            float sx = (float)(q.seal & 0xFFFFu) + 0.5f, sy = (float)(q.seal >> 16) + 0.5f;
+            add_block(r, sx, sy, (q.state & REQ_OPEN) && (w.head.tick / 12u) % 2u == 0 ? 7 : 3, 0.0f, 0.05f, 14);
+        }
         if (e) { art_requester(r, (float)q.x + 0.5f, (float)q.y + 0.5f, res); continue; }
         u8 pal = res ? 3 : 11;
         add_block(r, (float)q.x + 0.5f, (float)q.y + 0.5f, 4, 0.0f,
@@ -1466,8 +1495,9 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         const Entity& en = w.ent[i];
         if (en.kind == E_NONE) continue;
         float ex = (float)en.x / 65536.0f + 0.5f, ey = (float)en.y / 65536.0f + 0.5f;
+        if (e && en.kind == E_BOSS) { art_boss(r, ex, ey, en, w.head.tick); continue; }
         if (e) { art_entity(r, ex, ey, en.kind == E_PATROL); continue; }
-        u8 pal = (en.kind == E_PATROL) ? 14 : 2;
+        u8 pal = en.kind == E_PATROL ? 14 : en.kind == E_BOSS ? 13 : 2;
         add_block(r, ex, ey, 6, 0.0f, 0.6f, pal);
     }
     // 8. wait lines, only with WF_LOCKS.
@@ -1494,7 +1524,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     }
     glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &x, &y);
     if (heart) hall_who(s, x, y);
-    if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y), gl && gl->on[0] ? gl->dir[0] : w.player.dir, k_kitty3d, tick);
+    if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y) + 0.6f * hop_height(w), gl && gl->on[0] ? gl->dir[0] : w.player.dir, k_kitty3d, tick);
     else add_actor(r, cat, x, y, 7, tick);
     return !r.full;
 }

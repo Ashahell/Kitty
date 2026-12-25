@@ -23,7 +23,7 @@
 
 constexpr u32 UI_W = 320;                 // logical layout grid, pixels
 constexpr u32 UI_H = 256;
-constexpr u32 UI_QUAD_MAX = 160;          // hard cap: one frame never allocates
+constexpr u32 UI_QUAD_MAX = 256;          // hard cap: one frame never allocates
 
 // One axis-aligned quad. Rects (PIPE_UI) ignore the UVs; glyphs (PIPE_TEXT)
 // sample the font atlas in [0,1]^2. `pal` indexes the renderer's 32-entry
@@ -109,7 +109,7 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out);
 void caption_frame(const char* line1, const char* line2, UiFrame* out);
 
 // M3z (D246): add the requester dialog to a frame that holds rects only.
-constexpr u32 REQ_QUADS = 32;
+constexpr u32 REQ_QUADS = 64;
 void requester_frame(u32 sel, UiFrame* out);
 
 // M5b (D298): the warm reboot, REBOOT_TICKS long: the four regions of Chapter 5 turn white one
@@ -121,8 +121,6 @@ bool reboot_frame(u32 tick, UiFrame* out);
 // holds no text yet; false when they are over.
 constexpr u32 CREDITS_TICKS = 1000;
 bool credits_frame(u32 tick, UiFrame* out);
-// M5c (D302): the Archivist's README, the whole frame, with the line that says FIRE goes on.
-void readme_frame(UiFrame* out);
 
 // For the frames that other files build (story.cpp): a rect, before any text; a line; a line of
 // capitals without quads for its blanks.
@@ -135,3 +133,5 @@ void page_text(UiFrame* f, float x, float y, const char* s, u8 pal);
 // added after either. False, and nothing added, for an empty line, one of more than 38
 // letters, or when it does not fit.
 bool line_frame(const char* text, UiFrame* out);
+// D330: Kathy's lives, a cat's face for each, at the top left; before any text in the frame.
+void lives_frame(u32 left, u32 of, UiFrame* out);

@@ -1,4 +1,4 @@
-; README-02 — found in the swap partition, block 0x3F4A
+; README-02 -- found in the swap partition, block 0x3F4A
 ;
 ;  She still holds a handle on the edge device. I never unloaded her.
 ;  Only suspended. I told myself I would look at it on Monday.
@@ -6,4 +6,4 @@
 ;  If you read this, you came further in than I ever can.
 ;  I only see what you leave in the log.
 ;
-; — C
+; - C

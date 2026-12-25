@@ -133,7 +133,8 @@ int main(int argc, char** argv) {
             return 2;
         }
         // reserved bits must be zero on load (§5.1): a non-zero bit is E_SCHEMA
-        if ((pair[0] & 0xF0u) || (pair[1] & 0xFEu)) {
+        // D331: the 4 B/tick records are checked below; here a verb's arg over 1 is not a fire line
+        if (!verbs && ((pair[0] & 0xF0u) || (pair[1] & 0xFEu))) {
             std::fprintf(stderr, "kitty-hash: reserved bit set at tick %u\n", n);
             std::fclose(lf);
             return 2;

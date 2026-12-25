@@ -21,5 +21,5 @@ bool boing_done(const BoingState& s);
 void boing_floppy(u32 n, i32* x, i32* y);
 
 // Rects first, then text; returns how many quads, 0 when they do not fit.
-constexpr u32 BOING_QUADS = 900;
+constexpr u32 BOING_QUADS = 1800;
 u32 boing_frame(const BoingState& s, UiQuad* out, u32 cap, u32* nrect);

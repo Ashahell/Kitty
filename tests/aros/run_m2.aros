@@ -24,7 +24,7 @@ RAM:kitty/t-input >RAM:kitty/out/hash_t-input.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-input.txt
 RAM:kitty/t-level >RAM:kitty/out/hash_t-level.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_t-level.txt
-RAM:kitty/kitty-hash RAM:kitty/all_verbs.bin RAM:kitty/all_verbs.krpl --verbs --name all_verbs --check 2b2c120e7b4ae2e6 >RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/all_verbs.bin RAM:kitty/all_verbs.krpl --verbs --name all_verbs --check 2026b6c73d5a3ae4 >RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_all_verbs.txt
 RAM:kitty/kitty-hash RAM:kitty/long_walk.bin RAM:kitty/long_walk.krpl --verbs --name long_walk --check 06fbbeb491b7e4a5 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_long_walk.txt
@@ -50,7 +50,7 @@ RAM:kitty/kitty-hash RAM:kitty/r10_requester.bin RAM:kitty/r10_requester.krpl --
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r10_requester.txt
 RAM:kitty/kitty-hash RAM:kitty/r11_forbid_long.bin RAM:kitty/r11_forbid_long.krpl --verbs --name r11_forbid_long --check d025a82e39e81e0f >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r11_forbid_long.txt
-RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check e593501ff042ac53 >>RAM:kitty/out/hash_kitty-hash.txt
+RAM:kitty/kitty-hash RAM:kitty/r12_mixed.bin RAM:kitty/r12_mixed.krpl --verbs --name r12_mixed --check a6a3149102af9ff1 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r12_mixed.txt
 RAM:kitty/kitty-hash RAM:kitty/r21_fork_intro.bin RAM:kitty/r21_fork_intro.krpl --session --name r21_fork_intro --check 7e25ea8b10d4a8b4 >>RAM:kitty/out/hash_kitty-hash.txt
 Echo "rc=$RC" >RAM:kitty/out/rc_h2_r21_fork_intro.txt

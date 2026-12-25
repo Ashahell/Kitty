@@ -52,7 +52,7 @@ static void font_checks() {
         h *= 0x100000001b3ull;
     }
     check(font_atlas_hash(atlas_a) == h, "D187: atlas hash is FNV-1a 64 of the bytes");
-    check(font_atlas_hash(atlas_a) == 0x863031d39c22376dull,
+    check(font_atlas_hash(atlas_a) == 0xa9554ea462f6bf4dull,
           "D187: the built atlas hash is pinned to its glyph table");
 
     // Every pixel is transparent black or opaque white: the alpha test is the
@@ -132,6 +132,12 @@ static void font_checks() {
         if (tx + FONT_GLYPH_W > FONT_ATLAS_W || ty + FONT_GLYPH_H > FONT_ATLAS_H) bounds_ok = false;
     }
     check(bounds_ok, "D187: every glyph cell lies inside the atlas");
+
+    // D324: letters never touch: the eighth column is empty in every glyph but the underscore.
+    bool apart = true;
+    for (u32 c = FONT_FIRST; c <= FONT_LAST; c++)
+        for (u32 y = 0; y < 8u; y++) apart = apart && (c == '_' || !(font_glyph((u8)c)[y] & 1u));
+    check(apart, "D324: a column of space between any two letters");
 
     // Null pointers are refused without touching memory.
     font_cell('A', 0, 0);
@@ -732,7 +738,7 @@ static void test_ending() {
         if (f.nquad - f.nrect > most) most = f.nquad - f.nrect;
     }
     check(flips == 2, "D298: the screen is white once");
-    check(most == 5 * 19 + 14 + 14, "D298: every line of the report fits");
+    check(most == 5 * 19 + 16 + 14, "D298: every line of the report fits");
     check(!reboot_frame(REBOOT_TICKS, &f), "D298: and then it is over");
     u32 seen = 0, over = 0;
     for (u32 k = 0; k < CREDITS_TICKS; k++) {
@@ -746,8 +752,6 @@ static void test_ending() {
     }
     check(seen > 30 && over == 0, "D303: every letter is cut off at the edges, none outside");
     check(f.nquad == 0 && !credits_frame(CREDITS_TICKS, &f), "D303: the last line is gone when they end");
-    readme_frame(&f);
-    check(f.nrect == 2 && f.nquad < UI_QUAD_MAX && f.quads[f.nquad - 1].y0 == 244.0f, "D302: the README fits, FIRE line and all");
 }
 
 // D308, D309, D311: the story's file is good, and every page fits.
@@ -774,6 +778,9 @@ static void test_story() {
     }
     std::printf("story: at most %u quads\n", most);
     check(out == 0, "D308: every page fits");
+    u32 nr0 = 0, k0 = story_frame(*story_page(s, 0, 0), 0, 6, 12, q, STORY_QUADS, &nr0), blue = 0, other = 0;
+    for (u32 g = 0; g < k0; g++) { blue += q[g].pal == 8 ? 1u : 0u; other += q[g].pal != 7 && q[g].pal != 8 && q[g].pal != 13 ? 1u : 0u; }
+    check(blue > 0 && other == 0, "D340: only Workbench 1.x's colours");
     check(!story_page(s, PART_OPENING, story_count(s, PART_OPENING)), "D311: after the last page there is none");
     u32 nr = 0;
     check(story_frame(*story_page(s, 0, 0), 0, 1, 1, q, 20, &nr) == 0, "D311: too few quads: nothing");

@@ -321,13 +321,16 @@ void caption_frame(const char* line1, const char* line2, UiFrame* out) {
 
 void requester_frame(u32 sel, UiFrame* out) {
     if (!out || out->nquad != out->nrect || out->nquad + REQ_QUADS > UI_QUAD_MAX) return;
-    frame_rect(out, 72.0f, 194.0f, 248.0f, 242.0f, MENU_PAL_EDGE);
-    frame_rect(out, 74.0f, 196.0f, 246.0f, 240.0f, MENU_PAL_PANEL);
+    frame_rect(out, 48.0f, 189.0f, 272.0f, 240.0f, MENU_PAL_EDGE);
+    frame_rect(out, 50.0f, 191.0f, 270.0f, 238.0f, MENU_PAL_PANEL);
     float x = sel ? 164.0f : 84.0f;
-    frame_rect(out, x, 218.0f, x + 72.0f, 234.0f, MENU_PAL_HILITE);
-    frame_text(out, 104.0f, 202.0f, "System Request", MENU_PAL_TEXT);
-    frame_text(out, 100.0f, 222.0f, "Retry", sel ? MENU_PAL_TEXT : MENU_PAL_PANEL);
-    frame_text(out, 176.0f, 222.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
+    frame_rect(out, x, 206.0f, x + 72.0f, 219.0f, MENU_PAL_HILITE);
+    frame_text(out, 104.0f, 195.0f, "System Request", MENU_PAL_TEXT);
+    frame_text(out, 100.0f, 209.0f, "Retry", sel ? MENU_PAL_TEXT : MENU_PAL_PANEL);
+    frame_text(out, 176.0f, 209.0f, "Cancel", sel ? MENU_PAL_PANEL : MENU_PAL_TEXT);
+    // D331: what the lit button does
+    const char* does = sel ? "Go on. The lit x shuts." : "Back to the start.";
+    frame_text(out, ((float)UI_W - (float)(text_len(does) * FONT_GLYPH_W)) / 2.0f, 226.0f, does, MENU_PAL_TEXT);
 }
 
 bool reboot_frame(u32 tick, UiFrame* out) {
@@ -344,7 +347,7 @@ bool reboot_frame(u32 tick, UiFrame* out) {
     }
     frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, MENU_PAL_PANEL);
     static const char* const line[7] = { "EXEC       RESIDENT", "INTUITION  RESIDENT", "GRAPHICS   RESIDENT",
-                                         "DOS        RESIDENT", "LAYERS     RESIDENT", "5 CORES ONLINE", "ALL SAVES KEPT" };
+                                         "DOS        RESIDENT", "LAYERS     RESIDENT", "ALL CORES ONLINE", "ALL SAVES KEPT" };
     for (u32 i = 0; i < 7u && tick >= FIRST + LINE * i; i++) {
         frame_text(out, 84.0f, 64.0f + 16.0f * (float)i + (i >= 5u ? 8.0f : 0.0f), line[i], i >= 5u ? MENU_PAL_HILITE : MENU_PAL_TEXT);
     }
@@ -384,25 +387,31 @@ bool credits_frame(u32 tick, UiFrame* out) {
     return true;
 }
 
-// A line of capitals without quads for its blanks.
+// A line without quads for its blanks.
 void page_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
     for (u32 i = 0; s[i]; i++) {
-        char c[2] = { s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 'a' + 'A') : s[i], 0 };
+        char c[2] = { s[i], 0 };
         if (s[i] != ' ') frame_text(f, x + (float)(i * FONT_GLYPH_W), y, c, pal);
     }
 }
 
-void readme_frame(UiFrame* out) {
-    if (!out) return;
-    out->nrect = out->nquad = 0;
-    frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, MENU_PAL_PANEL);
-    static const char* const head[4] = { "Short:    No deadlock", "Author:   The Archivist", "Type:     docs/help",
-                                         "Requires: Patience" };
-    static const char* const text[4] = { "Number your locks.", "Take them in order.", "Nobody waits in a circle",
-                                         "if everybody walks the same way." };
-    for (u32 i = 0; i < 4u; i++) page_text(out, 32.0f, 40.0f + 13.0f * (float)i, head[i], MENU_PAL_HILITE);
-    for (u32 i = 0; i < 4u; i++) page_text(out, 32.0f, 116.0f + 16.0f * (float)i, text[i], MENU_PAL_TEXT);
-    line_frame("fire: go on", out);
+void lives_frame(u32 left, u32 of, UiFrame* out) {
+    // A cat's face, 12 x 11: ears, head, chin, whiskers, eyes and nose. A lost one is its shadow.
+    struct Part { u8 x0, y0, x1, y1, pal; };
+    static const Part face[] = {
+        { 1, 0, 2, 3, MENU_PAL_HILITE }, { 2, 1, 4, 3, MENU_PAL_HILITE }, { 10, 0, 11, 3, MENU_PAL_HILITE }, { 8, 1, 10, 3, MENU_PAL_HILITE },
+        { 1, 3, 11, 9, MENU_PAL_HILITE }, { 3, 9, 9, 11, MENU_PAL_HILITE },
+        { 0, 6, 3, 7, MENU_PAL_TEXT }, { 9, 6, 12, 7, MENU_PAL_TEXT }, { 0, 8, 3, 9, MENU_PAL_TEXT }, { 9, 8, 12, 9, MENU_PAL_TEXT },
+        { 3, 4, 5, 6, MENU_PAL_PANEL }, { 7, 4, 9, 6, MENU_PAL_PANEL }, { 5, 7, 7, 8, MENU_PAL_PANEL },
+    };
+    frame_rect(out, 4.0f, 2.0f, 8.0f + (float)of * 15.0f, 17.0f, MENU_PAL_PANEL);
+    for (u32 i = 0; i < of; i++) {
+        float x = 7.0f + (float)i * 15.0f;
+        for (u32 k = 0; k < (i < left ? 13u : 6u); k++) {
+            const Part& p = face[k];
+            frame_rect(out, x + (float)p.x0, 4.0f + (float)p.y0, x + (float)p.x1, 4.0f + (float)p.y1, i < left ? p.pal : (u8)MENU_PAL_EDGE);
+        }
+    }
 }
 
 bool line_frame(const char* text, UiFrame* out) {

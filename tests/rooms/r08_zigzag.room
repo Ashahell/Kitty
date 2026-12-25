@@ -1,0 +1,20 @@
+; r08_zigzag — the green gates as the way and as the shelter: three of them join two corridors,
+; each lets her through once, and a guard walks behind the first and the second (D329).
+ROOM r08_zigzag 16 5 ch1
+SEED 0x2C
+PAR 520 0 0
+HINT a green gate lets you through once
+GRID
+################
+#....#.........#
+###.####.####.##
+#..........#...#
+################
+ENDGRID
+SPAWN 1,1
+ENTITY p1 nybble patrol 1,3->10,3 speed=12 phase=0
+ENTITY p2 nybble patrol 14,1->6,1 speed=12 phase=96
+GATE s1 semaphore pos=3,2 n=1
+GATE s2 semaphore pos=8,2 n=1
+GATE s3 semaphore pos=13,2 n=1
+WIN exit pos=14,3

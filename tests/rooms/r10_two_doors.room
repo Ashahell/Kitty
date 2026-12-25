@@ -1,0 +1,27 @@
+; r10_two_doors — D332: two ways that ask for different things. Above, the short
+; one: a guard, one gap, and a door that asks while he comes back. Below, the
+; long one without a guard: b and c shut their own lane past the crossing, so
+; she has to change lanes; d shuts the way ahead of her (Retry is the answer
+; there), e the crossing behind. So: b, across, e.
+ROOM r10_two_doors 15 8 ch1
+SEED 0xA2
+PAR 260 2 0
+HINT doors shut a red x. think or be fast
+GRID
+###############
+#.............#
+#.#####.#####.#
+#.###########.#
+#.............#
+#.#####.#####.#
+#.............#
+###############
+ENDGRID
+SPAWN 1,1
+ENTITY p1 nybble patrol 3,1->12,1 speed=14 phase=126
+GATE a requester pos=5,1 retry cancel-seals=2,1
+GATE b requester pos=4,4 retry cancel-seals=9,4
+GATE c requester pos=4,6 retry cancel-seals=9,6
+GATE d requester pos=11,4 retry cancel-seals=12,4
+GATE e requester pos=11,6 retry cancel-seals=7,5
+WIN exit pos=13,1

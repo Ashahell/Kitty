@@ -346,7 +346,7 @@ static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape")
 // D302); after it the warm reboot and the credits (D298, D299).
 enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS,
                     SC_DISK,                           // D316: one of Frederick's disks plays
-                    SC_OPENING, SC_CORE, SC_FREED, SC_FRED };   // D308, D309, D315: story_frame's pages
+                    SC_OPENING, SC_CORE, SC_FREED, SC_FRED, SC_BOSS };   // D308, D309, D315: story_frame's pages
 // D314: Progress.stripes has a bit for each of Frederick's disks that was found, authors for each played.
 constexpr u32 DISK_1 = 1u;                // FF #1121, Boing!
 constexpr u64 STORY_SEEN = 1ull << 60;    // progress flag: past the five chapters' twelve each
@@ -397,6 +397,8 @@ struct RunArgs {
     bool retry_down;        // the retry key is down (a held key counts once)
     u32 retry_n;            // retries this run (the room_retry line's n)
     bool rewind_down;       // D287: the rewind key is down (a held key counts once)
+    bool over;              // D330: the last life is gone; the next press starts the chapter again
+    u32 safe_n;             // D336: how many Worlds g_safe holds
     // M4e D250: the chapter the engine plays (--chapter FILE), or 0.
     const ChapterDef* chapter;   // the chapter's rooms, in order
     u32 chapter_i;               // the current room's index in the chapter
@@ -459,6 +461,13 @@ static bool last_room(const RunArgs& a) {
 // A scene that is not played: the room and the hub stand still for it.
 static bool scene_alone(const RunArgs& a) { return a.scene_on && a.scene_on != SC_SWARM; }
 
+// D330: lives count in the game, in a chapter that is not finished yet. The story's own room and
+// the rooms of a finished chapter are free.
+static bool lives_on(const RunArgs& a) {
+    return a.chaps && a.chapter && !a.in_hub && !a.room_log && !a.scene_on &&
+           chapter_won(*a.chapter, a.progress.flags) < a.chapter->count;
+}
+
 // M4n D283, D284: the line under the picture while a player plays, or 0. A room that is
 // over says what FIRE does; else the room's own HINT, or how to end its recording; else
 // "ESC: MENU" for its time.
@@ -475,7 +484,17 @@ static const char* bottom_line(const RunArgs& a) {
     if (a.found) return "a floppy! frederick looks for these.";
     if (!a.in_hub) {
         const World& w = a.session->world;
-        if (w.player.lose) return "fire: try again";
+        // D329: the rewind key by its name, after a loss and when she can no longer get out
+        static char back[48];
+        char key[24] = {};
+        pl_key_name(*a.plat, a.keys->raw[KEY_REWIND], key, sizeof key);
+        u32 left = lives_left(a.progress);
+        if (a.over) return "out of lives. fire: start it again";
+        if (w.player.lose && lives_on(a)) {
+            rt_fmt(back, sizeof back, left > 1 ? "a life lost, %u left. fire: go on" : "a life lost, one left! fire: go on", left);
+            return back;
+        }
+        if (w.player.lose) { rt_fmt(back, sizeof back, "fire: again  %s: go back", key); return back; }
         if (w.player.win) {
             if (!a.chapter) return "fire: play again";
             static char done[40];                    // D310
@@ -483,6 +502,20 @@ static const char* bottom_line(const RunArgs& a) {
             if (a.chapter_i + 1 < a.chapter->count) return done;
             if (last_room(a)) return "fire: warm reboot";
             return a.chaps ? "all rooms done. fire: go on" : "chapter finished";
+        }
+        u32 hits = session_boss_left(w);                                  // D335
+        if (a.session->req_open) return hits ? "fire when it is on the red x!" : "left/right: choose, fire: ok";   // D331
+        if (session_shut_in(w)) { rt_fmt(back, sizeof back, !lives_on(a) ? (hits ? "it got away! %s: go back" : "shut in! %s: go back") : hits && left > 1 ? "it got away! %s: 1 life, back" : left > 1 ? "shut in! %s: 1 life, go back" : "shut in, last life! %s: give up", key); return back; }
+        if (hits && sim_boss_shut(w)) return "it is shut in! go to the exit";   // D337
+        if (hits && sim_boss(w)->dir) return "it is dazed! jump on it: fire";   // D339
+        u32 doors = session_boss_doors(w);
+        if (hits > doors * 2u) {
+            rt_fmt(back, sizeof back, "shut it in! %u door%s left", doors, doors == 1 ? "" : "s");
+            return back;
+        }
+        if (hits) {
+            rt_fmt(back, sizeof back, "level seven: %u more hit%s", hits, hits == 1 ? "" : "s");
+            return back;
         }
         if (session_on_keys(w)) return w.tasks.frozen ? "keep fire down and walk" : "hold fire: forbid";   // D300
         if (a.room_src->hint[0]) {
@@ -502,7 +535,7 @@ static const char* bottom_line(const RunArgs& a) {
 // instead of the real World; the Session and its World are never written.
 static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost, const RoomGlide& glide,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        const char* line, bool art, const RunArgs* hub, IsoScene* is, u32 era, const RoomSource* disk) {
+                        const char* line, bool art, const RunArgs* hub, IsoScene* is, u32 era, const RoomSource* disk, const Progress* lives) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
     // M4j D270: ghost_update and the view move up — --iso reads the view's
     // World before r_begin, and the scene's geometry is filled before the
@@ -583,6 +616,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         // M4j D270: the iso room adds its border, then the requester or the
         // hint exactly as the flat branch adds them.
         iso_border(view, session_recording(sess), &uf);
+        if (lives) lives_frame(lives_left(*lives), LIVES, &uf);
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         if (line) line_frame(line, &uf);
         if (uf.nquad) r_append_ui(r, uf);
@@ -591,6 +625,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         // requester or the hint exactly as the other branches add them.
         uf.nrect = 0;
         uf.nquad = 0;
+        if (lives) lives_frame(lives_left(*lives), LIVES, &uf);
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         if (line) line_frame(line, &uf);
         if (disk) {                                      // D314: a floppy on its cell, a little up and down
@@ -624,6 +659,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
 static u32 scene_part(const RunArgs& a) {
     u32 c = (u32)(a.chapter - a.chaps);
     if (a.scene_on == SC_FRED) return a.progress.stripes & DISK_1 ? PART_DISK1 : PART_FRED;
+    if (a.scene_on == SC_README) return PART_README;
+    if (a.scene_on == SC_BOSS) return PART_BOSS1;          // the only one so far
     return a.scene_on == SC_CORE ? PART_CORE + c : a.scene_on == SC_FREED ? PART_FREE + c : (u32)PART_OPENING;
 }
 
@@ -632,7 +669,7 @@ static void menu_art(RunArgs& a, bool fred = false);
 // D298, D302, D308: the warm reboot, the README and the story's pages have the screen to themselves.
 static void render_page(RunArgs& a, u32 tick) {
     RendCtx& r = *a.r;
-    const StoryPage* page = a.scene_on >= SC_OPENING ? story_page(g_story, scene_part(a), a.scene_page) : 0;
+    const StoryPage* page = a.scene_on >= SC_OPENING || a.scene_on == SC_README ? story_page(g_story, scene_part(a), a.scene_page) : 0;
     bool back = page && (page->picture == PIC_KATHY || page->picture == PIC_FRED);   // the menu's picture of her, or his, in the era's style
     if (back) { menu_art(a, page->picture == PIC_FRED); back = a.art; }
     a.scene->nv = a.scene->ni = a.scene->ndraw = 0;
@@ -643,13 +680,13 @@ static void render_page(RunArgs& a, u32 tick) {
     r_splash_want(r, false);
     UiFrame uf;
     if (page) {
+        r_page_colours(r);
         u32 nr = 0, nq = story_frame(*page, a.scene_page, story_count(g_story, scene_part(a)), a.chapter->count, g_art_q, ART_QUADS_MAX, &nr);
         r_append_quads(r, g_art_q, nr, nq);
     } else if (a.scene_on == SC_DISK) {
         u32 nr = 0, nq = boing_frame(a.boing, g_art_q, ART_QUADS_MAX, &nr);
         r_append_quads(r, g_art_q, nr, nq);
-    } else if (a.scene_on == SC_README) { readme_frame(&uf); r_append_ui(r, uf); }
-    else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
+    } else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
     UIRects ui;
     std::memset(&ui, 0, sizeof ui);
     ui.quads = 1;
@@ -663,7 +700,8 @@ static bool disk_lies(const RunArgs& a);
 static void render_play(RunArgs& a, u32 tick) {
     if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README || a.scene_on >= SC_DISK) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
     render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
-                bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era, disk_lies(a) ? a.room_src : 0);
+                bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era, disk_lies(a) ? a.room_src : 0,
+                lives_on(a) ? &a.progress : 0);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -671,6 +709,7 @@ static void render_play(RunArgs& a, u32 tick) {
 // form kitty-hash --session replays. After the last record, or after a win
 // or a loss, the replay steps no more. Without a log it is session_tick.
 static void room_reset(RunArgs& a);
+static void life_lose(RunArgs& a, const char* why);
 static void game_era(RunArgs& a);
 // The World that is drawn: the preview's while a recording is open.
 static const World& drawn_world(RunArgs& a) {
@@ -683,6 +722,7 @@ static bool disk_lies(const RunArgs& a) {      // only in the game, and until it
     return a.chaps && a.room_src->disk && !(a.progress.stripes & DISK_1);
 }
 
+static void room_safe(RunArgs& a);
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
     if (a.room_log) {
@@ -697,7 +737,9 @@ static void room_step(RunArgs& a) {
     } else {
         // D285: the phase of the one who walks: Kitty, or the clone that is being recorded.
         const World& w = drawn_world(a);
-        session_keys(s, a.ghost->on ? w.clone[a.ghost->slot].pad0 : w.player.state);
+        const CloneRec* c = a.ghost->on ? &w.clone[a.ghost->slot] : 0;
+        u32 ways = c ? session_ways(w, c->cur_x, c->cur_y) : session_ways(w, w.player.cell_x, w.player.cell_y);
+        session_keys(s, c ? c->pad0 : w.player.state, true, ways);
         session_tick(s);
         if (a.hint) a.hint--;
         if (s.retry) room_reset(a);
@@ -709,6 +751,7 @@ static void room_step(RunArgs& a) {
         int bit = chapter_bit(*a.chapter, a.chapter_i);
         if (bit >= 0 && !((a.progress.flags >> bit) & 1ull)) {
             a.progress.flags |= 1ull << (u32)bit;
+            if (chapter_won(*a.chapter, a.progress.flags) == a.chapter->count) lives_set(a.progress, LIVES);   // D330
             if (sv_save(*a.plat, a.save_root, a.progress, a.game)) {
                 LOGF(*a.plat, "progress_saved flags=%016llx",
                      (unsigned long long)a.progress.flags);
@@ -726,6 +769,25 @@ static void room_step(RunArgs& a) {
         LOGF(*a.plat, ok ? "disk_found n=1" : "disk_found n=1 save=failed");
     }
     if (a.found) a.found--;
+    room_safe(a);
+    // D337: the log tells how the fight went.
+    static u32 fight = 0;
+    const World& bw = s.world;
+    const Entity* b = sim_boss(bw);
+    u32 now = b ? 1u + session_boss_left(bw) * 100u + session_boss_doors(bw) * 10u + (sim_boss_shut(bw) ? 2u : 0u) : 0u;
+    if (now != fight && (b || fight)) LOGF(*a.plat, "boss tick=%u hits_left=%u doors_left=%u shut=%u", bw.head.tick, session_boss_left(bw), session_boss_doors(bw), b && sim_boss_shut(bw) ? 1u : 0u);
+    fight = now;
+    static u32 out = 0;                                // D339
+    u32 lie = 0;
+    for (const Entity& e : bw.ent) if (e.dir) lie |= e.kind == E_BOSS ? 1u : 2u;
+    if (lie & ~out) LOGF(*a.plat, "out tick=%u who=%s", bw.head.tick, (lie & ~out) & 1u ? "boss" : "guard");
+    out = lie;
+    if (b && bw.player.lose) {
+        i32 dx = b->x - (i32)(bw.player.cell_x << 16), dy = b->y - (i32)(bw.player.cell_y << 16);
+        bool it = dx < 40000 && dx > -40000 && dy < 40000 && dy > -40000;
+        LOGF(*a.plat, "caught tick=%u by=%s", bw.head.tick, it ? "boss" : "guard");
+    }
+    if (s.world.player.lose && lives_on(a)) life_lose(a, "caught");
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
     // A replay of a log shows the World itself, on whole cells: its pictures are compared.
     if (!a.room_log) glide_step(*a.glide, drawn_world(a), s.store.fork);
@@ -755,6 +817,8 @@ static void hub_fill(RunArgs& a) {
 // Kitty in the hub, at the first open chapter that is not finished (the last one when
 // all are).
 static void hub_enter(RunArgs& a) {
+    a.over = false;
+    if (!lives_left(a.progress)) lives_set(a.progress, LIVES);
     hub_fill(a);
     u32 at = 0;
     while (at + 1 < a.chap_n && a.hub_game.ch[at].won == a.hub_game.ch[at].rooms) at++;
@@ -777,7 +841,8 @@ static void hub_step(RunArgs& a) {
     }
     if (a.scene_on) return;              // Kitty rests while a scene shows
     // Kitty may leave the cell in the tick that ends the timer; no step is given up here.
-    session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0, false);
+    const HubKitty& k = a.hub_game.kitty;
+    session_keys(*a.session, k.timer > 1 ? TICKS_PER_CELL - 1 : 0, false, session_ways(*a.hub_world, k.x, k.y));
     hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
     if (a.hint) a.hint--;
 }
@@ -804,6 +869,7 @@ static const char* room_open(const char* path, RoomSource& src, RoomBin& bin, Wo
 // keeps dropping the key, so the session never sees it.
 static void room_reset(RunArgs& a) {
     Session& s = *a.session;
+    a.safe_n = 0;
     session_restart(s, *a.room_bin);
     a.ghost->on = false;
     std::memset(a.glide, 0, sizeof *a.glide);
@@ -814,19 +880,47 @@ static void room_reset(RunArgs& a) {
 
 // M4p D287: a press of the rewind key goes one second back, also after a loss or a win and
 // out of a recording (D280). The session holds nine seconds; past them it stays at the oldest.
-constexpr u32 REWIND_STEP = 50;
-static void room_rewind(RunArgs& a) {
+constexpr u32 REWIND_STEP = 50, SAFE_TICKS = 100;
+static World g_safe[2] = {};
+static void room_rewind(RunArgs& a, u32 back = REWIND_STEP) {
     Session& s = *a.session;
     u32 now = s.world.head.tick;
-    session_rewind(s, now > REWIND_STEP ? now - REWIND_STEP : 0);
+    session_rewind(s, now > back ? now - back : 0);
     a.ghost->on = false;
     std::memset(a.glide, 0, sizeof *a.glide);
     a.room_done = false;
+    while (a.safe_n && g_safe[a.safe_n - 1].head.tick > s.world.head.tick) a.safe_n--;
     LOGF(*a.plat, "room_rewind from=%u to=%u", now, s.world.head.tick);
+}
+
+// D336: every two seconds, while the room can still be won, the last two Worlds are kept. When it can
+// no longer be won she goes back to the older one, however long ago it was lost.
+static void room_safe(RunArgs& a) {
+    const World& w = a.session->world;
+    if (w.head.tick % SAFE_TICKS || a.session->req_open || w.player.win || w.player.lose || session_shut_in(w)) return;
+    for (u32 c = 0; c < MAX_CLONES; c++) if (w.clone[c].active) return;      // their records are the session's
+    if (session_recording(*a.session) || (a.safe_n && g_safe[a.safe_n - 1].head.tick == w.head.tick)) return;
+    if (a.safe_n == 2) g_safe[0] = g_safe[--a.safe_n];
+    g_safe[a.safe_n++] = w;
+}
+
+static void room_unlose(RunArgs& a) {
+    if (!a.safe_n) { room_reset(a); return; }
+    u32 now = a.session->world.head.tick;
+    sim_boss_home(g_safe[0]);                         // D337: nor does it wait there
+    session_put(*a.session, *a.room_bin, g_safe[0]);
+    a.safe_n = 1;
+    a.ghost->on = false;
+    std::memset(a.glide, 0, sizeof *a.glide);
+    a.room_done = false;
+    LOGF(*a.plat, "room_back from=%u to=%u", now, a.session->world.head.tick);
 }
 
 // The room that room_open read is played from its start.
 static void room_begin(RunArgs& a) {
+    a.over = false;
+    a.safe_n = 0;
+    if (!lives_left(a.progress)) lives_set(a.progress, LIVES);
     session_restart(*a.session, *a.room_bin);
     a.ghost->on = false;
     std::memset(a.glide, 0, sizeof *a.glide);
@@ -862,12 +956,19 @@ static void scene_music(RunArgs& a) {
     if (!a.scene_on || a.splash_on) return;      // after the splash, not over it
     bool first = a.sound && a.song != file, on = music_play(a, file);
     if (first) LOGF(*a.plat, "scene_music=%s", on ? "on" : "off");
-    const u8 order[] = { 8, 0, 2, 3, 4, 5, 3, 2, 2, 5, 3 };   // by SceneId, see tools/gen_ending_mod.py
+    const u8 order[] = { 8, 0, 2, 3, 4, 5, 3, 2, 2, 5, 3, 0 };   // by SceneId, see tools/gen_ending_mod.py
     if (on) mod_order(*a.au, order[a.scene_on]);
 }
 
+// D334: Frederick has told about Boing!; from now on he starts it at once.
+static void disk_mine(RunArgs& a) {
+    if (a.progress.authors & DISK_1) return;
+    a.progress.authors |= DISK_1;
+    if (a.save_root && !sv_save(*a.plat, a.save_root, a.progress, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+}
+
 static void scene_go(RunArgs& a, u8 id) {
-    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "disk", "opening", "core", "freed", "fred" };
+    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "disk", "opening", "core", "freed", "fred", "boss" };
     if (id == SC_SWARM) {
         const char* why = room_open("data/story/swarm.room", *a.room_src, *a.room_bin, a.ghost->w);
         if (why) {
@@ -878,6 +979,7 @@ static void scene_go(RunArgs& a, u8 id) {
             game_era(a);
         }
     }
+    if (id == SC_README && !story_count(g_story, PART_README)) id = SC_CONTRIBS;   // no story file
     if (id == SC_CONTRIBS || id == SC_CREDITS) hub_enter(a);
     if (id == SC_CONTRIBS) {
         for (u32 i = 0; i < a.hub->res_count; i++) {
@@ -920,6 +1022,7 @@ static void scene_next(RunArgs& a) {
         scene_go(a, SC_NONE);
         room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
     } else if (a.scene_on == SC_FRED && (a.progress.stripes & DISK_1)) {
+        disk_mine(a);                                // D334: from now on he starts it at once
         scene_go(a, SC_DISK);
     } else if (a.scene_on == SC_FREED) {
         scene_go(a, SC_NONE);
@@ -941,8 +1044,7 @@ static void scene_step(RunArgs& a) {
         a.kick = false;
         if (!before && boing_done(a.boing)) {
             LOGF(*a.plat, "disk_won n=1 ticks=%u", a.boing.tick);
-            a.progress.authors |= DISK_1;
-            if (a.save_root && !sv_save(*a.plat, a.save_root, a.progress, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+            disk_mine(a);
         }
     }
     if (a.scene_on == SC_SWARM) {        // it goes on once three of her are in, and time to see it
@@ -976,6 +1078,8 @@ static void room_goto(RunArgs& a, u32 i) {
          a.room_src->name);
     game_era(a);
     hint_start(a);
+    int bit = chapter_bit(ch, i);                     // D335: a boss is told about until it is beaten
+    if (a.story && sim_boss(a.session->world) && bit >= 0 && !(a.progress.flags >> bit & 1u)) scene_go(a, SC_BOSS);
 }
 
 // M4e D250: a win in a chapter starts the next room — open it, restart the
@@ -997,9 +1101,65 @@ static void room_next(RunArgs& a) {
     room_goto(a, a.chapter_i + 1);
 }
 
+// D330: one life less, saved at once. With the last one the chapter's rooms are to be won again;
+// that is saved too, so that leaving the game does not undo it. What Frederick has stays.
+static void life_lose(RunArgs& a, const char* why) {
+    u32 left = lives_left(a.progress);
+    left = left ? left - 1 : 0;
+    lives_set(a.progress, left);
+    LOGF(*a.plat, "life_lost why=%s left=%u", why, left);
+    Progress p = a.progress;
+    if (!left) {
+        a.over = a.room_done = true;
+        for (u32 i = 0; i < a.chapter->count; i++) {
+            int bit = chapter_bit(*a.chapter, i);
+            if (bit >= 0) p.flags &= ~(1ull << (u32)bit);
+        }
+        lives_set(p, LIVES);
+        LOGF(*a.plat, "lives_out chapter=%s", a.chapter->name);
+    }
+    if (a.save_root && !sv_save(*a.plat, a.save_root, p, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+    if (left) return;
+    a.progress.flags = p.flags;      // the picture still shows no life; the next room_begin or hub_enter fills them
+}
+
+// D330: the keys of a room. Caught costs a life by itself, and FIRE then goes three seconds back.
+// Going back or starting again by one's own wish costs one too; the last one only when there is
+// no way out, so that no slip ends a chapter.
+constexpr u32 CAUGHT_BACK = 150;
+static void room_key(RunArgs& a, bool retry, bool rewind, bool fire) {
+    const World& w = a.session->world;
+    if (!(retry || rewind || (fire && a.room_done))) return;
+    if (a.over) { room_goto(a, 0); return; }
+    if (fire && a.room_done && a.chapter && w.player.win) { room_next(a); return; }
+    bool lives = lives_on(a), lost = !w.player.win && !w.player.lose && session_shut_in(w);
+    if (lives && w.player.lose) {
+        if (retry) room_reset(a);
+        else {
+            room_rewind(a, CAUGHT_BACK);
+            if (sim_boss(w) && session_shut_in(w)) room_unlose(a);   // D337: home would shut it in for nothing
+            else if (sim_boss(w)) {                   // D336: it does not wait where she comes back
+                static World rest = {};
+                rest = w;
+                sim_boss_home(rest);
+                session_put(*a.session, *a.room_bin, rest);
+            }
+        }
+        return;
+    }
+    if (lives && !w.player.win && (retry || rewind)) {
+        if (!w.head.tick || (lives_left(a.progress) == 1 && !lost)) return;
+        life_lose(a, retry ? "again" : "back");
+        if (a.over) return;
+    }
+    if (rewind && !retry && lost) room_unlose(a);
+    else if (rewind && !retry) room_rewind(a);
+    else room_reset(a);
+}
+
 // M4i D266: a fresh fire press in the hub enters the open chapter Kitty stands at.
 static void hub_fire(RunArgs& a) {
-    if (hub_at_fred(a.hub_game.kitty, *a.hd)) {        // D315: he talks; once she won his game he just starts it
+    if (hub_at_fred(a.hub_game.kitty, *a.hd)) {        // D315, D334: he talks once about a disk, and then just starts it
         if (a.progress.authors & a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
         else if (a.story) scene_go(a, SC_FRED);
         else if (a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
@@ -1328,12 +1488,7 @@ static void menu_art(RunArgs& a, bool fred) {
                 session_poll(*a.session, &pe);
                 if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
-                else if (retry) room_reset(a);
-                else if (rewind) room_rewind(a);
-                else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
-                    if (a.chapter && a.session->world.player.win) room_next(a);
-                    else room_reset(a);
-                }
+                else room_key(a, retry, rewind, fire);   // M4e D250: win -> next, loss -> again
             }
             if (splash_now) {
                 render_splash(*a.r, i);
@@ -1442,12 +1597,7 @@ static void menu_art(RunArgs& a, bool fred) {
                 session_poll(*a.session, &pe);
                 if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
-                else if (retry) room_reset(a);
-                else if (rewind) room_rewind(a);
-                else if (fire && a.room_done) {   // M4e D250: win -> next, loss -> again
-                    if (a.chapter && a.session->world.player.win) room_next(a);
-                    else room_reset(a);
-                }
+                else room_key(a, retry, rewind, fire);   // M4e D250: win -> next, loss -> again
             }
         }
 
@@ -2170,12 +2320,12 @@ struct EngineState {
     if (o.iso && o.look && !ra.chaps) flat_art(ra, ra.menu_level);   // M4r D291: a 3D room in the look's era
     if (menu.open) menu_fill(ra);
     if (o.title) title_splash(ra);                       // D306
-    if (o.game && !o.headless && !o.no_story) {          // D311: without a good file the game has no pages
+    if (o.game && !o.headless) {                         // D311: without a good file the game has no pages
         const char* path = "data/story/core_awakening.story";
         Buf b;
         u32 bad = pl_read_file(plat, path, &b) ? story_parse(g_story, (const char*)b.data, b.n) : 0;
-        ra.story = g_story.count > 0;
-        if (!ra.story) LOGF(plat, "story_bad path=%s line=%u", path, bad);
+        ra.story = g_story.count > 0 && !o.no_story;
+        if (!g_story.count) LOGF(plat, "story_bad path=%s line=%u", path, bad);
     }
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);

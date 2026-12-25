@@ -1633,3 +1633,38 @@
 - Raw: raw/process/2026-12-25-main-push-21722c3.md
 - Updated: Handoff: start here
 - Updated: M4 implementation
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5q-room-2-font-and-cores.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md (D336)
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md (D337)
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md (D338)
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md (D339)
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md (D340)
+- Updated: Handoff: start here

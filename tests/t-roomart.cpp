@@ -61,12 +61,12 @@ static const Count k_counts[] = {
     { "r04_patrol", 376, 473 },
     { "r05_two_patrols", 487, 619 },
     { "r06_forbid", 377, 484 },
-    { "r07_sema", 249, 291 },
-    { "r08_sema_series", 305, 357 },
+    { "r07_sema", 250, 292 },
+    { "r08_sema_series", 307, 359 },
     { "r09_mutex", 283, 325 },
-    { "r10_requester", 285, 337 },
+    { "r10_requester", 290, 342 },
     { "r11_forbid_long", 407, 530 },
-    { "r12_mixed", 528, 627 },
+    { "r12_mixed", 534, 633 },
     { "r21_fork_intro", 406, 505 },
     { "r22_fork_puzzle", 493, 607 },
     { "r23_fork_timing", 477, 607 },
@@ -163,6 +163,19 @@ static void test_doors() {
             check(top_cell(af, lay, 4, 1, 5, 3) == floor, "r07 open: the floor shows");
             check(top_cell(af, lay, 4, 1, 1, 1) == 29, "r07 open: the semaphore's own");
         }
+    } else check(false, "room parses");
+    // D328: a jump is seen: she is half a cell higher at its top, and her shadow is on the floor.
+    if (load_room("r01_corridor", w, rw, rh)) {
+        room_layout(rw, rh, &lay);
+        ArtFrame af = { g_q, ART_QUADS_MAX, 0 };
+        u32 row[2];
+        for (u32 k = 0; k < 2; k++) {
+            w.player.jump_timer = k ? JUMP_TICKS / 2 : 0;
+            af.n = 0;
+            check(art_room(w, rw, rh, 1, false, &af), "D328: draws");
+            row[k] = af.q[af.n - 1].y0;
+        }
+        check(row[0] - row[1] == (lay.cell + 1) / 2, "D328: half a cell up");
     } else check(false, "room parses");
     // r09_mutex and r21_fork_intro: shut at tick 0.
     if (load_room("r09_mutex", w, rw, rh)) {

@@ -88,7 +88,12 @@ enum EventKind : u8 { EV_NONE=0, EV_RETRY, EV_CANCEL, EV_REWIND, EV_WINDEPTH,
                       EV_THREADCYCLE, EV_VERB };
 
 // Entity kinds (greybox M1: no RNG, authored patrol phases only).
-enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL };
+enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL, E_BOSS };
+
+// D335, a chapter's boss. It walks from cell (ax, ay) to the next, (bx, by): timer ticks of period are
+// gone. phase: the ticks it still rests in its lair (node: x | y << 16), harmless. state: walls that hit it.
+// D339: dir, of a boss or a patrol: the ticks it is still out, harmless and in its place.
+constexpr u32 BOSS_HITS = 3, BOSS_REST = 75, OUT_TICKS = 150;
 
 // Gate kinds (§8.1 gatetype; forkjoin joins at the FORK gate).
 enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
@@ -122,6 +127,7 @@ constexpr u32 WF_REWIND_PENDING  = 1u << 1;
 // Pedestal. Every D222 lock rule runs only when this bit is set, so in any
 // other World not one byte is written and every existing hash stays.
 constexpr u32 WF_LOCKS = 1u << 2;
+constexpr u32 WF_POUNCE = 1u << 3;                // D339: a boss room, where a jump can land on an enemy
 
 // ---------------------------------------------------------------------------
 // World (§5.5). One POD arena: snapshot = copy, hash = FNV-1a over the bytes.
@@ -335,6 +341,9 @@ inline u32 crc32c_update(u32 crc, const void* data, size_t n) {
 // Grid accessors: the room compiler (tools/kitty-cc) and the tests lay rooms
 // out through these; the bit layout is 128x128, row-major, 1 = wall.
 bool sim_wall_at(const World&, u32 x, u32 y);
+const Entity* sim_boss(const World&);              // D335: the boss while it lives, or 0
+bool sim_boss_shut(const World&);                  // D337: walls keep it from the exit for good
+void sim_boss_home(World&);                        // D336: into its lair, to rest
 void sim_wall_set(World&, u32 x, u32 y, bool on);
 
 // ---------------------------------------------------------------------------

@@ -43,7 +43,7 @@ static const char* k_rooms[] = {
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
     "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin", "r51_sema_intro",
-    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale",
+    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale", "r02_gaps", "r07_one_pass", "r08_zigzag", "r10_two_doors",
 };
 
 // The three exact pairs: quad count at tick 0 and the bound (D236).
@@ -690,7 +690,7 @@ static void test_chapter_parse() {
     check(std::strcmp(ch.name, "ch1") == 0, "ch1's name is ch1");
     check(ch.count == 12, "ch1 lists 12 rooms");
     check(std::strcmp(ch.room[0], "tests/rooms/r01_corridor.room") == 0, "r01 is first");
-    check(std::strcmp(ch.room[11], "tests/rooms/r12_mixed.room") == 0, "r12 is last");
+    check(std::strcmp(ch.room[11], "tests/rooms/r12_level_seven.room") == 0, "r12 is last");
     bool all_parse = true;
     for (u32 i = 0; i < ch.count; i++) {
         RoomSource src;

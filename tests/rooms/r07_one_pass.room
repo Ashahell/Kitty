@@ -1,0 +1,18 @@
+; r07_one_pass — a semaphore with one place, twice: a green gap lets her in once and shuts when she
+; leaves. Two guards walk the corridor towards each other; both gaps are needed (D328).
+ROOM r07_one_pass 14 4 ch1
+SEED 0x2B
+PAR 720 0 0
+HINT each green gap lets you in once
+GRID
+##############
+#.###.###.##.#
+#............#
+##############
+ENDGRID
+SPAWN 1,1
+ENTITY p1 nybble patrol 2,2->12,2 speed=14 phase=0
+ENTITY p2 nybble patrol 12,2->2,2 speed=14 phase=56
+GATE s1 semaphore pos=5,1 n=1
+GATE s2 semaphore pos=9,1 n=1
+WIN exit pos=12,1

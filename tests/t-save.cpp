@@ -266,6 +266,18 @@ int main() {
     u32 clen = sv_encode(p, 42, canonical, sizeof canonical);
     check(clen > 0, "D109 encode: a valid Progress encodes");
 
+    // --- D330: lives in stripes' top byte; Frederick's bits stay -------------
+    {
+        Progress q = mk(7, 5, 1);
+        check(lives_left(q) == 9, "D330: a save from before has nine lives");
+        for (u32 n = 0; n <= 12; n++) {
+            lives_set(q, n);
+            check(lives_left(q) == (n < 9 ? n : 9) && (q.stripes & 0xFFFFFFu) == 5 && q.flags == 7 && q.authors == 1, "D330: set, and nothing else moves");
+        }
+        q.stripes = 0xFF000005u;
+        check(lives_left(q) == 0, "D330: a wrong count is none, not many");
+    }
+
     // --- round trip and canonical shape ------------------------------------
     {
         Progress q = mk(0, 0, 0);

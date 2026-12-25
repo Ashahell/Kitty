@@ -14,7 +14,7 @@ contents at the next handoff; the details live in the linked pages.
 - The game is playable from start to end of what exists: Chapters 1 to 4, Chapter 5 with its ending, a 3D hub, a main menu, three saved games,
   changeable keys, full screen. Chapters 1 and 2 are flat, 3 to 5 are in 3D.
 - M4m is on `main` and works on the Dell. M4n (hints in the rooms, D283 and D284), M4o (every tap is a step, gliding, D285 and D286), M4p (Backspace rewinds, D287) and M4q (look 4 faster, D289 and D290) came after it; of these only M4q was tested there: look 4 went from 21.4 to 24.9 fps. The rest is not yet played there. See [M4 implementation status](m4-implementation.md).
-- No dispatch is running. The next free decision number is D323.
+- No dispatch is running. The next free decision number is D341.
 
 ## Next
 
@@ -48,6 +48,16 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
     Textures with relief, asked for by the owner, who judges them next. Not run on AROS.
 11. **M5p, Frederick's scales and Kathy's hair (D322, [record](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md)):** built and tested, on `main` since `21722c3`.
     The small Kathy stays blond though her large pictures are orange (owner's choice); don't "fix" it.
+12. **M5q, a harder room 2, new rooms 7 and 8, a new font, multiple Cores (D323 to D333, [record](../../raw/reviews/2026-12-25-m5q-room-2-font-and-cores.md)):** built and
+    tested, not pushed yet. The story speaks of multiple Cores, not five; the modules are five.
+    Of two arrows held, the last one pressed wins; when all are up she stops at the nearest cell, no taps wait.
+    The line under the room tells of the rewind key after a loss and when she is shut in. Kathy has nine lives for
+    each chapter; at none the chapter starts over. Room 10 has
+    two ways, a short one with a guard and a long one with a
+    door puzzle; doors say what they shut. Open: rooms 4 and 5, where the owner needed four restarts each: slower guards and a hint.
+13. **M5r, a real Boing! ball and the first boss (D334 to D340, [record](../../raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md)):** built and
+    tested, not pushed yet, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
+    Chapters 2 to 5 have none yet. The next free decision number is D341.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.

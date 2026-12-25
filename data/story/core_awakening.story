@@ -2,10 +2,14 @@
 ; in the order they have here.
 ;
 ; PAGE part picture    part: opening, core1..core5 (before a Core), free1..free4 (after it),
-;                      fred (he has no disk yet), disk1 (she brings him Boing!)
+;                      fred (he has no disk yet), disk1 (she brings him Boing!),
+;                      boss1 (before Chapter 1's last room), readme (the Archivist's, before the end)
 ;                      picture: none, modules (nobody waits), frozen (the ring), core (its module is
 ;                      the goal), free (its module is free), kathy, fred,
-;                      note (a sheet of paper)
+;                      note (a frame of letters)
+; The game draws a page as a README of the 1980s in a text viewer (owner, 2026-12-25): letters only, no
+; pictures but Kathy's and Frederick's. The file names in the window are in src/ui/story.cpp.
+;
 ; TITLE text           once in a page
 ; TEXT text            a line; TEXT alone is an empty one. {rooms} is the number of rooms in the Core.
 ;                      At most 38 letters; 19 beside kathy and fred, 34 on a note. Lines: 9; 5 under a ring.
@@ -25,12 +29,12 @@ TEXT
 TEXT It had always been like that.
 
 PAGE opening modules
-TITLE Five modules kept it going
-TEXT Exec gave out the turns.
-TEXT Intuition arranged the screens.
-TEXT Graphics drew them.
-TEXT DOS kept the disks.
-TEXT Layers kept the windows whole.
+TITLE Its five core components
+TEXT * Exec gave out the turns.
+TEXT * Intuition arranged the screens.
+TEXT * Graphics drew them.
+TEXT * DOS kept the disks.
+TEXT * Layers kept the windows whole.
 
 PAGE opening none
 TITLE The Great Panic
@@ -41,11 +45,11 @@ TEXT Wait for the rest."
 TEXT
 TEXT It sounded like good advice.
 TEXT The one who whispered was Deadlock,
-TEXT and five modules listened.
+TEXT and all five listened.
 
 PAGE opening frozen
 TITLE The System has frozen
-TEXT Each module holds what
+TEXT Each core component holds what
 TEXT the one before it needs.
 TEXT So all five wait, in a ring.
 TEXT Nothing crashed. It all just stopped.
@@ -64,12 +68,12 @@ TEXT So you can move.
 
 PAGE opening none
 TITLE Below the System
-TEXT Five Cores lie there, asleep.
+TEXT Multiple Cores lie there, asleep.
 TEXT Each knows one thing that the System
 TEXT has to learn.
 TEXT
 TEXT Go down. Wake them.
-TEXT Bring back the modules, one by one.
+TEXT Bring back the core components.
 TEXT
 TEXT One day there will be a Kitty.
 TEXT She will need a System to run on.
@@ -90,11 +94,47 @@ TEXT It gives out the turns.
 TEXT Rooms to get through: {rooms}
 TEXT Each has a way out. Find it.
 
+; The boss: Forbid() stops tasks but not interrupts, and level 7 of the 68000 cannot be masked.
+
+PAGE boss1 none
+TITLE Level Seven
+TEXT When Exec froze, one interrupt
+TEXT still came in.
+TEXT
+TEXT It never waits for its turn.
+TEXT FIRE stops every task in here,
+TEXT but nothing stops Level Seven.
+TEXT
+TEXT Nothing but a wall.
+
+PAGE boss1 none
+TITLE Two ways to stop it
+TEXT It comes to you the shortest way.
+TEXT Wait at a door until it stands
+TEXT on the red x. Then press FIRE,
+TEXT and the wall falls on it.
+TEXT
+TEXT Three hits, and it is gone.
+TEXT Or shut it in with the walls, so
+TEXT that it cannot come out again.
+TEXT Then the way out opens.
+
+PAGE boss1 none
+TITLE Pounce
+TEXT In here FIRE is a pounce.
+TEXT Jump on the guard, and he is out
+TEXT for three seconds.
+TEXT
+TEXT A wall leaves Level Seven dazed.
+TEXT Jump on it then: one more hit.
+TEXT
+TEXT Never jump on it while it is awake.
+
 PAGE free1 free
 TITLE Exec is free
 TEXT "Where was I? You. Now you. Next!"
 TEXT
-TEXT Four modules still wait.
+TEXT Four core components still wait.
 TEXT The next Core is open.
 
 PAGE free1 note
@@ -125,7 +165,7 @@ PAGE free2 free
 TITLE Intuition is free
 TEXT "I cannot see you. I knew you came."
 TEXT
-TEXT Three modules still wait.
+TEXT Three core components still wait.
 TEXT The next Core is open.
 
 PAGE free2 note
@@ -156,7 +196,7 @@ PAGE free3 free
 TITLE Graphics is free
 TEXT "Frozen? I hope it was my good side."
 TEXT
-TEXT Two modules still wait.
+TEXT Two core components still wait.
 TEXT The next Core is open.
 
 PAGE free3 note
@@ -190,7 +230,7 @@ TITLE DOS is free
 TEXT "Returned on time. How rare."
 TEXT
 TEXT Only Layers still waits.
-TEXT The last Core is open.
+TEXT The way to the Heart is open.
 
 PAGE free4 note
 TITLE A note in the grass
@@ -230,6 +270,20 @@ TITLE Free Layers
 TEXT It keeps the windows whole.
 TEXT Rooms to get through: {rooms}
 
+; The Archivist speaks only in the head of a readme (GDD v3).
+
+PAGE readme none
+TITLE The Archivist's README
+TEXT Short:    No deadlock
+TEXT Author:   The Archivist
+TEXT Type:     docs/help
+TEXT Requires: Patience
+TEXT
+TEXT Number your locks.
+TEXT Take them in order.
+TEXT Nobody waits in a circle
+TEXT if everybody walks the same way.
+
 ; Frederick is a tribute to Fred Fish. Ask his family before a release (owner, 2026-12-25).
 
 PAGE fred fred
@@ -259,11 +313,11 @@ TEXT will start it."
 PAGE disk1 fred
 TITLE You found it!
 TEXT "Number 1121!
-TEXT Boing! A ball, and
-TEXT nothing else.
+TEXT Boing! What a ball.
+TEXT Hit my ten lost
+TEXT floppies with it.
+TEXT Arrows push it,
+TEXT FIRE kicks it up.
 TEXT
-TEXT People stood still
-TEXT to look at it.
-TEXT
-TEXT Keep it. I have
-TEXT made a copy."
+TEXT Come back for it
+TEXT when you like."

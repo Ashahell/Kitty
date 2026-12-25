@@ -181,7 +181,11 @@ static void play_gestures(Session& s, u32 dir, bool press) {
     u32 was = s.req_open;
     s.req_open = dialog_at(w);
     if (s.req_open) {
-        if (s.req_open != was) { s.req_sel = 0; if (s.in.fire) s.fire_spent = 1; return; }
+        if (s.req_open != was) {
+            s.req_sel = (w.head.flags & WF_POUNCE) ? 1 : 0;   // D335: no hurried Retry; D339: nor once the boss is gone
+            if (s.in.fire) s.fire_spent = 1;
+            return;
+        }
         u32 hit = dir & ~s.prev_dir;
         if (hit & DIR_W) s.req_sel = 0;
         if (hit & DIR_E) s.req_sel = 1;
@@ -213,9 +217,11 @@ static void keys_event(SessKeys& k, const PlatEvent& e) {
         u32 d = (u32)(e.a & DIR_MASK);
         if (e.b) {
             k.held |= d;
+            k.last = d;
+            k.passed &= ~d;
             k.served &= ~d;
         } else {
-            if ((k.held & d & ~k.served) && k.ntap < SESS_TAPS) k.tap[k.ntap++] = d;
+            if ((k.held & d & ~k.served & ~k.passed)) k.tap = d;
             k.held &= ~d;
         }
     }
@@ -225,6 +231,17 @@ static bool block_at(const World& w, u32 cx, u32 cy) {
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         const Entity& e = w.ent[i];
         if (e.kind == E_BLOCK && (u32)(e.x >> 16) == cx && (u32)(e.y >> 16) == cy) return true;
+    }
+    return false;
+}
+
+// D339: somebody she can jump on stands there.
+static bool prey_at(const World& w, u32 cx, u32 cy) {
+    if (!(w.head.flags & WF_POUNCE)) return false;
+    for (u32 i = 0; i < MAX_ENTITIES; i++) {
+        const Entity& e = w.ent[i];
+        if ((e.kind == E_PATROL && !e.dir) || (e.kind == E_BOSS && e.dir))
+            if ((u32)((e.x + 32768) >> 16) == cx && (u32)((e.y + 32768) >> 16) == cy) return true;
     }
     return false;
 }
@@ -240,47 +257,125 @@ static u32 hop_dir(const Session& s) {
     i32 dy = (s.keys.face & DIR_S) ? 1 : (s.keys.face & DIR_N) ? -1 : 0;
     // A step that starts too late would not land before the jump ends.
     if (p.jump_timer <= TICKS_PER_CELL) return 0;
-    return block_at(w, (u32)((i32)p.cell_x + dx), (u32)((i32)p.cell_y + dy)) ? s.keys.face : 0;
+    u32 nx = (u32)((i32)p.cell_x + dx), ny = (u32)((i32)p.cell_y + dy);
+    return block_at(w, nx, ny) || prey_at(w, nx, ny) ? s.keys.face : 0;
 }
 
-static u32 keys_dir(SessKeys& k, u32 phase, u32 hop) {
+// Only a semaphore gate without an exit pad shuts for good; every other gate can still open.
+static bool gate_spent(const World& w, u32 g) {
+    return w.gate[g].pos && w.gate[g].kind == G_SEMA && !sema_counts(w, g) && !w.gate[g].count;
+}
+
+// D336: the room goes on from this World; a rewind reaches back no further than here.
+void session_put(Session& s, const RoomBin& r, const World& w) {
+    static World to = {};                             // w may be the session's own
+    to = w;
+    session_restart(s, r);
+    s.world = to;
+    s.ring.keyframes = 0;
+    s.ring.log_len = 0;
+    s.ring.log_start = to.head.tick;
+    keyframe(s.ring, s.world);
+}
+
+u32 session_boss_left(const World& w) {
+    const Entity* b = sim_boss(w);
+    return b ? BOSS_HITS - b->state : 0u;
+}
+
+u32 session_boss_doors(const World& w) {
+    u32 walls = 0;
+    for (u32 i = 0; i < MAX_REQUESTERS; i++) walls += w.req[i].id && w.req[i].seal && !(w.req[i].state & REQ_RESOLVED) ? 1u : 0u;
+    return walls;
+}
+
+// D337: the last wall is down, and the boss is neither gone nor shut in. While a door is left the
+// fight can be won: a wall that hits sends it home, and with all walls down its home is shut.
+static bool boss_away(const World& w) {
+    return sim_boss(w) && !session_boss_doors(w) && !sim_boss_shut(w);
+}
+
+bool session_shut_in(const World& w) {
+    if (boss_away(w)) return true;
+    bool any = false;
+    for (u32 g = 0; g < MAX_GATES; g++) any = any || gate_spent(w, g);
+    for (u32 i = 0; i < MAX_REQUESTERS; i++) any = any || (w.req[i].seal && (w.req[i].state & REQ_CANCEL));   // D331
+    if (!any || w.pad[0].kind != K_GOAL) return false;
+    static bool seen[GRID_W * GRID_H] = {};
+    static u16 todo[GRID_W * GRID_H] = {};
+    std::memset(seen, 0, sizeof seen);
+    u32 n = 0, exit = w.pad[0].y * GRID_W + w.pad[0].x;
+    todo[n++] = (u16)(w.player.cell_y * GRID_W + w.player.cell_x);
+    seen[todo[0]] = true;
+    for (u32 i = 0; i < n; i++) {
+        u32 at = todo[i], x = at % GRID_W, y = at / GRID_W, ways = session_ways(w, x, y);
+        if (at == exit) return false;
+        const u32 to[4] = { at - GRID_W, at + 1, at + GRID_W, at - 1 };
+        for (u32 d = 0; d < 4; d++) {
+            if (!(ways >> d & 1u) || seen[to[d]]) continue;
+            u32 g = gate_at(w, to[d] % GRID_W, to[d] / GRID_W);
+            if (g < MAX_GATES && gate_spent(w, g)) continue;
+            seen[to[d]] = true;
+            todo[n++] = (u16)to[d];
+        }
+    }
+    return true;
+}
+
+u32 session_ways(const World& w, u32 x, u32 y) {
+    return (y && !sim_wall_at(w, x, y - 1u) ? DIR_N : 0u) | (!sim_wall_at(w, x + 1u, y) ? DIR_E : 0u) |
+           (!sim_wall_at(w, x, y + 1u) ? DIR_S : 0u) | (x && !sim_wall_at(w, x - 1u, y) ? DIR_W : 0u);
+}
+
+// D326: of several arrows that are down, the last one pressed, as soon as that way is open; until
+// then another that is. Two at once were a diagonal step, and a wall there held her in place.
+static u32 one_way(const SessKeys& k, u32 ways) {
+    u32 last = k.held & k.last, rest = k.held & ~k.last;
+    if (!ways || !rest) return k.held;
+    if (last & ways) return last;
+    u32 pick = rest & ways ? rest & ways : k.held;
+    return pick & (0u - pick);
+}
+
+static u32 keys_dir(SessKeys& k, u32 phase, u32 hop, u32 ways) {
+    if (phase && !k.held) k.tap = 0;                  // D327: all let go in a step: no other follows
     if (k.step && phase) {
         // The press's first step always ends in the next cell; a later one only when it is
-        // three quarters there, so a slow tap is still one cell.
-        if ((k.held & k.step) || k.first || phase >= TICKS_PER_CELL * 3 / 4) return k.step;
+        // halfway there, else she steps back: the shorter way to a stop (D327).
+        if ((k.held & k.step) || k.first || phase >= TICKS_PER_CELL / 2) return k.step;
         k.step = 0;
         return 0;
     }
     // Arrived, or the way is shut: the next step.
-    if (k.ntap) {
-        k.step = k.tap[0];
+    if (k.tap) {
+        k.step = k.tap;
         k.first = 1;
-        k.ntap--;
-        for (u32 i = 0; i < k.ntap; i++) k.tap[i] = k.tap[i + 1];
+        k.tap = 0;
     } else if (hop && !k.held) {
         k.step = hop;
         k.first = 1;
     } else {
-        k.step = k.held;
-        k.first = (k.held & ~k.served) != 0;
-        k.served = k.held;
+        k.step = one_way(k, ways);
+        k.first = (k.step & ~k.served) != 0;
+        k.served |= k.step;
+        k.passed = k.held & ~k.step;
     }
     if (k.step) k.face = k.step;
     return k.step;
 }
 
-void session_keys(Session& s, u32 phase, bool room) {
+void session_keys(Session& s, u32 phase, bool room, u32 ways) {
     SessKeys& k = s.keys;
-    if (s.req_open && !k.dialog) k.ntap = 0;          // steps never answer the dialog
+    if (s.req_open && !k.dialog) k.tap = 0;          // steps never answer the dialog
     k.dialog = s.req_open;
-    s.in.dir = keys_dir(k, phase, room ? hop_dir(s) : 0);
+    s.in.dir = keys_dir(k, phase, room ? hop_dir(s) : 0, ways);
     s.in.fire = k.fire | k.fire_tap;
     k.fire_tap = 0;
 }
 
 void session_quiet(Session& s) {
     SessKeys& k = s.keys;
-    k.held = k.fire = k.served = k.fire_tap = k.ntap = 0;
+    k.held = k.fire = k.served = k.fire_tap = k.tap = 0;
     s.in.dir = 0;
     s.in.fire = 0;
 }
@@ -415,7 +510,7 @@ bool session_rewind(Session& s, TickId target) {
     s.req_open = 0;
     // D287: the step and the taps under way belong to the undone future.
     s.keys.face = 0;                                  // D307: an undone jump does not go on
-    s.keys.step = s.keys.first = s.keys.ntap = s.keys.fire_tap = 0;
+    s.keys.step = s.keys.first = s.keys.tap = s.keys.fire_tap = 0;
     s.keys.served = s.keys.held;
     return ok;
 }

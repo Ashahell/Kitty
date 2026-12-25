@@ -345,6 +345,16 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
     return r_append_quads(r, f.quads, f.nrect, f.nquad);
 }
 
+// D340: Workbench 1.x's orange, blue and white in the entries the story's pages draw with, for this frame
+// only: the next frame's update_ubo writes r.pal again.
+void r_page_colours(RendCtx& r) {
+    static const float c[3][3] = { { 1.0f, 0.533f, 0.0f }, { 0.0f, 0.333f, 0.667f }, { 1.0f, 1.0f, 1.0f } };
+    static const u8 slot[3] = { 7, 8, 13 };
+    if (r.skip_frame || !r.umap) return;
+    UboData* u = (UboData*)r.umap;
+    for (u32 i = 0; i < 3u; i++) for (u32 k = 0; k < 3u; k++) u->pal[slot[i]][k] = c[i][k];
+}
+
 // M3r D207: draw the uploaded splash over the whole render target. It goes
 // through PIPE_TEX (FS_tex, the nearest-filtered texture x vertex-colour path):
 // no shader and no pipeline of its own, and FS_tex has no light or fog term,

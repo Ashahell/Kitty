@@ -1,15 +1,15 @@
-; M4e (D249): chapter one — the twelve rooms of tests/rooms/, in number
+; M4e (D249): chapter one — twelve rooms of tests/rooms/, in number
 ; order. A room won leads to the next; after the last the chapter ends.
 CHAPTER ch1
 ROOM tests/rooms/r01_corridor.room
-ROOM tests/rooms/r02_detour.room
+ROOM tests/rooms/r02_gaps.room
 ROOM tests/rooms/r03_block.room
 ROOM tests/rooms/r04_patrol.room
 ROOM tests/rooms/r05_two_patrols.room
 ROOM tests/rooms/r06_forbid.room
-ROOM tests/rooms/r07_sema.room
-ROOM tests/rooms/r08_sema_series.room
+ROOM tests/rooms/r07_one_pass.room
+ROOM tests/rooms/r08_zigzag.room
 ROOM tests/rooms/r09_mutex.room
-ROOM tests/rooms/r10_requester.room
+ROOM tests/rooms/r10_two_doors.room
 ROOM tests/rooms/r11_forbid_long.room
-ROOM tests/rooms/r12_mixed.room
+ROOM tests/rooms/r12_level_seven.room

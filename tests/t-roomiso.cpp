@@ -96,7 +96,7 @@ static const char* k_rooms[] = {
     "r11_forbid_long", "r12_mixed", "r21_fork_intro", "r22_fork_puzzle",
     "r23_fork_timing", "r24_lock", "r25_two_locks", "r26_clone_lock",
     "r31_join_intro", "r32_join_wait", "r33_join_merge", "r34_join_two", "r43_forkjoin", "r51_sema_intro",
-    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale",
+    "r52_sema_return", "r53_sema_two", "r54_sema_lock", "r55_finale", "r02_gaps", "r07_one_pass", "r08_zigzag", "r10_two_doors",
 };
 
 static void test_rooms() {

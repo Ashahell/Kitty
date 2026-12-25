@@ -6,7 +6,7 @@
 namespace {
 
 constexpr i32 ONE = 0x10000;
-constexpr i32 R = 24, LEFT = 10, RIGHT = 310, TOP = 22, FLOOR = 226;    // the ball, and the room around it
+constexpr i32 R = 30, LEFT = 10, RIGHT = 310, TOP = 22, FLOOR = 226;    // the ball, and the room around it
 constexpr i32 GRAVITY = ONE * 3 / 20, PUSH = ONE * 3 / 50;
 constexpr i32 BOUNCE = 5 * ONE, KICK = 4 * ONE, VX_MAX = 3 * ONE, VY_MAX = 15 * ONE / 2;
 constexpr u32 KICK_REST = 20;
@@ -14,16 +14,37 @@ constexpr i32 FLOPPY = 8;       // half its size
 
 i32 clamp(i32 v, i32 lo, i32 hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-u32 isqrt(u32 v) {
-    u32 r = 0;
-    while ((r + 1) * (r + 1) <= v) r++;
+float root(float v) {                        // no library call on AROS
+    if (v <= 0.0f) return 0.0f;
+    float r = v > 1.0f ? v : 1.0f;
+    for (u32 i = 0; i < 8; i++) r = 0.5f * (r + v / r);
     return r;
 }
 
-// sin of n/64 of a turn, times 256, for n 0..16.
-constexpr i32 k_sin[17] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
+// The angle of (x, z), z not below 0, in turns: -0.25 to 0.25.
+float angle(float x, float z) {
+    float a = x < 0.0f ? -x : x;
+    bool steep = a > z;
+    float t = steep ? z / a : (z > 0.0f ? a / z : 0.0f);
+    float r = t / (1.0f + 0.28125f * t * t) * 0.15915494f;
+    if (steep) r = 0.25f - r;
+    return x < 0.0f ? -r : r;
+}
 
-constexpr u8 PANEL = 0, GOLD = 7, EDGE = 12, WHITE = 13, RED = 14;
+constexpr u8 PANEL = 0, SHADE = 1, WALL = 2, PALE = 4, GOLD = 7, EDGE = 12, WHITE = 13, DARK_RED = 14, RED = 24, LINE = 27;
+constexpr i32 BACK = 204;       // where the wall meets the floor
+
+// D334: the ball as the demo of 1984 had it: a globe of eight by sixteen checks on a leaning axis,
+// lit from the upper left. The colour at a point of it, each from -1 to 1, y up.
+u8 ball_at(float x, float y, u32 rot) {
+    float z = root(1.0f - x * x - y * y);
+    float ax = x * 0.940f - y * 0.342f, ay = x * 0.342f + y * 0.940f, up = ay < 0.0f ? -ay : ay;
+    u32 band = up < 0.3827f ? 0u : up < 0.7071f ? 1u : up < 0.9239f ? 2u : 3u;
+    if (ay < 0.0f) band++;                                  // the checks change at the equator too
+    u32 check = (u32)((angle(ax, z) + 1.0f + (float)rot / 64.0f) * 16.0f);
+    bool red = ((check + band) & 1u) != 0, lit = z * 0.75f - x * 0.45f + y * 0.45f > 0.12f;
+    return red ? (lit ? RED : DARK_RED) : lit ? WHITE : PALE;
+}
 
 }  // namespace
 
@@ -88,38 +109,49 @@ u32 boing_frame(const BoingState& s, UiQuad* out, u32 cap, u32* nrect) {
     };
     f.nrect = f.nquad = 0;
     rect(0, 0, (i32)UI_W, (i32)UI_H, PANEL);
-    // The wall's grid and the floor's edge.
-    for (i32 x = LEFT; x <= RIGHT; x += 20) rect(x, TOP, x + 1, FLOOR, EDGE);
-    for (i32 y = TOP; y < FLOOR; y += 20) rect(LEFT, y, RIGHT, y + 1, EDGE);
-    rect(LEFT, FLOOR, RIGHT, FLOOR + 2, WHITE);
+    // The grey wall with its purple grid, and the floor that comes towards us.
+    rect(LEFT, TOP, RIGHT + 1, FLOOR + 1, WALL);
+    for (i32 x = LEFT; x <= RIGHT; x += 20) rect(x, TOP, x + 1, BACK, LINE);
+    for (i32 y = TOP + 2; y <= BACK; y += 20) rect(LEFT, y, RIGHT + 1, y + 1, LINE);
+    rect(LEFT, BACK + 8, RIGHT + 1, BACK + 9, LINE);
+    rect(LEFT, FLOOR, RIGHT + 1, FLOOR + 1, LINE);
+    for (i32 x = LEFT; x <= RIGHT; x += 20) {
+        for (i32 y = BACK; y < FLOOR; y += 2) {
+            i32 at = x + (x - 160) * (y - BACK) / 90;
+            if (at >= LEFT && at <= RIGHT) rect(at, y, at + 1, y + 2, LINE);
+        }
+    }
     i32 bx = s.x >> 16, by = s.y >> 16;
-    // Its shadow on the floor is where it will land.
-    i32 sw = R - (FLOOR - R - by) / 12;
-    rect(bx - sw, FLOOR + 3, bx + sw, FLOOR + 6, EDGE);
+    // Its shadow on the wall, to the right of it.
+    for (i32 row = -R; row < R; row += 2) {
+        i32 half = (i32)root((float)(R * R - (row + 1) * (row + 1))), x0 = bx + 14 - half, x1 = bx + 14 + half;
+        if (x1 > RIGHT) x1 = RIGHT;
+        if (x1 > x0) rect(x0, by + row, x1, by + row + 2, SHADE);
+    }
     if (!boing_done(s)) {
         i32 x = 0, y = 0;
         boing_floppy(s.got, &x, &y);
+        if (s.tick / 12u % 2u) rect(x - FLOPPY - 3, y - FLOPPY - 3, x + FLOPPY + 3, y + FLOPPY + 3, WHITE);
+        rect(x - FLOPPY - 1, y - FLOPPY - 1, x + FLOPPY + 1, y + FLOPPY + 1, EDGE);
         rect(x - FLOPPY, y - FLOPPY, x + FLOPPY, y + FLOPPY, GOLD);
         rect(x - 4, y - FLOPPY, x + 4, y - 3, WHITE);
         rect(x + 1, y - 7, x + 3, y - 4, PANEL);
         rect(x - 6, y, x + 6, y + FLOPPY, WHITE);
     }
-    // The ball: rows of two pixels, cut where the checks of a turning globe change. It leans.
-    for (i32 row = -R; row < R; row += 2) {
-        i32 half = (i32)isqrt((u32)(R * R - (row + 1) * (row + 1)));
-        u32 band = (u32)(row + R) / 6u, turn = (s.rot + (u32)(row + R) / 4u) & 63u;
-        i32 from = -half;
-        // Longitudes -16..16 of 64; a check is 8 wide.
-        for (i32 lon = -16; lon < 16;) {
-            i32 next = lon + 8 - (i32)((u32)(lon + 64 + (i32)turn) & 7u);
-            if (next > 16) next = 16;
-            i32 to = next < 0 ? -(half * k_sin[-next] / 256) : half * k_sin[next] / 256;
-            u32 check = ((u32)(lon + 64 + (i32)turn) >> 3) + band;
-            if (to > from) rect(bx + from, by + row, bx + to, by + row + 2, check & 1u ? RED : WHITE);
-            from = to;
-            lon = next;
+    for (i32 row = 0; row < 2 * R; row++) {
+        float y = ((float)(R - row) - 0.5f) / (float)R;
+        i32 half = (i32)(root(1.0f - y * y) * (float)R + 0.5f), from = -half;
+        u8 was = 0;
+        for (i32 x = -half; x <= half; x++) {
+            u8 c = x < half ? ball_at(((float)x + 0.5f) / (float)R, y, s.rot) : (u8)0;
+            if (c == was) continue;
+            if (was) rect(bx + from, by - R + row, bx + x, by - R + row + 1, was);
+            from = x;
+            was = c;
         }
     }
+    bool ask = !s.got && s.tick < 300;           // what it is about, until the first is caught
+    if (ask) rect(52, 84, 268, 118, PANEL);
     flush();
     *nrect = total;
     auto text = [&](float x, float y, const char* t, u8 pal) { page_text(&f, x, y, t, pal); flush(); };
@@ -137,8 +169,15 @@ u32 boing_frame(const BoingState& s, UiQuad* out, u32 cap, u32* nrect) {
         t[14] = (char)('0' + sec % 10u);
         if (sec < 100u) std::memmove(t + 12, t + 13, 11);
         if (sec < 10u) std::memmove(t + 12, t + 13, 10);
+        rect(52, 96, 268, 120, PANEL);
+        flush();
+        *nrect = total;
         mid(104, t, GOLD);
         mid(240, "fire: back to Frederick", GOLD);
-    } else mid(240, "arrows: push   fire: kick", GOLD);
+    } else {
+        if (ask) { mid(90, "Ten floppies are lost.", WHITE); mid(104, "Hit each with the ball!", WHITE); }
+        mid(231, "Hit the floppy with the ball", WHITE);
+        mid(243, "arrows: push   fire: kick up", GOLD);
+    }
     return fits ? total : 0u;
 }

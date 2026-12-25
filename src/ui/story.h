@@ -5,7 +5,7 @@
 
 constexpr u32 STORY_CORES = 5;
 constexpr u32 STORY_PAGES = 64, STORY_LINES = 9, STORY_TEXT = 40;
-enum StoryPart : u8 { PART_OPENING = 0, PART_CORE = 1, PART_FREE = 6, PART_FRED = 10, PART_DISK1, PART_COUNT };   // PART_CORE + c, PART_FREE + c
+enum StoryPart : u8 { PART_OPENING = 0, PART_CORE = 1, PART_FREE = 6, PART_FRED = 10, PART_DISK1, PART_BOSS1, PART_README, PART_COUNT };   // PART_CORE + c, PART_FREE + c
 enum StoryPicture : u8 { PIC_NONE = 0, PIC_MODULES, PIC_FROZEN, PIC_CORE, PIC_FREE, PIC_KATHY, PIC_FRED, PIC_NOTE, PIC_COUNT };
 
 struct StoryPage {
@@ -26,6 +26,6 @@ u32 story_count(const Story& s, u32 part);
 const StoryPage* story_page(const Story& s, u32 part, u32 n);   // the part's page n, or 0
 
 // The page's quads, rects first: the return is how many, *nrect how many of them are rects. 0 when they
-// do not fit. n of count is the page's place in its part. With kathy and fred their picture is under it.
-constexpr u32 STORY_QUADS = 500;
+// do not fit. D340: a README of the 1980s in a text viewer's window. n of count is the page's place in its part. With kathy and fred their picture is under it.
+constexpr u32 STORY_QUADS = 800;
 u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect);

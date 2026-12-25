@@ -16,9 +16,9 @@ int main() {
         i32 y = s.y >> 16;
         if (i > 200 && y < top) top = y;
         if (y > low) low = y;
-        check((s.x >> 16) >= 34 && (s.x >> 16) <= 286 && y >= 46 && y <= 202, "the ball stays in the room");
+        check((s.x >> 16) >= 40 && (s.x >> 16) <= 280 && y >= 52 && y <= 196, "the ball stays in the room");
     }
-    check(low == 202 && top > 100 && top < 135, "it bounces by itself");
+    check(low == 196 && top > 94 && top < 129, "it bounces by itself");
     check(!boing_done(s), "it does not win by itself");
 
     // Someone who pushes it to the floppy and kicks when it is higher wins.

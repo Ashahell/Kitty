@@ -11,6 +11,17 @@ struct Progress {
     u32 authors;
 };
 
+// D330: the lives lost in the chapter that is open, in stripes' top byte: a save from before
+// them has all nine.
+constexpr u32 LIVES = 9;
+inline u32 lives_left(const Progress& p) {
+    u32 lost = p.stripes >> 24;
+    return lost < LIVES ? LIVES - lost : 0;
+}
+inline void lives_set(Progress& p, u32 left) {
+    p.stripes = (p.stripes & 0xFFFFFFu) | (LIVES - (left < LIVES ? left : LIVES)) << 24;
+}
+
 struct SvError {
     char file[64];   // slot file name, e.g. "progress.a"
     u32  line;       // failing line number, 0 for an I/O refusal

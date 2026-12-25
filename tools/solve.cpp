@@ -223,6 +223,10 @@ void state_key(const World& w, const ThreadSpec* thr, u64* key) {
         e[1] = (u32)w.ent[i].x;
         e[2] = (u32)w.ent[i].y;
         fnv1a_bytes(&h, e, sizeof e);
+        const u32 way[2] = { w.ent[i].phase, w.ent[i].period };      // D333: a wall can change them
+        fnv1a_bytes(&h, way, sizeof way);
+        const i32 to[2] = { w.ent[i].bx, w.ent[i].by };              // D335: where the boss is going
+        if (w.ent[i].kind == E_BOSS) fnv1a_bytes(&h, to, sizeof to);
     }
     for (u32 i = 0; i < MAX_GATES; i++) {
         u32 g[3];
@@ -484,8 +488,8 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
         InputLine l;
         l.dir = 0;
         l.fire = 0;
-        tick(out, l);
-        *cost = 1;
+        *cost = kind == M_WAIT && arg ? arg : 1u;
+        for (u32 i = 0; i < *cost; i++) tick(out, l);
         return !out.player.lose;
     }
     // M3u (D224): the pedestal tap — one tick of fire, the press lands in the
@@ -524,6 +528,7 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
         for (u32 i = 0; i < PIE_HOLD_TICKS; i++) tick(out, l);
         u16 rc = verb_commit(out, (VerbId)arg, dir);   // dir carries the gate index
         if (rc != OK) return false;
+        if (const Entity* b = sim_boss(in)) if (out.ent[b - in.ent].state == b->state) return false;
         *cost = PIE_HOLD_TICKS;
         *verbs = 1;
         return !out.player.lose;
@@ -535,7 +540,7 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
 u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
     u32 n = 0;
     static const u8 d4[4] = { DIR_N, DIR_E, DIR_S, DIR_W };
-    kinds[n] = M_WAIT; dirs[n] = 0; args[n] = 0; n++;
+    kinds[n] = M_WAIT; dirs[n] = 0; args[n] = sim_boss(w) ? 4 : 0; n++;       // D335: coarser there
     if (w.tasks.frozen) { kinds[n] = M_UNFORBID; dirs[n] = 0; args[n] = 0; n++; }
     for (u32 d = 0; d < 4; d++) {
         kinds[n] = w.tasks.frozen ? M_FHOLD : M_HOLD; dirs[n] = d4[d]; args[n] = 0; n++;
@@ -585,9 +590,10 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
             if (w.req[q].x != w.player.cell_x || w.req[q].y != w.player.cell_y) continue;
             if (w.req[q].state & REQ_RESOLVED) continue;
             // Retry starts the room again (D245): never part of a solution
+            // D335: while the boss lives, a wall that misses it is not tried: a win may be there, but no better one
             kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
         }
-        if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
+        if (!w.tasks.frozen && !sim_boss(w)) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
     } else if (!w.tasks.frozen && session_on_keys(w)) {      // D300
         kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++;
     }
@@ -685,10 +691,23 @@ static void fork_thread(Ctx& c, World& w, u32 cost, u32 verbs, u32 gate,
     }
 }
 
+// D335: a room with a boss is searched in stages, each until one more wall has hit it, and the last
+// to the exit. Each stage is the quickest one, the whole need not be: the solution shows that the
+// room can be won, not in how few ticks. g_stage: the hits the stage waits for, 0 without a boss.
+static u32 g_stage = 0;
+static World g_stage_end;
+
+static bool stage_done(const World& w) {
+    if (!g_stage) return w.player.win != 0;
+    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].node && w.ent[i].state >= g_stage) return true;
+    return false;
+}
+
 bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
     if (c.expansions >= c.budget) return false;
     if (cost > c.bound) return false;
-    if (w.player.win) {
+    if (stage_done(w)) {
+        g_stage_end = w;
         if (!c.best.found || cost < c.best.ticks ||
             (cost == c.best.ticks && verbs < c.best.verbs)) {
             c.best.found = true;
@@ -703,7 +722,7 @@ bool walk(Ctx& c, World& w, u32 cost, u32 verbs) {
     // only finish strictly worse than the best found, has no winning subtree
     // worth walking. Pruned before the memo, so no unwinnable state takes a
     // memo slot; the order of the states that survive is unchanged.
-    u32 h = goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
+    u32 h = g_stage ? 0u : goalfield_ticks(g_field, w.player.cell_x, w.player.cell_y);
     if (h == GF_NO_BOUND) return false;
     if (g_counted) h += clones_due(w);
     if (cost + h > c.bound) return false;
@@ -814,7 +833,7 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
         u32 ticks = 0;
         u8 fire = 0;
         u8 verb = 0;
-        if (st.kind == M_WAIT || st.kind == M_UNFORBID) ticks = 1;
+        if (st.kind == M_WAIT || st.kind == M_UNFORBID) ticks = st.kind == M_WAIT && st.arg ? st.arg : 1u;
         else if (st.kind == M_TAP) {
             // M3u (D224): the pedestal tap. Through the session it is two lines,
             // fire down then up (D229); on the plain path the one press line.
@@ -901,7 +920,26 @@ bool search(const RoomSource& src, u32 budget, u32 bound, Ctx* c, SolveResult* o
     }
     gate_far(w);
     goalfield_build(w, rb.goal_x, rb.goal_y, &g_field);
-    walk(*c, w, 0, 0);
+    if (sim_boss(w)) {
+        u32 whole = c->bound;
+        for (u32 hit = 1; hit <= BOSS_HITS + 1u; hit++) {
+            u32 from = c->path_len, at = c->best.ticks, verbs = c->best.verbs;
+            World start = w;
+            g_stage = hit <= BOSS_HITS ? hit : 0;
+            c->best.found = false;
+            for (c->bound = at + 16; !c->best.found && c->bound <= whole && c->expansions < c->budget; c->bound += 16) {
+                std::memset(g_memo, 0, sizeof g_memo);
+                std::memcpy(c->cur, c->path, sizeof(c->cur[0]) * from);
+                c->cur_len = from;
+                w = start;
+                walk(*c, w, at, verbs);
+            }
+            if (!c->best.found) break;
+            w = g_stage_end;
+        }
+        g_stage = 0;
+        c->bound = whole;
+    } else walk(*c, w, 0, 0);
     std::memset(out, 0, sizeof *out);
     out->found = c->best.found;
     out->exhausted = c->expansions >= c->budget;

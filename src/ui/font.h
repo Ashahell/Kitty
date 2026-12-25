@@ -3,7 +3,7 @@
 // the settings menu and every later overlay (art bible v2a §7: an original
 // "8x8 bitmap font in the spirit of the Amiga system font" — Topaz is not
 // copied). The glyphs cover printable ASCII 0x20..0x7E (95 glyphs); the art
-// lives in build/m3o-run/font_design.py, the design source this table was
+// lives in tools/art/font_design.py, the design source this table was
 // generated from, and was read back from rendered PNGs glyph by glyph.
 //
 // The module is pure data + a pure atlas builder: no plat, no render, no

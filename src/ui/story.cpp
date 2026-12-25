@@ -1,4 +1,4 @@
-// story.cpp — D308, D309, D311: see story.h.
+// story.cpp — D308, D309, D311, D340: see story.h.
 #include "story.h"
 #include "font.h"
 #include <cstring>
@@ -9,9 +9,14 @@ const StoryCore STORY_CORE[STORY_CORES] = {
     { "The ARM Core", "DOS" }, { "The SMP Heart", "Layers" },
 };
 
-static constexpr u8 PAL_PANEL = 0, PAL_GOAL = 7, PAL_TEXT = 13, PAL_WAIT = 14;   // menu.cpp's, and the patrols' red
+static constexpr u8 BLUE = 8, ORANGE = 7, WHITE = 13;     // r_page_colours makes them Workbench 1.x's
 static const char* const k_part[PART_COUNT] = { "opening", "core1", "core2", "core3", "core4", "core5",
-                                                "free1", "free2", "free3", "free4", "fred", "disk1" };
+                                                "free1", "free2", "free3", "free4", "fred", "disk1", "boss1", "readme" };
+// D340: the file a part is, in the window's title. A note has its Core's disk.
+static const char* const k_file[PART_COUNT] = { "SYS:README.1st", "68k:README", "PPC:README", "x86:README", "ARM:README", "SMP:README",
+                                                "68k:README.2nd", "PPC:README.2nd", "x86:README.2nd", "ARM:README.2nd",
+                                                "Disks:README", "FF1121:README", "68k:LevelSeven.doc", "PD:NoDeadlock.readme" };
+static const char* const k_note[STORY_CORES] = { "68k:note.txt", "PPC:note.txt", "x86:note.txt", "ARM:note.txt", "SMP:note.txt" };
 static const char* const k_picture[PIC_COUNT] = { "none", "modules", "frozen", "core", "free", "kathy", "fred", "note" };
 
 static bool ring(u32 picture) { return picture >= PIC_MODULES && picture <= PIC_FREE; }
@@ -106,24 +111,36 @@ const StoryPage* story_page(const Story& s, u32 part, u32 n) {
     return 0;
 }
 
-// The ring: module c waits for module c + 1. A module that is free holds nothing and waits for nobody.
-static void ring_rects(UiFrame* f, const float (*at)[2], u32 freed, u32 goal) {
-    auto rect = [f](float x0, float y0, float x1, float y1, u8 pal) { frame_rect(f, x0, y0, x1, y1, pal); };
-    auto waits = [freed](u32 c) { return !((freed >> c | freed >> ((c + 1u) % STORY_CORES)) & 1u); };
-    constexpr float W = 42.0f, H = 9.0f;
-    constexpr u8 L = PAL_WAIT;
-    if (waits(0)) { rect(202, 47, 255, 49, L); rect(253, 49, 255, 72, L); rect(250, 69, 258, 72, L); rect(252, 72, 256, 75, L); }
-    if (waits(1)) { rect(239, 95, 241, 120, L); rect(236, 117, 244, 120, L); rect(238, 120, 242, 123, L); }
-    if (waits(2)) { rect(142, 133, 184, 135, L); rect(142, 130, 145, 138, L); rect(139, 132, 142, 136, L); }
-    if (waits(3)) { rect(79, 100, 81, 125, L); rect(76, 100, 84, 103, L); rect(78, 97, 82, 100, L); }
-    if (waits(4)) { rect(65, 47, 67, 77, L); rect(67, 47, 113, 49, L); rect(110, 44, 113, 52, L); rect(113, 46, 116, 50, L); }
-    for (u32 c = 0; c < STORY_CORES; c++) {
-        float x = at[c][0], y = at[c][1];
-        bool full = c == goal || (freed >> c & 1u);
-        rect(x - W, y - H, x + W, y + H, c == goal ? PAL_GOAL : full ? PAL_TEXT : L);
-        if (!full) rect(x - W + 2.0f, y - H + 2.0f, x + W - 2.0f, y + H - 2.0f, PAL_PANEL);
+static void rect(UiFrame* f, float x0, float y0, float x1, float y1, u8 pal) { frame_rect(f, x0, y0, x1, y1, pal); }
+
+// D340: a window of Workbench 1.x: a white border, and a title bar with stripes, the close gadget and the two depth ones.
+static void window(UiFrame* f, float x0, float y0, float x1, float y1, u32 title) {
+    rect(f, x0, y0, x1, y1, WHITE);
+    rect(f, x0 + 2.0f, y0 + 11.0f, x1 - 2.0f, y1 - 2.0f, BLUE);
+    rect(f, x0 + 2.0f, y0 + 1.0f, x0 + 12.0f, y0 + 10.0f, BLUE);
+    rect(f, x0 + 4.0f, y0 + 2.0f, x0 + 10.0f, y0 + 9.0f, WHITE);
+    rect(f, x0 + 6.0f, y0 + 4.0f, x0 + 8.0f, y0 + 7.0f, ORANGE);
+    float t = x0 + 18.0f + (float)(title * FONT_GLYPH_W);
+    for (u32 i = 0; i < 2u; i++) rect(f, t, y0 + 3.0f + 3.0f * (float)i, x1 - 28.0f, y0 + 5.0f + 3.0f * (float)i, BLUE);
+    for (u32 i = 0; i < 2u; i++) {
+        float x = x1 - 25.0f + 12.0f * (float)i;
+        rect(f, x, y0 + 1.0f, x + 11.0f, y0 + 10.0f, BLUE);
+        rect(f, x + 1.0f, y0 + 2.0f, x + 7.0f, y0 + 7.0f, i ? ORANGE : WHITE);
+        rect(f, x + 4.0f, y0 + 4.0f, x + 10.0f, y0 + 9.0f, i ? WHITE : ORANGE);
     }
 }
+
+// The ring in letters: module c waits for module c + 1. A module that is free holds nothing and waits for nobody.
+struct RingText { u8 col, row; const char* s; };
+static const RingText k_wait[STORY_CORES][3] = {
+    { { 25, 1, "------+" }, { 31, 2, "|" }, { 31, 3, "v" } },
+    { { 31, 7, "|" }, { 31, 8, "v" }, { 0, 0, "" } },
+    { { 13, 10, "<-----------" }, { 0, 0, "" }, { 0, 0, "" } },
+    { { 6, 7, "^" }, { 6, 8, "|" }, { 0, 0, "" } },
+    { { 6, 1, "+---->" }, { 6, 2, "|" }, { 6, 3, "|" } },
+};
+static const u8 k_box[STORY_CORES][2] = { { 12, 0 }, { 25, 4 }, { 25, 9 }, { 0, 9 }, { 0, 4 } };
+constexpr float RING_X = 8.0f, RING_Y = 36.0f;
 
 // The text with {rooms} filled in.
 static void fill(char* out, const char* s, u32 rooms) {
@@ -139,7 +156,6 @@ static void fill(char* out, const char* s, u32 rooms) {
 
 u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect) {
     static UiFrame f = {};                                  // off the AROS stack
-    static const float at[STORY_CORES][2] = { { 160, 48 }, { 254, 86 }, { 226, 134 }, { 94, 134 }, { 66, 86 } };
     u32 total = 0;
     bool fits = true;
     auto flush = [&]() {
@@ -148,40 +164,91 @@ u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u3
         f.nrect = f.nquad = 0;
     };
     f.nrect = f.nquad = 0;
-    bool with = ring(p.picture), kathy = person(p.picture);
+    bool with = ring(p.picture), side = person(p.picture), note = p.picture == PIC_NOTE;
     u32 core = p.part >= PART_FRED ? 0u : p.part >= PART_FREE ? p.part - (u32)PART_FREE : p.part ? p.part - 1u : 0u;
     u32 freed = p.picture == PIC_MODULES ? 31u : p.picture == PIC_FROZEN ? 0u : (1u << core) - 1u;
     if (p.picture == PIC_FREE) freed |= 1u << core;
     u32 goal = p.picture == PIC_CORE ? core : STORY_CORES;
+    auto lit = [&](u32 c) { return c == goal || (freed >> c & 1u); };
 
-    char go[24];
-    std::memcpy(go, "Fire: go on  0/0", 17);
-    go[13] = (char)('1' + n % 9u);
-    go[15] = (char)('0' + count % 10u);
-    float mid = kathy ? 92.0f : 160.0f;
-    if (kathy) { frame_rect(&f, 8, 32, 176, 236, PAL_WAIT); frame_rect(&f, 10, 34, 174, 234, PAL_PANEL); }
-    else frame_rect(&f, 0, 0, (float)UI_W, (float)UI_H, PAL_PANEL);
-    bool note = p.picture == PIC_NOTE;                 // a sheet of paper
-    if (note) frame_rect(&f, 16, 62, 304, 226, PAL_TEXT);
-    if (with) ring_rects(&f, at, freed, goal);
+    // The pager's last line: how much of the file has been read.
+    char more[24];
+    u32 pct = count ? (n + 1u) * 100u / count : 100u, m = pct < 100u ? 9u : 8u;
+    std::memcpy(more, pct < 100u ? "-- More (" : "-- End (", pct < 100u ? 9 : 8);
+    if (pct >= 100u) { more[m++] = '1'; pct = 0; }
+    more[m++] = (char)('0' + pct / 10u);
+    more[m++] = (char)('0' + pct % 10u);
+    std::memcpy(more + m, "%) --", 6);
+
+    const char* file = note ? k_note[core] : k_file[p.part];
+    float x0 = side ? 8.0f : 0.0f, y0 = side ? 32.0f : 0.0f, x1 = side ? 176.0f : (float)UI_W, y1 = side ? 236.0f : (float)UI_H;
+    float x = x0 + 8.0f, end = side ? 208.0f : 241.0f;
+    float last = x + (float)(len_of(more) * FONT_GLYPH_W);
+    window(&f, x0, y0, x1, y1, len_of(file));
+    rect(&f, x - 2.0f, end - 2.0f, last + 2.0f, end + 9.0f, WHITE);
+    rect(&f, last + 4.0f, end - 2.0f, last + 12.0f, end + 9.0f, ORANGE);       // the cursor
+    if (with) {
+        for (u32 c = 0; c < STORY_CORES; c++) {
+            float bx = RING_X + 8.0f * (float)k_box[c][0], by = RING_Y + 8.0f * (float)k_box[c][1];
+            if (lit(c)) rect(&f, bx + 8.0f, by + 7.0f, bx + 96.0f, by + 17.0f, c == goal ? ORANGE : WHITE);
+        }
+    }
     *nrect = f.nrect;
     flush();
 
-    auto line = [&](float x, float y, const char* s, u8 pal) {
-        page_text(&f, x - (float)(len_of(s) * FONT_GLYPH_W) / 2.0f, y, s, pal);
+    auto line = [&](float lx, float ly, const char* s, u8 pal) {
+        page_text(&f, lx, ly, s, pal);
         flush();
     };
+    auto row = [&](float lx, float ly, char edge, char fill_with, u32 w) {      // one row of a frame
+        char t[STORY_TEXT];
+        for (u32 i = 0; i < w; i++) t[i] = i == 0 || i + 1u == w ? edge : fill_with;
+        t[w] = 0;
+        line(lx, ly, t, WHITE);
+    };
+    line(x0 + 15.0f, y0 + 2.0f, file, BLUE);
+    u32 tl = len_of(p.title);
+    float ty = y0 + 20.0f, text = 0.0f, step = 17.0f;
+    if (with || side || note) {                             // a title with a line under it
+        ty = y0 + 16.0f;
+        line(x, ty, p.title, ORANGE);
+        row(x, ty + 8.0f, '=', '=', tl);
+        text = with ? 142.0f : side ? 66.0f : 62.0f;
+        if (side) step = 15.0f;
+    } else {                                                // or a banner of stars
+        row(x, ty, '*', '*', 38);
+        row(x, ty + 8.0f, '*', ' ', 38);
+        row(x, ty + 16.0f, '*', '*', 38);
+        line(x + 8.0f * (float)((38u - tl) / 2u), ty + 8.0f, p.title, ORANGE);
+        text = 60.0f;
+    }
+    if (note) {                                             // a sheet of letters
+        u32 rows = 2u * p.lines + 1u;
+        row(x, text - 16.0f, '.', '-', 38);
+        for (u32 i = 0; i < rows; i++) row(x, text - 8.0f + 8.0f * (float)i, '|', ' ', 38);
+        row(x, text - 8.0f + 8.0f * (float)rows, '\'', '-', 38);
+        x += 16.0f;
+        step = 16.0f;
+    }
     if (with) {
         for (u32 c = 0; c < STORY_CORES; c++) {
-            line(at[c][0], at[c][1] - 4.0f, STORY_CORE[c].module, c == goal || (freed >> c & 1u) ? PAL_PANEL : PAL_TEXT);
+            float bx = RING_X + 8.0f * (float)k_box[c][0], by = RING_Y + 8.0f * (float)k_box[c][1];
+            row(bx, by, '+', '-', 13);
+            row(bx, by + 8.0f, '|', ' ', 13);
+            row(bx, by + 16.0f, '+', '-', 13);
+            const char* s = STORY_CORE[c].module;
+            line(bx + 8.0f * (float)((13u - len_of(s)) / 2u), by + 8.0f, s, lit(c) ? BLUE : WHITE);
+            if ((freed >> c | freed >> ((c + 1u) % STORY_CORES)) & 1u) continue;
+            for (const RingText& w : k_wait[c]) line(RING_X + 8.0f * (float)w.col, RING_Y + 8.0f * (float)w.row, w.s, ORANGE);
         }
     }
-    line(mid, with ? 16.0f : kathy ? 44.0f : 40.0f, p.title, PAL_GOAL);
     for (u32 i = 0; i < p.lines; i++) {
         char t[STORY_TEXT + 4];
         fill(t, p.text[i], rooms);
-        line(note ? 24.0f + (float)(len_of(t) * FONT_GLYPH_W) / 2.0f : mid, (with ? 160.0f : kathy ? 66.0f : 76.0f) + (float)i * (with ? 15.0f : 16.0f), t, note ? PAL_PANEL : PAL_TEXT);
+        line(x, text + (float)i * step, t, WHITE);
     }
-    line(mid, kathy ? 220.0f : 244.0f, go, PAL_GOAL);
+    line(x0 + 8.0f, end, more, BLUE);
+    if (side) line(x0 + 8.0f, end + 13.0f, "Fire: go on", ORANGE);
+    else line((float)UI_W - 96.0f, end, "Fire: go on", ORANGE);
     return fits ? total : 0u;
 }

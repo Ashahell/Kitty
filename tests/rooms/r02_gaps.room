@@ -1,0 +1,19 @@
+; r02_gaps — two guarded corridors. A guard walks each from end to end, a little slower than
+; Kathy; the gaps in the walls are the only places where he passes her by.
+ROOM r02_gaps 16 7 ch1
+SEED 0x2A
+PAR 480 0 0
+HINT wait in a gap: he walks by
+GRID
+################
+#.###.###.###.##
+#..............#
+##############.#
+##.###.###.###.#
+#..............#
+################
+ENDGRID
+SPAWN 1,1
+ENTITY p1 nybble patrol 2,2->13,2 speed=10 phase=0
+ENTITY p2 nybble patrol 13,5->2,5 speed=10 phase=0
+WIN exit pos=1,5

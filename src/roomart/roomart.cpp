@@ -175,6 +175,14 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
     for (u32 i = 0; i < MAX_REQUESTERS; i++) {
         const RequesterRec& q = w.req[i];
         if (q.id == 0) continue;
+        // D331: the cell its Cancel shuts: a red cross, and while it asks the cell blinks
+        if (q.seal && !(q.state & REQ_RESOLVED)) {
+            u32 sx = q.seal & 0xFFFFu, sy = q.seal >> 16;
+            static const u8 x5[5][4] = { { 3, 3, 5, 5 }, { 7, 3, 9, 5 }, { 5, 5, 7, 7 }, { 3, 7, 5, 9 }, { 7, 7, 9, 9 } };
+            bool lit = (q.state & REQ_OPEN) && (w.head.tick / 12u) % 2u == 0;
+            if (lit) add_part(v, cell_x(v, sx), cell_y(v, sy), 1, 1, 11, 11, 24);
+            for (const u8* p : x5) add_part(v, cell_x(v, sx), cell_y(v, sy), p[0], p[1], p[2], p[3], lit ? ec.w : 24);
+        }
         const char* const* sprite = (q.state & REQ_RESOLVED) ? k_open : k_ask;
         draw_sprite(v, cell_x(v, q.x), cell_y(v, q.y), sprite, ec.w, ec);
     }
@@ -183,10 +191,15 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
     for (u32 i = 0; i < MAX_ENTITIES; i++) {
         const Entity& e = w.ent[i];
         if (e.kind == E_NONE) continue;
-        const char* const* sprite = (e.kind == E_PATROL) ? k_nybble : k_block;
+        if (e.kind == E_BOSS && e.phase && (w.head.tick / 6u) % 2u) continue;   // D335: it flickers while it rests
+        const char* const* sprite = e.kind == E_PATROL ? k_nybble : e.kind == E_BOSS ? k_boss : k_block;
         u32 cx = (u32)((i64)v.ox + ((i64)e.x * (i64)v.cell >> 16));
         u32 cy = (u32)((i64)v.oy + ((i64)e.y * (i64)v.cell >> 16));
         draw_sprite(v, cx, cy, sprite, 0, ec);
+        for (u32 s = 0; e.dir && s < 3; s++) {          // D339: out, with stars over its head
+            u32 up = (w.head.tick / 8u + s) % 2u, sx = cx + v.cell / 2 - 8 + s * 6, sy = cy > 6 ? cy - 3 - up * 3 : cy;
+            add_rect(v, sx, sy, sx + 3, sy + 3, ec.a);
+        }
     }
     // 5. clones (slot order), then Kitty
     for (u32 i = 0; i < MAX_CLONES; i++) {
@@ -198,15 +211,21 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
     }
     float kx, ky;
     glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &kx, &ky);
-    draw_sprite(v, at_px(kx, v.ox, v.cell), at_px(ky, v.oy, v.cell), k_kitty, ec.a, ec);
+    u32 kpx = at_px(kx, v.ox, v.cell), kpy = at_px(ky, v.oy, v.cell);
+    u32 hop = (u32)(hop_height(w) * (float)v.cell * 0.5f + 0.5f);      // D328: a jump is seen
+    if (hop) add_part(v, kpx, kpy, 3, 11, 9, 12, ec.dark);             // her shadow stays below
+    draw_sprite(v, kpx, kpy > hop ? kpy - hop : 0, k_kitty, ec.a, ec);
     // D281: a join gate that asks for clones shows one mark for each.
     for (u32 g = 0; g < MAX_GATES; g++) {
         const GateRec& gr = w.gate[g];
-        if (gr.pos == 0 || gr.kind != G_FORKJOIN) continue;
-        u32 here = gr.count ? gate_clones(w, g) : 0;
-        u32 x = cell_x(v, gr.pos & 0xFFFFu) + v.cell / 2 - gr.count * 3 + 1;
+        if (gr.pos == 0 || (gr.kind != G_FORKJOIN && gr.kind != G_SEMA)) continue;
+        // D328: over a semaphore, green for each time it still lets her in, one red when it is shut.
+        bool sema = gr.kind == G_SEMA;
+        u32 n = sema && !gr.count ? 1u : gr.count;
+        u32 here = sema ? gr.count : gr.count ? gate_clones(w, g) : 0;
+        u32 x = cell_x(v, gr.pos & 0xFFFFu) + v.cell / 2 - n * 3 + 1;
         u32 y = cell_y(v, gr.pos >> 16) - 6;
-        for (u32 i = 0; i < gr.count; i++, x += 6) add_rect(v, x, y, x + 4, y + 4, i < here ? 29 : 24);
+        for (u32 i = 0; i < n; i++, x += 6) add_rect(v, x, y, x + 4, y + 4, i < here ? 29 : 24);
     }
     // 6. border, as draw_border: won, else lost, else recording, else frozen.
     u8 pal;

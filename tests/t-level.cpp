@@ -125,6 +125,49 @@ int main() {
         check(!room_parse_file("tests/rooms-bad/bad_disk_on_wall.room", &src), "D314: not in a wall");
     }
 
+    // --- D323: room 2 is won by walking alone, also a little early or late; not without waiting -
+    static const u8 GAPS[][2] = { { 0, 52 }, { 4, 8 }, { 2, 64 }, { 1, 8 }, { 0, 84 }, { 4, 8 }, { 2, 40 },
+                                  { 4, 24 }, { 8, 64 }, { 1, 8 }, { 0, 55 }, { 4, 8 }, { 8, 40 } };   // N 1, E 2, S 4, W 8
+    // D328: room 7 the same way; a green gap that was used once is shut.
+    static const u8 PASS[][2] = {
+        { 0, 164 }, { 4, 8 }, { 2, 32 }, { 1, 8 }, { 0, 176 }, { 4, 8 }, { 2, 8 },
+        { 0, 2 }, { 2, 8 }, { 0, 3 }, { 2, 8 }, { 0, 2 }, { 2, 8 }, { 0, 3 },
+        { 1, 8 }, { 0, 151 }, { 4, 8 }, { 2, 24 }, { 1, 8 } };
+    static const u8 TWICE[][2] = {
+        { 0, 164 }, { 4, 8 }, { 2, 32 }, { 1, 8 }, { 0, 176 }, { 4, 8 }, { 1, 9 } };
+    static const u8 ZIGZAG[][2] = {   // D329: room 8
+        { 0, 200 }, { 2, 16 }, { 4, 16 }, { 2, 8 }, { 0, 1 }, { 2, 8 }, { 0, 1 },
+        { 2, 8 }, { 0, 1 }, { 2, 8 }, { 0, 1 }, { 2, 8 }, { 0, 1 }, { 1, 8 },
+        { 0, 102 }, { 1, 8 }, { 2, 40 }, { 4, 16 }, { 2, 8 } };
+    {
+        RoomBin rb;
+        static Levels lv;
+        auto go = [&](const u8 (*route)[2], u32 steps, u32 early, u32 late, bool waits) {
+            lv_load_room(lv, &rb, sizeof rb);
+            lv_world_from_room(lv.world, rb);
+            for (u32 i = 0; i < steps; i++) {
+                u32 n = route[i][0] || waits ? route[i][1] : 0u;
+                if (i == 0) n = n + late - (n ? early : 0u);
+                InputLine l = {};
+                l.dir = route[i][0];
+                for (u32 k = 0; k < n && !lv.world.player.win && !lv.world.player.lose; k++) tick(lv.world, l);
+            }
+            return lv.world.player.win && !lv.world.player.lose;
+        };
+        auto walk = [&](u32 early, u32 late, bool waits) { return go(GAPS, 13, early, late, waits); };
+        check(room_compile_file("tests/rooms/r02_gaps.room", &rb, 0), "D323: r02_gaps compiles");
+        check(walk(0, 0, true) && walk(20, 0, true) && walk(0, 28, true), "D323: r02_gaps is won by walking, with time to spare");
+        check(!walk(0, 0, false), "D323: r02_gaps is not won without waiting");
+        check(room_compile_file("tests/rooms/r07_one_pass.room", &rb, 0), "D328: r07_one_pass compiles");
+        check(go(PASS, 19, 0, 0, true) && go(PASS, 19, 24, 0, true) && go(PASS, 19, 0, 24, true), "D328: room 7 is won by walking, with time to spare");
+        check(!go(PASS, 19, 0, 0, false), "D328: room 7 is not won without waiting");
+        go(TWICE, 7, 0, 0, true);
+        check(!lv.world.player.lose && lv.world.player.cell_y == 2 && lv.world.gate[0].count == 0 && lv.world.gate[1].count == 1, "D328: a green gap lets her in once");
+        check(room_compile_file("tests/rooms/r08_zigzag.room", &rb, 0), "D329: r08_zigzag compiles");
+        check(go(ZIGZAG, 19, 0, 0, true) && go(ZIGZAG, 19, 18, 0, true) && go(ZIGZAG, 19, 0, 18, true), "D329: room 8 is won by walking, with time to spare");
+        check(!go(ZIGZAG, 19, 0, 0, false), "D329: room 8 is not won without waiting");
+    }
+
     // --- known-bad: the walled-off goal reports unsolvable -------------------
     {
         SolveResult r;

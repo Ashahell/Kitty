@@ -515,8 +515,7 @@ static void test_rewind_joins() {
     feed(g_ps, "E*10");
     g_ps.keys.held = DIR_E;
     g_ps.keys.step = g_ps.keys.first = DIR_N;
-    g_ps.keys.tap[0] = DIR_N;
-    g_ps.keys.ntap = 1;
+    g_ps.keys.tap = DIR_N;
     check(session_rewind(g_ps, 0) && h_now() == hs && g_ps.world.head.tick == 0, "D287: back to the start of the room");
     session_keys(g_ps, 3);
     check(g_ps.in.dir == DIR_E, "D287: only a key that is down moves Kitty on");
@@ -561,7 +560,7 @@ static Session& keys(const char* room, const char* script) {
         while (*p >= '0' && *p <= '9') n = n * 10 + (u32)(*p++ - '0');
         for (; n; n--) {
             session_poll(s, &pe);
-            session_keys(s, s.world.player.state);
+            session_keys(s, s.world.player.state, true, session_ways(s.world, s.world.player.cell_x, s.world.player.cell_y));
             session_tick(s);
         }
     }
@@ -570,9 +569,241 @@ static Session& keys(const char* room, const char* script) {
 }
 static u32 kx() { return g_ps.world.player.cell_x; }
 
+// D332: room 10. Below, the first door shuts its own lane, so she changes lanes; the upper lane's
+// second door shuts the way ahead, and the way above is still open then. Above, there is a guard.
+// D335: Level Seven, the boss of Chapter 1.
+static void test_boss() {
+    const char* room = "r12_level_seven";
+    World& w = g_ps.world;
+    play(room, "-*300", 1);
+    const Entity* b = sim_boss(w);
+    check(b && b->x == 7 * 65536 && b->y == 4 * 65536 && b->phase == 70 && !w.player.lose, "D335: it rests until she leaves the start");
+    u32 hits = 0, first = 0, last = 0, lost = 0;
+    for (u32 wait = 60; wait < 260; wait++) {          // at door a, one answer at every moment
+        char go[48];
+        std::snprintf(go, sizeof go, "E*40 -*%u E*1 -!*1 -*1", wait);
+        play(room, go, 1);
+        lost += w.player.lose;
+        b = &w.ent[0];
+        if (b->state != 1) continue;
+        if (!hits++) first = wait;
+        last = wait;
+        check(b->x == 10 * 65536 && b->y == 65536 && b->dir && b->period == 15, "D339: hit, it lies dazed on her side of the wall, and is faster");
+        check(sim_wall_at(w, 10, 2) && session_boss_left(w) == 2, "D335: the wall is down, two to go");
+    }
+    std::printf("boss: door a hits in %u moments, %u to %u, caught in %u\n", hits, first, last, lost);
+    check(hits == last - first + 1 && hits >= 33 && hits <= 36 && lost > 0, "D335: one window of 0.7 s, then it has her");
+    // Forbid stops the task beside it, not the boss.
+    play(room, "E*8 -!*60", 1);
+    i32 task = w.ent[1].y;
+    check(w.tasks.frozen, "D335: the tasks are frozen");
+    feed(g_ps, "!*60");
+    check(w.ent[1].y == task && (w.ent[0].x != 7 * 65536 || w.ent[0].y != 4 * 65536), "D335: the boss comes all the same");
+    // D339: a pounce. Onto the dazed boss: one more hit, and it is home. Not in time: it goes home by itself.
+    play(room, "E*40 -*125 E*1 -!*1 E*9 E!*1 E*9", 1);
+    check(!w.player.lose && session_boss_left(w) == 1 && !w.ent[0].dir && w.ent[0].phase && w.ent[0].x == 7 * 65536, "D339: she jumps on it, a second hit");
+    play(room, "E*40 -*125 E*1 -!*1 E*24 -*20", 1);
+    check(!w.player.lose && session_boss_left(w) == 2 && w.ent[0].dir, "D339: walking over it does nothing");
+    feed(g_ps, "-*120");
+    check(session_boss_left(w) == 2 && !w.ent[0].dir && w.ent[0].x == 7 * 65536, "D339: after three seconds it is home");
+    // A whole fight: a wall, a pounce on it, one on the guard, and a second wall. FIRE at the last doors goes on.
+    play(room, "E*40 -*125 E*1 -!*1 E*9 E!*1 E*32 -*1 S*1 S!*1 S*48 -*50 -!*1 -*1", 1);
+    check(!sim_boss(w) && !w.player.lose, "D339: two walls and a pounce, and it is gone");
+    feed(g_ps, "S*8 W*56 -!*1 -*1 W*40 N*32 -!*1 -*1 N*16 -*4");
+    check(w.player.win, "D339: and she walks out");
+    // An awake boss is not to be jumped on.
+    play(room, "-*1", 1);
+    w.ent[0].phase = 0;
+    w.ent[0].x = w.ent[0].ax = w.ent[0].bx = 5 << 16;
+    w.ent[0].y = w.ent[0].ay = w.ent[0].by = 1 << 16;
+    feed(g_ps, "E*4 E!*1 E*12");
+    check(w.player.lose && session_boss_left(w) == 3, "D339: awake, it catches her in the air");
+    // Onto the guard: he is out for OUT_TICKS, then walks on; without a jump he catches her.
+    u32 outs = 0;
+    for (u32 jump = 0; jump < 2; jump++) {
+        play(room, "-*1", 1);
+        w.ent[0].kind = E_NONE;
+        w.player.cell_x = 13;
+        w.player.cell_y = 1;
+        for (u32 i = 0; i < 400 && !w.player.lose && !w.ent[1].dir; i++)
+            feed(g_ps, w.ent[1].y < 3 * 65536 && w.ent[1].y > 2 * 65536 && i > 60 ? (jump ? "S!*1 S*9" : "S*10") : "-*1");
+        check(!w.player.lose && (w.ent[1].dir != 0) == (jump != 0), "D339: a jump knocks the guard out, a step does not");
+        if (!jump) continue;
+        i32 lies = w.ent[1].y;
+        feed(g_ps, "S*8");                            // on over him, down the corridor
+        check(w.player.cell_y > (u32)(lies >> 16), "D339: he is not in the way");
+        w.player.cell_x = w.player.cell_y = 1;
+        for (; outs < 400 && w.ent[1].dir; outs++) { check(w.ent[1].y == lies, "D339: he lies still"); feed(g_ps, "-*1"); }
+        feed(g_ps, "-*4");
+        i32 d = w.ent[1].y - lies;
+        check(outs > 100 && d < 5 * 65536 / 20 && d > -5 * 65536 / 20, "D339: and walks on from there");
+    }
+    // Nowhere else is a jump a pounce.
+    play("r04_patrol", "-*1", 1);
+    check(!(w.head.flags & WF_POUNCE), "D339: only in a boss room");
+    // The exit stays shut while it lives.
+    play(room, "-*1", 1);
+    w.player.cell_x = 1;
+    w.player.cell_y = 1;
+    feed(g_ps, "-*2");
+    check(!w.player.win, "D335: no way out while it lives");
+    w.ent[0].kind = E_NONE;
+    feed(g_ps, "-*1");
+    check(w.player.win, "D335: and out once it is gone");
+    // D337: walls that miss may still shut it in; it is lost only when the last one is down.
+    play(room, "-*1", 1);
+    check(!session_shut_in(w), "D337: four doors");
+    w.req[0].state = REQ_CANCEL | REQ_RESOLVED;
+    check(!session_shut_in(w), "D337: one may miss");
+    w.req[1].state = REQ_CANCEL | REQ_RESOLVED;
+    check(!session_shut_in(w), "D337: and so may two");
+    for (u32 out = 0; out < 2; out++) for (u32 set = 0; set < 16; set++) {      // every set of walls, it inside or outside
+        play(room, "-*1", 1);
+        w.player.cell_x = w.player.cell_y = 1;
+        Entity& e = w.ent[0];
+        if (out) { e.x = e.ax = e.bx = 9 << 16; e.y = e.ay = e.by = 7 << 16; }
+        for (u32 i = 0; i < 4; i++) if (set >> i & 1u) {
+            w.req[i].state = REQ_CANCEL | REQ_RESOLVED;
+            sim_wall_set(w, w.req[i].seal & 0xFFFFu, w.req[i].seal >> 16, true);
+        }
+        bool shut = set == 15 && !out;
+        check(sim_boss_shut(w) == shut && session_shut_in(w) == (set == 15 && out), "D337: shut in by all four walls, lost only outside them");
+        feed(g_ps, "-*2");
+        check((w.player.win != 0) == shut, "D337: the exit opens when it is shut in");
+    }
+    // Played from the start, past the guard: one wall hits, the others miss, and it is shut in.
+    play(room, "E*40 -*54 E*1 -!*1 -*1 -*21 E*40 S*16 W*8 -*46 E*8 S*24 -*17", 1);
+    feed(g_ps, "S*1 -!*1 -*1 S*8 W*56 -*188 -!*1 -*1 W*40 N*32 -*53 -!*1 -*1 N*16 -*4");
+    check(w.player.win && sim_boss(w) && session_boss_left(w) == 2, "D337: won by shutting it in");
+    // The hunt goes round what is in the way: no wall is ever entered.
+    u32 bad = 0;
+    play(room, "E*16 S*16", 1);
+    for (u32 i = 0; i < 400 && !w.player.lose; i++) {
+        i32 ox = w.ent[0].x, oy = w.ent[0].y;
+        feed(g_ps, i % 64 < 32 ? "E*1" : "W*1");
+        i32 dx = w.ent[0].x - ox, dy = w.ent[0].y - oy;
+        if (sim_wall_at(w, (u32)(w.ent[0].x + 32768) >> 16, (u32)(w.ent[0].y + 32768) >> 16)) bad++;
+        if (dx > 5000 || dx < -5000 || dy > 5000 || dy < -5000 || (dx && dy)) bad++;
+    }
+    check(!bad && w.player.lose, "D335: it walks cell by cell round the walls, and catches her");
+    // D336: put back into an earlier World the room goes on as it did, and a rewind stops there.
+    play(room, "E*8 S*32 W*8", 1);
+    static World then = {};
+    then = w;
+    feed(g_ps, "S*16 E*24");
+    HashState one, two;
+    hash_state(w, &one);
+    session_put(g_ps, g_pbin, then);
+    check(w.head.tick == 48 && !session_rewind(g_ps, 10) && w.head.tick == 48, "D336: no further back than there");
+    feed(g_ps, "S*16 E*24");
+    hash_state(w, &two);
+    check(one.fnv == two.fnv, "D336: it goes on as before");
+    check(session_rewind(g_ps, 60) && w.head.tick == 60, "D336: and rewinds from there on");
+    // No order of walls shuts her in: with all of them down she still gets from the start to the exit.
+    play(room, "-*1", 1);
+    w.ent[0].kind = E_NONE;
+    for (u32 i = 0; i < 4; i++) {
+        w.req[i].state = REQ_CANCEL | REQ_RESOLVED;
+        sim_wall_set(w, w.req[i].seal & 0xFFFFu, w.req[i].seal >> 16, true);
+    }
+    check(!session_shut_in(w), "D336: the walls shut the lair, not her");
+    // Down the right column past the guard, by the niche.
+    u32 past = 0;
+    for (u32 t = 0; t < 96; t += 3) for (u32 n = 0; n < 96; n += 6) {
+        char go[80];
+        std::snprintf(go, sizeof go, "E*40 -*125 E*1 -!*1 -*%u E*40 S*16 W*8 -*%u E*8 S*24", t + 1, n + 1);
+        play(room, go, 1);
+        past += g_ps.req_open == 2 && !w.player.lose;
+    }
+    std::printf("boss: past the guard in %u of 512 tries\n", past);
+    check(past > 20, "D335: the guard can be passed");
+}
+
+static void test_two_doors() {
+    static const char* const yes = "-*1 E*1 -!*1";
+    play("r10_two_doors", "S*24 E*24", 1);
+    feed(g_ps, yes);
+    check((g_ps.world.req[1].state & REQ_CANCEL) && sim_wall_at(g_ps.world, 9, 4), "D332: b shuts its own lane");
+    feed(g_ps, "-*1 E*24 S*16 E*32");
+    feed(g_ps, yes);
+    check(sim_wall_at(g_ps.world, 7, 5) && !session_shut_in(g_ps.world), "D332: across, e shuts the crossing behind her");
+    feed(g_ps, "-*1 E*16 N*40 -*2");
+    check(g_ps.world.player.win, "D332: and the exit is reached");
+    play("r10_two_doors", "S*40 E*24", 1);
+    feed(g_ps, yes);
+    feed(g_ps, "-*1 E*24 N*16 E*32");
+    check(g_ps.req_open == 4, "D332: the upper lane's second door asks");
+    feed(g_ps, yes);
+    check(sim_wall_at(g_ps.world, 12, 4) && !session_shut_in(g_ps.world), "D332: it shuts the way ahead, and the short way is left");
+    u32 won = 0, straight = 0;                        // the short way, an answer in a second
+    for (u32 wait = 0; wait < 252; wait += 6) {
+        char go[64];
+        std::snprintf(go, sizeof go, "-*%u E*32 -*48 E*1 -!*1 -*1 E*64", wait + 1);
+        play("r10_two_doors", go, 1);
+        straight += g_ps.world.player.win;
+        std::snprintf(go, sizeof go, "-*%u E*32 -*48 E*1 -!*1 -*1 E*16 S*8 -*120 N*8 E*48", wait + 1);
+        play("r10_two_doors", go, 1);
+        won += g_ps.world.player.win;
+    }
+    check(!straight && won >= 5, "D332: the short way needs the gap and the right moment");
+}
+
+// D333: a wall that comes down on a guard's way, at every moment of his walk and at every cell of it:
+// he never stands in it, stays on his side, and does not jump.
+static void test_patrol_wall() {
+    play("r10_two_doors", "", 1);
+    static World start = {};
+    start = g_ps.world;
+    u32 in_wall = 0, jumps = 0, crossed = 0, still = 0, idle = 0;
+    for (u32 cell = 3; cell <= 12; cell++) {
+        for (u32 when = 1; when <= 252; when += 3) {
+            static World w = {};
+            w = start;
+            w.req[0].seal = cell | (1u << 16);
+            InputLine none = {};
+            for (u32 t = 0; t < when; t++) tick(w, none);
+            i32 was = w.ent[0].x, wall = (i32)cell * 65536;
+            verb_commit(w, V_REQUESTER_CANCEL, 0);
+            i32 at = w.ent[0].x, side = at < wall ? -1 : 1, lo = at, hi = at;
+            if (at - was > 65536 || was - at > 65536) jumps++;
+            for (u32 t = 0; t < 300; t++) {
+                i32 old = w.ent[0].x;
+                tick(w, none);
+                i32 x = w.ent[0].x, d = x - wall;
+                if (d < 65536 && d > -65536) in_wall++;
+                if ((d < 0 ? -1 : 1) != side) crossed++;
+                if (x - old > 9400 || old - x > 9400) jumps++;     // his pace, 1/14 cell and the dwell's share
+                if (x < lo) lo = x;
+                if (x > hi) hi = x;
+            }
+            // his whole side is walked: from the wall to the end he had
+            i32 a = side < 0 ? 3 * 65536 : wall + 65536, b = side < 0 ? wall - 65536 : 12 * 65536;
+            if (a == b) still++;
+            else if (lo != a || hi != b) idle++;
+        }
+    }
+    check(!in_wall && !crossed, "D333: never in the wall, never past it");
+    check(!jumps, "D333: he goes on from where he is, at his pace");
+    check(!idle && still, "D333: he walks what is left, and stands where that is one cell");
+}
+
+// D329: a green gate she stepped back out of cuts her off, and the rewind undoes it.
+static void test_shut_in() {
+    play("r08_zigzag", "", 1);
+    check(!session_shut_in(g_ps.world), "D329: not at the start");
+    feed(g_ps, "E*16 S*8");
+    check(g_ps.world.gate[0].count == 0 && !session_shut_in(g_ps.world), "D329: not while she stands in the gate");
+    u32 t = g_ps.world.head.tick;
+    feed(g_ps, "N*8");
+    check(session_shut_in(g_ps.world), "D329: back out of the gate, the exit cannot be reached");
+    check(session_rewind(g_ps, t) && !session_shut_in(g_ps.world), "D329: the rewind opens it again");
+    play("r51_sema_intro", "", 1);
+    check(!session_shut_in(g_ps.world), "D329: a gate with an exit pad does not count");
+}
+
 static void test_live_keys() {
     const char* R = "r01_corridor";
-    for (u32 n = 0; n <= 13; n++) {                   // 0 = down and up within one tick
+    for (u32 n = 0; n <= 11; n++) {                   // 0 = down and up within one tick
         char k[32], what[64];
         if (n) std::snprintf(k, sizeof k, "+E %u -E 40", n);
         else std::snprintf(k, sizeof k, "+E -E 40");
@@ -580,13 +811,29 @@ static void test_live_keys() {
         keys(R, k);
         check(kx() == 2 && g_ps.world.player.state == 0, what);
     }
+    // D326: two arrows down are not a diagonal: the last one pressed goes as soon as its way is open.
+    const char* G = "r02_gaps";
+    auto at = [&](const char* k, u32 x, u32 y) { const PlayerRec& p = keys(G, k).world.player; return p.cell_x == x && p.cell_y == y && !p.lose; };
+    check(at("50 +S 8 -S +E 10 +N 40", 5, 1), "D326: up pressed early, right still down: she turns in at the gap");
+    check(at("50 +S 8 -S +E 32 +N 8", 5, 1), "D326: up pressed at the gap: she goes at once");
+    check(at("50 +S 8 -S +E 10 +N 22 -N 20", 7, 2), "D326: up let go before the gap: she walks on");
+    check(at("50 +S 8 -S +N 8 +S 8 -S -N 1", 1, 2), "D326: down over up: the last one wins");
     check(keys(R, "+E 14 -E 40").world.player.cell_x == 3, "D285: nearly into the next cell, she goes on");
     keys(R, "+E 24 -E 1");
     check(kx() == 4, "D285: holding walks a cell in 8 ticks");
-    keys(R, "+E 2 -E 2 +E 2 -E 2 +E 2 -E 40");
-    check(kx() == 4, "D285: three quick taps are three cells");
-    keys(R, "+E -E +E -E +E -E +E -E +E -E 60");
-    check(kx() == 4, "D285: no more than three taps wait");
+    // D327: let go is stop. She never ends more than half a step from where she was.
+    for (u32 n = 9; n <= 40; n++) {
+        char k[32], what[64];
+        std::snprintf(k, sizeof k, "+E %u -E 4", n);
+        std::snprintf(what, sizeof what, "D327: right let go after %u ticks: at rest in 4", n);
+        keys(R, k);
+        check(kx() == 1 + (n + 4) / 8 && g_ps.world.player.state == 0, what);
+    }
+    keys(R, "+E 2 -E 2 +E 2 -E 40");
+    check(kx() == 2, "D327: a tap within a step does not wait when all keys are up");
+    keys(R, "+E 2 -E 8 +E 2 -E 8 +E 2 -E 8");
+    check(kx() == 4, "D327: three taps, each after the last step, are three cells");
+    check(at("50 +S 8 -S +E 27 +N 2 -N 12", 5, 1), "D327: up tapped just before the gap, right still down: she turns in");
     keys(R, "+W 3 -W +E 2 -E 40");
     check(kx() == 2, "D285: a tap at a wall does not eat the next");
     keys(R, "+E 24 -E 40 +W 2 -W 40");
@@ -637,6 +884,10 @@ static void test_live_keys() {
 
 int main() {
     test_live_keys();
+    test_shut_in();
+    test_boss();
+    test_two_doors();
+    test_patrol_wall();
     // --- the arena is wired and zeroed --------------------------------------
     {
         Session s;
