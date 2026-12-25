@@ -32,21 +32,21 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 4. **M5e to M5i are on `main` since `8be5b06`.** M5e: the splash screen's theme (D305, D306,
    [record](../../raw/reviews/2026-12-25-m5e-splash-theme.md)), approved by the owner; the game now starts with the splash, which waits
    for a key. M5f: FIRE alone jumps the block in room 3 (D307, [record](../../raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md)). All are built and tested, not on the Dell.
-5. **M5j, Frederick and Boing! (D313 to D316, [record](../../raw/reviews/2026-12-25-m5j-fred-and-boing.md)):** built and tested, not pushed yet. The owner
+5. **M5j, Frederick and Boing! (D313 to D316, [record](../../raw/reviews/2026-12-25-m5j-fred-and-boing.md)):** built and tested, on `main` since `21722c3`. The owner
    approved Frederick's drawing; playing Boing! by hand is still to do. After it: Marchers and Gravity Marble the same way. He was called Fred until
    the owner renamed him ([decision](../../raw/project/2026-12-25-frederick.md)); the code still says `fred`. Advice: ask Fred Fish's family before a release.
-6. **M5k, the hub is a village (D317, [record](../../raw/reviews/2026-12-25-m5k-the-village.md)):** built and tested, not pushed yet. The owner
+6. **M5k, the hub is a village (D317, [record](../../raw/reviews/2026-12-25-m5k-the-village.md)):** built and tested, on `main` since `21722c3`. The owner
    judges the look; its speed on the Dell is not measured.
-7. **M5l, the SMP Heart is a stone hall (D318, [record](../../raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md)):** built and tested, not
-   committed yet. The owner approved the look; the new shader has not run on AROS.
-8. **M5m, the town in the same look (D319, [record](../../raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md)):** built and tested, not
-   committed yet. It shows once Chapter 4 is finished, and the owner keeps it there.
-9. **M5n, that town in detail (D320, [record](../../raw/reviews/2026-12-25-m5n-the-town-in-detail.md)):** built and tested, not pushed yet.
+7. **M5l, the SMP Heart is a stone hall (D318, [record](../../raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md)):** built and tested, on `main`
+   since `21722c3`. The owner approved the look; the new shader has not run on AROS.
+8. **M5m, the town in the same look (D319, [record](../../raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md)):** built and tested, on `main`
+   since `21722c3`. It shows once Chapter 4 is finished, and the owner keeps it there.
+9. **M5n, that town in detail (D320, [record](../../raw/reviews/2026-12-25-m5n-the-town-in-detail.md)):** built and tested, on `main` since `21722c3`.
    Round trees, houses and figures, because the owner found M5m too blocky. The sharp picture (1280x1024) needs a
    graphics card or `LP_NUM_THREADS=4`; not run on AROS.
-10. **M5o, its surfaces (D321, [record](../../raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md)):** built and tested, not pushed yet.
+10. **M5o, its surfaces (D321, [record](../../raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md)):** built and tested, on `main` since `21722c3`.
     Textures with relief, asked for by the owner, who judges them next. Not run on AROS.
-11. **M5p, Frederick's scales and Kathy's hair (D322, [record](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md)):** built and tested, not pushed yet.
+11. **M5p, Frederick's scales and Kathy's hair (D322, [record](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md)):** built and tested, on `main` since `21722c3`.
     The small Kathy stays blond though her large pictures are orange (owner's choice); don't "fix" it.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms

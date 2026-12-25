@@ -422,7 +422,7 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 
 - **D307:** the owner could not get past the block in room 3: the arrow had to follow FIRE within about 0.15 s. Now FIRE beside a
   block carries Kitty over it. Only the live keys changed ([record](../../raw/reviews/2026-12-25-m5f-fire-jumps-the-block.md)).
-- **Checked:** the 9 gates and the live gates M4g to M4p without M4m. Not committed yet.
+- **Checked:** the 9 gates and the live gates M4g to M4p without M4m. On `main` since `8be5b06`.
 
 ## M5g — the game says what its goal is (built 2026-12-25)
 
@@ -451,38 +451,38 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 ## M5j — Frederick and Boing! (built 2026-12-25)
 
 Frederick stands on his dock in the hub (D313), the Boing! floppy lies in r11 (D314), he talks about it (D315) and starts the game (D316). Kathy has
-long hair and wider shoulders everywhere. The owner approved Frederick's drawing. Built and tested, not pushed yet, not on the Dell
+long hair and wider shoulders everywhere. The owner approved Frederick's drawing. Built and tested, on `main` since `21722c3`, not on the Dell
 ([record](../../raw/reviews/2026-12-25-m5j-fred-and-boing.md)).
 
 ## M5k — the hub is a village (built 2026-12-25)
 
-Streets, houses, a canal and a quay around the square, from a map in `village.hub`; the view follows Kathy (D317). Built and tested, not
-committed yet, not on the Dell ([record](../../raw/reviews/2026-12-25-m5k-the-village.md)).
+Streets, houses, a canal and a quay around the square, from a map in `village.hub`; the view follows Kathy (D317). Built and tested, on `main`
+since `21722c3`, not on the Dell ([record](../../raw/reviews/2026-12-25-m5k-the-village.md)).
 
 ## M5l — the SMP Heart is a stone hall (built 2026-12-25)
 
-Brick walls, floor slabs, a turning portal and its light, after a picture Glimmer drew for Vulkan4AROS (D318). The owner approved the look. Built and tested, not committed
-yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md)).
+Brick walls, floor slabs, a turning portal and its light, after a picture Glimmer drew for Vulkan4AROS (D318). The owner approved the look. Built and tested, on `main`
+since `21722c3`, not on AROS ([record](../../raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md)).
 
 ## M5m — the town in the look of the Heart (built 2026-12-25)
 
 The village's last style has the hall's stone, brick, wood and light, and the Heart in the square is a portal in every style (D319). Built and
-tested, not pushed yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md)).
+tested, on `main` since `21722c3`, not on AROS ([record](../../raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md)).
 
 ## M5n — the town in detail (built 2026-12-25)
 
 The village's last style has leafy trees, bent roofs, round figures and soft light (D320); the owner keeps it after Chapter 4. Built and tested,
-not pushed yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5n-the-town-in-detail.md)).
+on `main` since `21722c3`, not on AROS ([record](../../raw/reviews/2026-12-25-m5n-the-town-in-detail.md)).
 
 ## M5o — surface detail in the town (built 2026-12-25)
 
-Walls, roofs, wood and ground of that town have textures with relief, made in the shader (D321). Built and tested, not pushed yet, not on
+Walls, roofs, wood and ground of that town have textures with relief, made in the shader (D321). Built and tested, on `main` since `21722c3`, not on
 AROS ([record](../../raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md)).
 
 ## M5p — scales and hair (built 2026-12-25)
 
 In that town Frederick has scales and rayed fins and Kathy has strands of hair, made in the shader and moving with them (D322). Built and tested,
-not pushed yet, not on AROS. The small Kathy stays blond (owner's choice). Record: [M5p](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md).
+on `main` since `21722c3`, not on AROS. The small Kathy stays blond (owner's choice). Record: [M5p](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md).
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
