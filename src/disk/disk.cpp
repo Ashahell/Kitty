@@ -151,89 +151,12 @@ bool disk_load(Disk* out, Plat& plat, const char* path) {
 }
 
 // ---------------------------------------------------------------------------
-// Boing! physics toy implementation
+// Fixed point
 // ---------------------------------------------------------------------------
 
 constexpr i32 Q16_ONE     = 0x10000;
 constexpr i32 Q16_HALF    = 0x8000;
 constexpr i32 Q16_QUARTER = 0x4000;
-
-void boing_init(BoingState& s, u32 room_w, u32 room_h) {
-    std::memset(&s, 0, sizeof s);
-    s.bx = (i32)room_w * Q16_HALF;
-    s.by = (i32)room_h * Q16_QUARTER;
-    s.vx = Q16_ONE / 2;
-    s.vy = 0;
-    s.rot = 0;
-    s.rot_dir = 1;
-    s.radius = 16 * Q16_ONE;
-    s.left   = s.radius;
-    s.right  = (i32)room_w * Q16_ONE - s.radius;
-    s.floor  = (i32)room_h * Q16_ONE - s.radius;
-    s.ceiling = s.radius;
-    s.gravity = Q16_HALF / 2;
-    s.elasticity = Q16_ONE;
-    s.tick = 0;
-}
-
-void boing_tick(BoingState& s, const InputLine& in) {
-    (void)in;
-    s.tick++;
-
-    s.bx += s.vx;
-    if (s.bx <= s.left) {
-        s.bx = s.left;
-        s.vx = -s.vx;
-        s.rot_dir = -s.rot_dir;
-    } else if (s.bx >= s.right) {
-        s.bx = s.right;
-        s.vx = -s.vx;
-        s.rot_dir = -s.rot_dir;
-    }
-
-    s.vy += s.gravity;
-    s.by += s.vy;
-
-    if (s.by >= s.floor) {
-        s.by = s.floor;
-        s.vy = -((s.vy * s.elasticity) >> 16);
-    } else if (s.by <= s.ceiling) {
-        s.by = s.ceiling;
-        s.vy = -((s.vy * s.elasticity) >> 16);
-    }
-
-    s.rot = (u8)(s.rot + (s.rot_dir > 0 ? 1 : -1));
-}
-
-static void boing_append_rect(UiFrame* uf, float x0, float y0, float w, float h, u8 pal) {
-    if (uf->nquad >= UI_QUAD_MAX) return;
-    UiQuad* q = &uf->quads[uf->nquad++];
-    q->x0 = x0; q->y0 = y0; q->x1 = x0 + w; q->y1 = y0 + h;
-    q->u0 = 0; q->v0 = 0; q->u1 = 0; q->v1 = 0;
-    q->pal = pal; q->pad[0] = q->pad[1] = q->pad[2] = 0;
-}
-
-void boing_render(const BoingState& s, RendCtx& r) {
-    UiFrame uf = {};
-    
-    const u32 ball_x = (u32)(s.bx >> 16);
-    const u32 ball_y = (u32)(s.by >> 16);
-    const u32 ball_r = (u32)(s.radius >> 16);
-    const u32 r_left   = (u32)(s.left   >> 16);
-    const u32 r_right  = (u32)(s.right  >> 16);
-    const u32 r_floor  = (u32)(s.floor  >> 16);
-    const u32 r_ceiling= (u32)(s.ceiling>> 16);
-    const u32 w = 2;
-
-    boing_append_rect(&uf, (float)r_left, (float)r_ceiling, (float)(r_right - r_left), (float)w, 12);
-    boing_append_rect(&uf, (float)r_left, (float)(r_floor - w), (float)(r_right - r_left), (float)w, 12);
-    boing_append_rect(&uf, (float)r_left, (float)r_ceiling, (float)w, (float)(r_floor - r_ceiling), 12);
-    boing_append_rect(&uf, (float)(r_right - w), (float)r_ceiling, (float)w, (float)(r_floor - r_ceiling), 12);
-
-    boing_append_rect(&uf, (float)(ball_x - ball_r), (float)(ball_y - ball_r), (float)(ball_r * 2), (float)(ball_r * 2), 13);
-
-    r_append_ui(r, uf);
-}
 
 // ---------------------------------------------------------------------------
 // Gravity Marble disk implementation (FF #1123, M5)
@@ -374,7 +297,7 @@ bool disk_tick(Disk& d, Plat& plat, const InputLine& in, struct Audio& aud) {
     (void)plat; (void)aud;
     if (d.hdr.kind == DISK_BOING) {
         BoingState* s = reinterpret_cast<BoingState*>(const_cast<u8*>(d.payload));
-        boing_tick(*s, in);
+        boing_tick(*s, in.dir, (in.fire & FIRE_BIT) != 0);
         return true;
     }
     if (d.hdr.kind == DISK_MARCHERS) {
@@ -393,7 +316,9 @@ bool disk_tick(Disk& d, Plat& plat, const InputLine& in, struct Audio& aud) {
 void disk_render(Disk& d, struct RendCtx& r) {
     if (d.hdr.kind == DISK_BOING) {
         BoingState* s = reinterpret_cast<BoingState*>(const_cast<u8*>(d.payload));
-        boing_render(*s, r);
+        static UiQuad q[BOING_QUADS];
+        u32 nr = 0, n = boing_frame(*s, q, BOING_QUADS, &nr);
+        r_append_quads(r, q, nr, n);
     }
     if (d.hdr.kind == DISK_MARCHERS) {
         MarchersState* m = reinterpret_cast<MarchersState*>(const_cast<u8*>(d.payload));

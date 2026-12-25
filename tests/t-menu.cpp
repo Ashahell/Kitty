@@ -704,13 +704,13 @@ static void workbench_checks() {
     UiFrame f;
     std::memset(&f, 0, sizeof f);
     caption_frame("shop 1/3", "fire: enter", &f);
-    check(f.nrect == 0 && f.nquad == 19, "D266: glyphs only");
+    check(f.nrect == 1 && f.nquad == 20 && f.quads[0].x0 < 116.0f && f.quads[0].y0 < 216.0f && f.quads[0].y1 > 237.0f, "D266, D317: glyphs on a panel");
     u32 tx = 0, ty = 0;
     font_cell((u8)'S', &tx, &ty);
-    const UiQuad& q = f.quads[0];
+    const UiQuad& q = f.quads[1];
     check(q.x0 == 128.0f && q.y0 == 216.0f && q.pal == 13 && q.u0 == (float)tx / (float)FONT_ATLAS_W &&
           q.v0 == (float)ty / (float)FONT_ATLAS_H, "D266: centred, in capitals");
-    check(f.quads[8].x0 == 116.0f && f.quads[8].y0 == 229.0f, "D266: the second line below");
+    check(f.quads[9].x0 == 116.0f && f.quads[9].y0 == 229.0f, "D266: the second line below");
     f.nquad = UI_QUAD_MAX - 2;
     caption_frame("shop 1/3", "", &f);
     check(f.nquad == UI_QUAD_MAX, "D266: a full frame stays in bounds");

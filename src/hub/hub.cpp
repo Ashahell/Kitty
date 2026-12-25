@@ -150,7 +150,21 @@ u64 hub_hash(const HubState& h) {
     return hs.fnv;
 }
 
-constexpr u32 HUB_CELL = 20, HUB_OFFSET_X = 40, HUB_OFFSET_Y = 38;
+// The flat picture: 20 pixels a cell for the plaza, 10 for a village.
+struct HubView { u32 cell, ox, oy; };
+static HubView hub_view(const HubDef& hd) {
+    if (hd.map_w) return { 10, 20, 26 };
+    return { 20, 40, 38 };
+}
+
+static void hub_rect(UiFrame* out, float x0, float y0, float x1, float y1, u8 pal) {
+    if (out->nquad >= UI_QUAD_MAX) return;
+    UiQuad& q = out->quads[out->nquad++];
+    std::memset(&q, 0, sizeof q);
+    q.x0 = x0; q.y0 = y0; q.x1 = x1; q.y1 = y1;
+    q.pal = pal;
+    out->nrect++;
+}
 
 // M4d: build a UI frame for the hub. Places as squares (palette 4), residents
 // as dots (palette 7 when walking, palette 13 when dwelling). The hub grid is
@@ -160,7 +174,8 @@ void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out) {
     out->nrect = 0;
     out->nquad = 0;
 
-    constexpr u32 CELL = HUB_CELL, OFFSET_X = HUB_OFFSET_X, OFFSET_Y = HUB_OFFSET_Y;
+    const HubView v = hub_view(*hd);
+    const u32 CELL = v.cell, OFFSET_X = v.ox, OFFSET_Y = v.oy;
 
     // M4e (D251): the backdrop and the plaza floor first, so the hub covers
     // the frame the scene drew under it: a backdrop 0,0 to 320,256 in
@@ -171,14 +186,15 @@ void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out) {
     bg->u0 = 0; bg->v0 = 0; bg->u1 = 0; bg->v1 = 0;
     bg->pal = 0; bg->pad[0] = bg->pad[1] = bg->pad[2] = 0;
     out->nrect++;
-    UiQuad* fl = &out->quads[out->nquad++];
-    fl->x0 = (float)(OFFSET_X + CELL);        // cell 1,1 ...
-    fl->y0 = (float)(OFFSET_Y + CELL);
-    fl->x1 = (float)(OFFSET_X + 11 * CELL);   // ... to the end of cell 10,7
-    fl->y1 = (float)(OFFSET_Y + 8 * CELL);
-    fl->u0 = 0; fl->v0 = 0; fl->u1 = 0; fl->v1 = 0;
-    fl->pal = 1; fl->pad[0] = fl->pad[1] = fl->pad[2] = 0;
-    out->nrect++;
+    for (u32 y = 0; y < hd->map_h; y++) {         // D317: the village's open cells, a rect a run
+        for (u32 x = 0, n; x < hd->map_w; x += n + 1) {
+            for (n = 0; x + n < hd->map_w && hub_open(hd->map[y][x + n]); n++) {}
+            if (n) hub_rect(out, (float)(OFFSET_X + x * CELL), (float)(OFFSET_Y + y * CELL), (float)(OFFSET_X + (x + n) * CELL), (float)(OFFSET_Y + (y + 1) * CELL), 1);
+        }
+    }
+    if (!hd->map_w) {                             // the plaza: from cell 1,1 to the end of cell 10,7
+        hub_rect(out, (float)(OFFSET_X + CELL), (float)(OFFSET_Y + CELL), (float)(OFFSET_X + 11 * CELL), (float)(OFFSET_Y + 8 * CELL), 1);
+    }
 
     // Draw places as squares
     for (u32 i = 0; i < hd->place_count; i++) {
@@ -199,10 +215,10 @@ void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out) {
         const HubResident& r = h->res[i];
         if (out->nquad >= UI_QUAD_MAX) break;
         UiQuad* q = &out->quads[out->nquad++];
-        q->x0 = (float)(OFFSET_X + r.x * CELL + 6);
-        q->y0 = (float)(OFFSET_Y + r.y * CELL + 6);
-        q->x1 = q->x0 + 8;
-        q->y1 = q->y0 + 8;
+        q->x0 = (float)(OFFSET_X + r.x * CELL + CELL * 3 / 10);
+        q->y0 = (float)(OFFSET_Y + r.y * CELL + CELL * 3 / 10);
+        q->x1 = q->x0 + (float)(CELL * 2 / 5);
+        q->y1 = q->y0 + (float)(CELL * 2 / 5);
         q->u0 = 0; q->v0 = 0; q->u1 = 0; q->v1 = 0;
         q->pal = (r.mode == HUB_DWELL) ? 13 : 7; q->pad[0] = q->pad[1] = q->pad[2] = 0;
         out->nrect++;
@@ -231,6 +247,11 @@ void hub_kitty_tick(HubKitty& k, const World& w, u32 rw, u32 rh, u8 dirs) {
     }
 }
 
+bool hub_at_fred(const HubKitty& k, const HubDef& hd) {
+    i32 dx = (i32)k.x - (i32)hd.fred_x, dy = (i32)k.y - (i32)hd.fred_y;
+    return hd.fred_x && !k.timer && dx * dx + dy * dy == 1;
+}
+
 int hub_kitty_place(const HubKitty& k, const HubDef& hd) {
     if (k.timer) return -1;
     for (u32 i = 0; i < hd.place_count; i++) {
@@ -239,25 +260,23 @@ int hub_kitty_place(const HubKitty& k, const HubDef& hd) {
     return -1;
 }
 
-static void hub_rect(UiFrame* out, float x0, float y0, float x1, float y1, u8 pal) {
-    if (out->nquad >= UI_QUAD_MAX) return;
-    UiQuad& q = out->quads[out->nquad++];
-    std::memset(&q, 0, sizeof q);
-    q.x0 = x0; q.y0 = y0; q.x1 = x1; q.y1 = y1;
-    q.pal = pal;
-    out->nrect++;
-}
-
 void hub_game_frame(const HubState& h, const HubDef& hd, const HubGame& g, UiFrame* out) {
     hub_frame(&h, &hd, out);
-    // hub_frame's order: the backdrop, the floor, then the places.
+    // hub_frame's order: the backdrop, the floor, the places, the residents.
+    u32 first = out->nquad - h.res_count - hd.place_count;
     for (u32 i = 0; i < hd.place_count; i++) {
-        if (i >= g.count || !g.ch[i].open) out->quads[2 + i].pal = 12;
+        if (i >= g.count || !g.ch[i].open) out->quads[first + i].pal = 12;
+    }
+    const HubView v = hub_view(hd);
+    float u = (float)v.cell / 20.0f;
+    if (hd.fred_x) {
+        float fx = (float)(v.ox + hd.fred_x * v.cell), fy = (float)(v.oy + hd.fred_y * v.cell);
+        hub_rect(out, fx + 3.0f * u, fy + 3.0f * u, fx + 17.0f * u, fy + 17.0f * u, 14);
     }
     const HubKitty& k = g.kitty;
-    float back = (float)(k.timer * HUB_CELL) / (float)TICKS_PER_CELL;
-    float x = (float)(HUB_OFFSET_X + k.x * HUB_CELL) - (float)step_dx[k.dir] * back;
-    float y = (float)(HUB_OFFSET_Y + k.y * HUB_CELL) - (float)step_dy[k.dir] * back;
-    hub_rect(out, x + 3.0f, y + 3.0f, x + 17.0f, y + 17.0f, 13);
-    hub_rect(out, x + 5.0f, y + 5.0f, x + 15.0f, y + 15.0f, 7);
+    float back = (float)(k.timer * v.cell) / (float)TICKS_PER_CELL;
+    float x = (float)(v.ox + k.x * v.cell) - (float)step_dx[k.dir] * back;
+    float y = (float)(v.oy + k.y * v.cell) - (float)step_dy[k.dir] * back;
+    hub_rect(out, x + 3.0f * u, y + 3.0f * u, x + 17.0f * u, y + 17.0f * u, 13);
+    hub_rect(out, x + 5.0f * u, y + 5.0f * u, x + 15.0f * u, y + 15.0f * u, 7);
 }

@@ -105,7 +105,7 @@ bool hub_parse_file(const char* path, HubDef* out) {
     if (!f) return fail("cannot open hub file");
     HubDef d;
     std::memset(&d, 0, sizeof d);
-    bool have_hub = false, have_room = false;
+    bool have_hub = false, have_room = false, in_map = false;
     RoomBin rb;
     std::memset(&rb, 0, sizeof rb);
     bool ok = true;
@@ -129,6 +129,27 @@ bool hub_parse_file(const char* path, HubDef* out) {
         }
         if (nt == 0) continue;
 
+        // D317: the rows of the map, each cell open or closed as in the room.
+        if (in_map) {
+            if (std::strcmp(tok[0], "ENDMAP") == 0) {
+                if (d.map_h != rb.h) { ok = fail("the map has %u rows, the room %u", d.map_h, rb.h); break; }
+                in_map = false;
+                continue;
+            }
+            if (nt != 1 || std::strlen(tok[0]) != rb.w) { ok = fail("a map row is not %u wide", rb.w); break; }
+            if (d.map_h >= rb.h) { ok = fail("too many map rows"); break; }
+            for (u32 x = 0; ok && x < rb.w; x++) {
+                char c = tok[0][x];
+                if (!std::strchr(".:=,*THL-~F", c) && !(c >= 'a' && c <= 'z')) ok = fail("unknown map letter '%c'", c);
+                else if (hub_open(c) != floor_at(rb, x, d.map_h)) ok = fail("the map and the room differ at %u,%u", x, d.map_h);
+                else if (c == 'F' && (d.fred_x || !x)) ok = fail("one Frederick, not in column 0");
+                else if (c == 'F') { d.fred_x = x; d.fred_y = d.map_h; }
+                d.map[d.map_h][x] = c;
+            }
+            d.map_h++;
+            continue;
+        }
+
         if (std::strcmp(tok[0], "HUB") == 0) {
             if (have_hub || have_room || d.place_count || d.res_count) {
                 ok = fail("HUB must be the first line");
@@ -146,6 +167,12 @@ bool hub_parse_file(const char* path, HubDef* out) {
             if (!room_compile_file(tok[1], &rb, 0)) { ok = false; break; }  // its Guru line stands
             std::snprintf(d.room, sizeof d.room, "%s", tok[1]);
             have_room = true;
+        } else if (std::strcmp(tok[0], "MAP") == 0) {
+            if (!have_room || d.map_w) { ok = fail("MAP comes once, after ROOM"); break; }
+            if (nt != 1) { ok = fail("MAP takes nothing"); break; }
+            if (rb.w > HUB_MAP_W || rb.h > HUB_MAP_H) { ok = fail("the room is too large for a map"); break; }
+            d.map_w = rb.w;
+            in_map = true;
         } else if (std::strcmp(tok[0], "PLACE") == 0) {
             if (!have_room) { ok = fail("PLACE before ROOM"); break; }
             if (nt != 3) { ok = fail("PLACE takes name x,y"); break; }
@@ -220,6 +247,7 @@ bool hub_parse_file(const char* path, HubDef* out) {
     if (!ok) return false;
     if (!have_hub) return fail("missing HUB");
     if (!have_room) return fail("missing ROOM");
+    if (in_map) return fail("missing ENDMAP");
     if (d.place_count == 0) return fail("no PLACE line");
     if (d.res_count == 0) return fail("no NYBBLE line");
     *out = d;

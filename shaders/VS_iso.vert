@@ -11,6 +11,9 @@ layout(location = 2) out float vShade;
 layout(location = 3) out float vUi;
 layout(location = 4) out vec3 vWorld;   // M3i D161: the world position, for FS_lit's normal
 
+layout(location = 5) out vec3 vNrm;     // D320: the normal of a round shape, or 0: then FS_lit takes the face's
+layout(location = 6) out vec3 vFig;     // D322: the place on a figure (roomiso's round_part), of use where vUv.y > 1
+
 layout(set = 0, binding = 0) uniform Ubo {
     mat4 vp;
     vec4 pal[32];
@@ -36,5 +39,13 @@ void main() {
     vShade = float(aCol.y) / 255.0;
     vUv = aUv;
     vUi = pc.params.z;
+    vFig = bPos;
+    vNrm = vec3(0.0);
+    if (aCol.z != 0u) {                       // two bytes, folded (roomiso's pack_normal)
+        vec2 e = (vec2(aCol.zw) - 1.0) / 127.0 - 1.0;
+        vNrm = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+        if (vNrm.z < 0.0) vNrm.xy = (1.0 - abs(e.yx)) * vec3(e.x < 0.0 ? -1.0 : 1.0, e.y < 0.0 ? -1.0 : 1.0, 0.0).xy;
+        vNrm = normalize(vNrm);
+    }
     vWorld = (pc.model * vec4(p, 1.0)).xyz;   // M3i D161: world position (UI ignores it)
 }

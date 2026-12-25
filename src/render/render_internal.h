@@ -49,6 +49,11 @@ struct RLight { float pos[3]; float radius; float rgb[3]; float intensity; };
 // distances toward the viewer at which the fog starts and reaches `amount`.
 struct RFog { float rgb[3]; float amount; float d_near; float d_far; };
 
+// D318: the SMP Heart's light. at = the room's origin and scale in the world, and 1 while it is on, 2 in the village (D319);
+// portal = its middle (x, z in cells), the time in seconds and how many of `who` are used; who = the
+// cells of Kitty and the clones, whose shadows fall on the floor; who[0][3] = the radius of the portal.
+struct RMood { float at[4]; float portal[4]; float who[8][4]; };
+
 struct RScene {
     RVert* verts;
     u16* idx;
@@ -67,6 +72,7 @@ struct RScene {
     // FOG bit) leaves the uniform's fog floats zero and FS_lit's fog branch
     // never runs.
     RFog fog;
+    RMood mood;
     DrawList dl;
 };
 
@@ -89,6 +95,7 @@ struct UboData {
     float fogd[4];
     // D289: the palette in linear light, for FS_lit. fogc.rgb is linear too.
     float pal_lin[32][4];
+    RMood mood;              // D318
 };
 
 // M3h D155: the uniform's layout is the GLSL block's std140 one (mat4 vp,
@@ -97,8 +104,8 @@ struct UboData {
 // M3j D167: the point-light block joins it at the tail (lpos at 592, lcol at
 // 656, lcount at 720, total 736). The three M3h asserts stay as they are.
 // M3l D176: the fog joins it after that (fogc at 736, fogd at 752, total 768).
-// D289: the linear palette joins it after that (pal_lin at 768, total 1280).
-static_assert(sizeof(UboData) == 1280, "UboData is not the std140 size of the Ubo block");
+// D289: the linear palette joins it after that (pal_lin at 768), D318: and the mood (at 1280, total 1440).
+static_assert(sizeof(UboData) == 1440, "UboData is not the std140 size of the Ubo block");
 static_assert(offsetof(UboData, pal) == 64, "UboData::pal is not at std140 offset 64");
 static_assert(offsetof(UboData, params) == 576, "UboData::params is not at std140 offset 576");
 static_assert(offsetof(UboData, lpos) == 592, "UboData::lpos is not at std140 offset 592");
@@ -107,6 +114,7 @@ static_assert(offsetof(UboData, lcount) == 720, "UboData::lcount is not at std14
 static_assert(offsetof(UboData, fogc) == 736, "UboData::fogc is not at std140 offset 736");
 static_assert(offsetof(UboData, fogd) == 752, "UboData::fogd is not at std140 offset 752");
 static_assert(offsetof(UboData, pal_lin) == 768, "UboData::pal_lin is not at std140 offset 768");
+static_assert(offsetof(UboData, mood) == 1280, "UboData::mood is not at std140 offset 1280");
 
 struct RendCtx {
     Alloc alloc;
@@ -228,7 +236,7 @@ struct RendCtx {
     // M3g D151: the readback of the internal image. It holds the largest
     // baseline target art bible §2.1 asks for (640x512); a bigger one is
     // refused at init, never silently clamped.
-    u8 pixels[640 * 512 * 4];
+    u8 pixels[1280 * 1024 * 4];
     float init_ms;
     float pipe_ms;
     bool readback;      // D290: copy every frame to pixels
@@ -269,6 +277,7 @@ void r_set_spv_dir(const char*);
 void r_shutdown(RendCtx&);
 void r_recreate_swapchain(RendCtx&);
 const char* r_device_name(RendCtx&);
+bool r_software(RendCtx&);           // D320: the processor draws (lavapipe)
 const char* r_driver_info(RendCtx&);
 u32 r_validation_count(RendCtx&);
 const volatile u32* r_validation_counter(RendCtx&);

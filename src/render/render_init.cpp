@@ -46,7 +46,7 @@ static void rv_pal_from_palette(const LookPalette& p, float pal[32][4]) {
 // use the profile's baseline target this round: the enhanced target
 // (RES ENH / RES ENH WINDOW) and MSAA are later rounds of art bible §11 E3.
 static bool look_range_ok(const RenderLook& lk) {
-    return lk.w >= 1u && lk.h >= 1u && lk.w <= 640u && lk.h <= 512u &&
+    return lk.w >= 1u && lk.h >= 1u && lk.w <= 1280u && lk.h <= 1024u &&
            lk.pw >= 1u && lk.ph >= 1u;
 }
 
@@ -1593,8 +1593,8 @@ static void setup_resources(RendCtx* r) {
     rv_buffer(*r, sizeof(UboData), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, &r->ubuf, &r->umem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     rv_chk(*r, "vkMapMemory", r->api.MapMemory(r->dev, r->umem, 0, VK_WHOLE_SIZE, 0, &r->umap));
-    r->vcap = 20000;
-    r->icap = 65536;
+    r->vcap = 64000;
+    r->icap = 98304;
     // Four vertices and six indices more than the caps: r_splash_draw's quad.
     rv_buffer(*r, (VkDeviceSize)(r->vcap + 4u) * 36, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, &r->vbuf, &r->vmem,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
@@ -1718,7 +1718,7 @@ RendCtx* r_init(Alloc a, Tier want, TierPick* pick) {
     if (look_range_ok(g_look)) {
         r->look = g_look;
     } else {
-        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the baseline target is 1..640 by 1..512)",
+        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the target is 1..1280 by 1..1024)",
                 g_look.w, g_look.h, g_look.pw, g_look.ph);
         rv_die("src/render/render_init.cpp", __LINE__, "look target outside the baseline range");
     }
@@ -1734,7 +1734,7 @@ RendCtx* r_init_wsi(Alloc a, Tier want, TierPick* pick, Plat& plat) {
     if (look_range_ok(g_look)) {
         r->look = g_look;
     } else {
-        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the baseline target is 1..640 by 1..512)",
+        RV_LOGF("look_refused w=%u h=%u pw=%u ph=%u (the target is 1..1280 by 1..1024)",
                 g_look.w, g_look.h, g_look.pw, g_look.ph);
         rv_die("src/render/render_init.cpp", __LINE__, "look target outside the baseline range");
     }
@@ -1828,6 +1828,7 @@ void r_shutdown(RendCtx& r) {
 #pragma GCC diagnostic pop
 }
 
+bool r_software(RendCtx& r) { return r.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU; }
 const char* r_device_name(RendCtx& r) { return r.props.deviceName; }
 const char* r_driver_info(RendCtx& r) { return r.driver_info; }
 u32 r_validation_count(RendCtx& r) { return r.dbg_count; }

@@ -11,10 +11,12 @@ const StoryCore STORY_CORE[STORY_CORES] = {
 
 static constexpr u8 PAL_PANEL = 0, PAL_GOAL = 7, PAL_TEXT = 13, PAL_WAIT = 14;   // menu.cpp's, and the patrols' red
 static const char* const k_part[PART_COUNT] = { "opening", "core1", "core2", "core3", "core4", "core5",
-                                                "free1", "free2", "free3", "free4" };
-static const char* const k_picture[PIC_COUNT] = { "none", "modules", "frozen", "core", "free", "kathy", "note" };
+                                                "free1", "free2", "free3", "free4", "fred", "disk1" };
+static const char* const k_picture[PIC_COUNT] = { "none", "modules", "frozen", "core", "free", "kathy", "fred", "note" };
 
 static bool ring(u32 picture) { return picture >= PIC_MODULES && picture <= PIC_FREE; }
+
+static bool person(u32 picture) { return picture == PIC_KATHY || picture == PIC_FRED; }
 
 static u32 len_of(const char* s) { return (u32)std::strlen(s); }
 
@@ -30,7 +32,7 @@ static u32 word_in(const char*& p, const char* end, const char* const* names, u3
 }
 
 static bool line_ok(const StoryPage& p, const char* s, u32 n) {
-    if (n > (p.picture == PIC_KATHY ? 19u : p.picture == PIC_NOTE ? 34u : 38u)) return false;
+    if (n > (person(p.picture) ? 19u : p.picture == PIC_NOTE ? 34u : 38u)) return false;
     for (u32 i = 0; i < n; i++) if (s[i] < 0x20 || s[i] > 0x7E) return false;
     return true;
 }
@@ -51,7 +53,7 @@ static bool parse_line(Story& s, const char* p, const char* end) {
         g.part = (u8)word_in(p, end, k_part, PART_COUNT);
         g.picture = (u8)word_in(p, end, k_picture, PIC_COUNT);
         while (p < end && *p == ' ') p++;
-        bool whose = g.part != PART_OPENING;           // core and free need a Core
+        bool whose = g.part >= PART_CORE && g.part < PART_FRED;   // core and free need a Core
         if (g.part == PART_COUNT || g.picture == PIC_COUNT || p != end ||
             (!whose && (g.picture == PIC_CORE || g.picture == PIC_FREE))) return false;
         s.count++;
@@ -146,8 +148,8 @@ u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u3
         f.nrect = f.nquad = 0;
     };
     f.nrect = f.nquad = 0;
-    bool with = ring(p.picture), kathy = p.picture == PIC_KATHY;
-    u32 core = p.part >= PART_FREE ? p.part - (u32)PART_FREE : p.part ? p.part - 1u : 0u;
+    bool with = ring(p.picture), kathy = person(p.picture);
+    u32 core = p.part >= PART_FRED ? 0u : p.part >= PART_FREE ? p.part - (u32)PART_FREE : p.part ? p.part - 1u : 0u;
     u32 freed = p.picture == PIC_MODULES ? 31u : p.picture == PIC_FROZEN ? 0u : (1u << core) - 1u;
     if (p.picture == PIC_FREE) freed |= 1u << core;
     u32 goal = p.picture == PIC_CORE ? core : STORY_CORES;

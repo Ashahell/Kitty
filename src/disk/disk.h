@@ -15,6 +15,7 @@
 #include <cstdint>
 #include "sim_types.h"
 #include "platform.h"
+#include "boing.h"
 
 constexpr u32 DISK_MAGIC      = 0x4449534b;           // 'DISK'
 constexpr u32 DISK_VERSION    = 1;
@@ -40,28 +41,6 @@ struct DiskHeader {
     u32 payload_offset;    // offset from file start to payload
 };
 
-// Boing! physics state (reuses sim/ gravity/bounce logic)
-struct BoingState {
-    // Ball position in Q16.16 (fixed point)
-    i32 bx, by;
-    // Ball velocity in Q16.16 per tick
-    i32 vx, vy;
-    // Rotation angle (0-255 for 256 steps = full turn)
-    u8 rot;
-    // Rotation direction (+1/-1)
-    int8_t rot_dir;
-    // Room bounds in Q16.16
-    i32 left, right, floor, ceiling;
-    // Ball radius in Q16.16
-    i32 radius;
-    // Gravity constant (Q16.16 per tick^2)
-    i32 gravity;
-    // Wall elasticity (Q16.16, 1.0 = perfectly elastic)
-    i32 elasticity;
-    // Tick counter
-    u32 tick;
-};
-
 struct Disk {
     DiskHeader hdr;
     const u8* payload;     // disk-specific data (owned by loader)
@@ -79,11 +58,6 @@ bool disk_tick(Disk& d, Plat& plat, const InputLine& in, struct Audio& aud);
 
 // Render a disk's mini-game frame.
 void disk_render(Disk& d, struct RendCtx& r);
-
-// Boing!-specific API
-void boing_init(BoingState& s, u32 room_w, u32 room_h);
-void boing_tick(BoingState& s, const InputLine& in);
-void boing_render(const BoingState& s, struct RendCtx& r);
 
 // Gravity Marble disk API (FF #1123, M5)
 // A marble rolls under gravity; pressing fire flips gravity direction.

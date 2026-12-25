@@ -21,6 +21,7 @@ constexpr u32 HUB_MAX_PLACES   = FF_MAX_FIELDS;   // 5
 constexpr u32 HUB_MAX_RESIDENTS = 16;
 constexpr u32 HUB_MAX_STOPS    = 8;
 constexpr u32 HUB_MAX_DWELL    = 65535u;
+constexpr u32 HUB_MAP_W = 32, HUB_MAP_H = 24;     // D317: the largest map
 constexpr u32 HUB_NAME_LEN     = 24;              // the room parser's id bound
 
 // One route stop: a place index into HubDef.place[] plus the dwell there.
@@ -44,6 +45,11 @@ struct HubDef {
     u32 res_count;                 // 1..HUB_MAX_RESIDENTS
     HubPlace place[HUB_MAX_PLACES];
     HubResidentDef res[HUB_MAX_RESIDENTS];
+    // D317: what the village looks like, a letter a cell (village.hub explains them). The parser
+    // checks it against the room's grid. map_w 0: a hub without a map, and without Frederick.
+    u32 map_w, map_h;
+    u32 fred_x, fred_y;            // D313: his cell, closed to walkers; 0,0 when he is not there
+    char map[HUB_MAP_H][HUB_MAP_W];
 };
 
 // Resident mode (D136).
@@ -79,6 +85,9 @@ struct HubState {
     HubResident res[HUB_MAX_RESIDENTS];
 };
 
+// D317: one can walk on this letter of the map.
+inline bool hub_open(char c) { return c == '.' || c == ':' || c == '='; }
+
 // Build a UI frame for the hub (places as squares, residents as dots).
 // Reuses UiFrame/UiQuad from menu.h. Called by the renderer when in_hub.
 struct UiFrame;
@@ -88,6 +97,9 @@ void hub_frame(const HubState* h, const HubDef* hd, UiFrame* out);
 // player's direction keys, and passes through residents. Outside HubState, so hub_hash
 // is unchanged. dir is the last step's index (N, E, S, W).
 struct HubKitty { u32 x, y, timer, dir; };
+
+// D313: she stands still beside Frederick.
+bool hub_at_fred(const HubKitty& k, const HubDef& hd);
 
 // Kitty on a place's cell, standing still.
 void hub_kitty_init(HubKitty& k, const HubDef& hd, u32 place);

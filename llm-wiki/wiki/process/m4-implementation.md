@@ -379,7 +379,7 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 
 - **D293:** a semaphore with an exit pad counts places: entering takes one, the pad gives it back (the owner's rule).
 - **D294:** GDD v3's Fork Pad: in a room that has one, a recording starts only there.
-- **D295:** Chapter 5 is drawn in four regions with the colours of Chapters 1 to 4, all in look 4. The art bible's regions
+- **D295 (replaced by D318, M5l):** Chapter 5 is drawn in four regions with the colours of Chapters 1 to 4, all in look 4. The art bible's regions
   at their own resolution are not built.
 - **Rooms:** r51 to r54; the hub has a fifth place, "heart", that opens after Chapter 4.
 - **Checked:** the 9 gates and the live gates M4i to M4p without M4m ([record](../../raw/reviews/2026-12-25-m5a-semaphore-rooms.md)).
@@ -447,6 +447,42 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 - **D312:** a `note` page, and five notes, one per Core ([record](../../raw/reviews/2026-12-25-m5i-the-notes-of-c.md)).
 - **Checked:** the 9 gates, `m5g_story_gates.sh`, M4i and M4k.
 - **Open:** the owner has not read the notes; not on the Dell; on `main` since `8be5b06`.
+
+## M5j — Frederick and Boing! (built 2026-12-25)
+
+Frederick stands on his dock in the hub (D313), the Boing! floppy lies in r11 (D314), he talks about it (D315) and starts the game (D316). Kathy has
+long hair and wider shoulders everywhere. The owner approved Frederick's drawing. Built and tested, not pushed yet, not on the Dell
+([record](../../raw/reviews/2026-12-25-m5j-fred-and-boing.md)).
+
+## M5k — the hub is a village (built 2026-12-25)
+
+Streets, houses, a canal and a quay around the square, from a map in `village.hub`; the view follows Kathy (D317). Built and tested, not
+committed yet, not on the Dell ([record](../../raw/reviews/2026-12-25-m5k-the-village.md)).
+
+## M5l — the SMP Heart is a stone hall (built 2026-12-25)
+
+Brick walls, floor slabs, a turning portal and its light, after a picture Glimmer drew for Vulkan4AROS (D318). The owner approved the look. Built and tested, not committed
+yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md)).
+
+## M5m — the town in the look of the Heart (built 2026-12-25)
+
+The village's last style has the hall's stone, brick, wood and light, and the Heart in the square is a portal in every style (D319). Built and
+tested, not pushed yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md)).
+
+## M5n — the town in detail (built 2026-12-25)
+
+The village's last style has leafy trees, bent roofs, round figures and soft light (D320); the owner keeps it after Chapter 4. Built and tested,
+not pushed yet, not on AROS ([record](../../raw/reviews/2026-12-25-m5n-the-town-in-detail.md)).
+
+## M5o — surface detail in the town (built 2026-12-25)
+
+Walls, roofs, wood and ground of that town have textures with relief, made in the shader (D321). Built and tested, not pushed yet, not on
+AROS ([record](../../raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md)).
+
+## M5p — scales and hair (built 2026-12-25)
+
+In that town Frederick has scales and rayed fins and Kathy has strands of hair, made in the shader and moving with them (D322). Built and tested,
+not pushed yet, not on AROS. The small Kathy stays blond (owner's choice). Record: [M5p](../../raw/reviews/2026-12-25-m5p-scales-and-hair.md).
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

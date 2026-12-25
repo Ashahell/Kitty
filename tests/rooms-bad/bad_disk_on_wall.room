@@ -1,0 +1,16 @@
+; Known-bad: the floppy (D314) lies in a wall.
+ROOM bad_disk_on_wall 14 6 ch1
+SEED 0xB
+PAR 160 1 0
+GRID
+##############
+#....#.......#
+#....#.......#
+#............#
+#....#.......#
+##############
+ENDGRID
+SPAWN 1,3
+DISK 0,0
+ENTITY p1 nybble patrol 3,3->8,3 speed=4 phase=0
+WIN exit pos=12,1

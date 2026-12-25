@@ -88,7 +88,7 @@ TESTS += build/tests/t-palcheck
 TESTS += build/tests/t-fuzz
 SHADERS := $(patsubst shaders/%.vert,build/spv/%.spv,$(patsubst shaders/%.frag,build/spv/%.spv,$(wildcard shaders/*.vert shaders/*.frag)))
 # M3g (D150): the compiled look profiles (data/look/*.klook -> build/look/*.lookbin).
-LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin \
+LOOK_BINS := build/look/l1.lookbin build/look/l2.lookbin build/look/l3.lookbin build/look/l4.lookbin build/look/town.lookbin \
              build/look/l4c1.lookbin build/look/l4c2.lookbin build/look/l4c3.lookbin
 # M3h (D156): the compiled palettes (data/pal/*.kpal -> build/pal/*.palbin).
 PAL_BINS := build/pal/m0.palbin
@@ -96,7 +96,7 @@ PAL_BINS := build/pal/m0.palbin
 # time (build/pal/ch1.palbin, build/pal/ch2.palbin).
 PAL_BINS += build/pal/ch1.palbin build/pal/ch2.palbin
 # M4r (D291): and of the 3D artwork.
-PAL_BINS += build/pal/ch3.palbin build/pal/ch4.palbin build/pal/ch5.palbin
+PAL_BINS += build/pal/ch3.palbin build/pal/ch4.palbin build/pal/ch5.palbin build/pal/town.palbin
 
 TEST_ENGINE := build/tests/obj/vk_ctx.o build/tests/obj/tier.o build/tests/obj/selftest.o \
                build/tests/obj/modplay.o build/tests/obj/audio.o build/tests/obj/guru.o \
@@ -752,6 +752,20 @@ build/tests/t-menu.o: tests/t-menu.cpp src/ui/menu.h src/ui/story.h src/ui/font.
 	@mkdir -p $(dir $@)
 	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Itools $(INC_TEST) -c $< -o $@
 
+# D316: Boing! is pure; it links the menu's quads and text.
+build/tests/obj/boing.o: src/disk/boing.cpp src/disk/boing.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-boing.o: tests/t-boing.cpp src/disk/boing.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-boing: build/tests/t-boing.o build/tests/obj/boing.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-boing
+
 build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/story.o build/tests/obj/settings.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
@@ -777,7 +791,7 @@ build/tests/t-roomview: build/tests/t-roomview.o build/tests/obj/roomview.o \
 # M4j (D271): the roomiso test links the roomiso module beside what
 # t-roomview links — no platform object, no Vulkan: the roomiso module is
 # pure (the t-roomview link line's shape).
-build/tests/obj/roomiso.o: src/roomiso/roomiso.cpp src/roomiso/roomiso.h
+build/tests/obj/roomiso.o: src/roomiso/roomiso.cpp src/roomiso/roomiso.h src/roomiso/town_fine.h
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_ROOMISO) -fwrapv -c $< -o $@
 
@@ -1093,7 +1107,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-splash t-assets t-palcheck t-roomview t-roomiso t-roomart t-fuzz; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-boing t-splash t-assets t-palcheck t-roomview t-roomiso t-roomart t-fuzz; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1739,6 +1753,12 @@ test-ubsan:
 	    -o build/tests-ubsan/obj/story.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
 	    -c tests/t-menu.cpp -o build/tests-ubsan/t-menu.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/boing.cpp \
+	    -o build/tests-ubsan/obj/boing.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-boing.cpp build/tests-ubsan/obj/boing.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-boing
 	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o build/tests-ubsan/obj/story.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
@@ -1841,6 +1861,7 @@ test-ubsan:
 	build/tests-ubsan/t-look
 	build/tests-ubsan/t-settings
 	build/tests-ubsan/t-menu
+	build/tests-ubsan/t-boing
 	build/tests-ubsan/t-splash
 	build/tests-ubsan/t-palcheck
 	build/tests-ubsan/t-roomview

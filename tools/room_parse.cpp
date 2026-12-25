@@ -221,6 +221,12 @@ bool room_parse_file(const char* path, RoomSource* out) {
             else if (r.spawn_x >= r.w || r.spawn_y >= r.h) { ok = fail("SPAWN out of bounds"); }
             else if (!floor_at(r, r.spawn_x, r.spawn_y)) { ok = fail("SPAWN not on floor"); }
             else sec = S_OBJECTS;
+        } else if (std::strcmp(tok[0], "DISK") == 0) {
+            // D314: the floppy that Frederick looks for.
+            if (sec != S_OBJECTS || r.disk) { ok = fail("DISK comes once, after SPAWN"); break; }
+            if (nt != 2 || !parse_pos(tok[1], &r.disk_x, &r.disk_y)) { ok = fail("DISK takes pos x,y"); }
+            else if (r.disk_x >= r.w || r.disk_y >= r.h || !floor_at(r, r.disk_x, r.disk_y)) { ok = fail("DISK not on floor"); }
+            else r.disk = true;
         } else if (std::strcmp(tok[0], "ENTITY") == 0) {
             if (sec != S_OBJECTS) { ok = fail("ENTITY before SPAWN"); break; }
             // ENTITY id kind patrol ax,ay->bx,by speed=s phase=p

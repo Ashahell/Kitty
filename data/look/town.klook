@@ -1,0 +1,17 @@
+; town.klook: the village after Chapter 4 (D320): l4.klook with four times the pixels, because its leaves and
+; tiles are finer than one of l4's pixels. One thread of the software renderer keeps l4.klook, and the reduced resolution setting
+; the plain village as well.
+LOOK 4 Modern
+RES BASE 1280x1024
+RES ENH WINDOW 1920x1080
+PIXEL 1:1
+UPSCALE LINEAR
+COLOUR TRUE
+SHADE PIXEL_LIGHT
+TEX LINEAR 256
+TRANSP ALPHA
+SHADOW BLOB_AO
+AA NONE MSAA4
+LIGHTS 1 4
+FX POOLS FOG BLOOM_ENH
+TRIS 17000

@@ -46,10 +46,6 @@ bool disk_validate(const DiskHeader*, const u8*, size_t);
 bool disk_tick(Disk&, Plat&, const InputLine&, Audio&);
 void disk_render(Disk&, RendCtx&);
 
-// Boing! physics toy (FF #1121)
-void boing_init(BoingState&, u32, u32);
-void boing_tick(BoingState&, const InputLine&);
-void boing_render(const BoingState&, RendCtx&);
 
 // M3q: the in-engine cutscene player (seq/). Drives the World through a
 // .kseq's input log and fires timed cues (subtitles, camera, look changes).

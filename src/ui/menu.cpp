@@ -303,14 +303,20 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out) {
 
 void caption_frame(const char* line1, const char* line2, UiFrame* out) {
     if (!out) return;
-    const char* line[2] = { line1, line2 };
+    char t[2][40] = {};
+    u32 widest = 0;
     for (u32 i = 0; i < 2u; i++) {
-        char t[40] = {};
-        put(t, sizeof t, line[i]);
-        for (char* c = t; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
-        frame_text(out, ((float)UI_W - (float)(text_len(t) * FONT_GLYPH_W)) / 2.0f, 216.0f + 13.0f * (float)i, t,
-                   MENU_PAL_TEXT);
+        put(t[i], sizeof t[i], i ? line2 : line1);
+        for (char* c = t[i]; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+        if (text_len(t[i]) > widest) widest = text_len(t[i]);
     }
+    if (!widest || out->nquad >= UI_QUAD_MAX) return;
+    // D317: a panel behind the lines, for there is a village under them. The glyphs make room for it.
+    for (u32 i = out->nquad; i > out->nrect; i--) out->quads[i] = out->quads[i - 1u];
+    float half = (float)(widest * FONT_GLYPH_W) / 2.0f + 5.0f;
+    frame_rect(out, (float)UI_W / 2.0f - half, 212.0f, (float)UI_W / 2.0f + half, t[1][0] ? 239.0f : 227.0f, MENU_PAL_PANEL);
+    for (u32 i = 0; i < 2u; i++)
+        frame_text(out, ((float)UI_W - (float)(text_len(t[i]) * FONT_GLYPH_W)) / 2.0f, 216.0f + 13.0f * (float)i, t[i], MENU_PAL_TEXT);
 }
 
 void requester_frame(u32 sel, UiFrame* out) {

@@ -68,6 +68,8 @@ static void update_ubo(RendCtx& r) {
             u->pal_lin[i][3] = 1.0f;
         }
     }
+    memset(&u->mood, 0, sizeof u->mood);
+    if (r.look.lit && r.scene) u->mood = r.scene->mood;   // D318
     if (r.look.fog && r.look.lit && r.scene && r.scene->fog.amount > 0.0f) {
         u->fogc[0] = srgb_to_linear(r.scene->fog.rgb[0]);
         u->fogc[1] = srgb_to_linear(r.scene->fog.rgb[1]);
@@ -186,6 +188,11 @@ void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
     clear[0].color.float32[1] = 0.0f;
     clear[0].color.float32[2] = 0.0f;
     clear[0].color.float32[3] = 1.0f;
+    if (r.look.lit && r.scene && r.scene->mood.at[3] > 0.0f) {   // D318: a dark blue night around the Heart
+        clear[0].color.float32[0] = 0.012f;
+        clear[0].color.float32[1] = 0.018f;
+        clear[0].color.float32[2] = 0.036f;
+    }
     clear[1].depthStencil.depth = 1.0f;
     clear[1].depthStencil.stencil = 0;
     VkRenderPassBeginInfo rb;

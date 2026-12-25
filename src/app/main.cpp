@@ -335,8 +335,8 @@ static Story g_story = {};            // D311: data/story/core_awakening.story
 // stack's 256 KiB, so static like the splash buffer; zero-initialised, no
 // non-trivial init (kitty-lint L5). IsoVert has RVert's shape, as the
 // static_assert pins.
-static IsoVert g_iso_v[12000];
-static u16 g_iso_i[36000];
+static IsoVert g_iso_v[62000];
+static u16 g_iso_i[93000];
 // M4l D278: the flat rooms' rects, with room for the requester or the hint's
 // quads behind them (r_append_quads draws rects first).
 static UiQuad g_art_q[ART_QUADS_MAX + UI_QUAD_MAX];
@@ -345,7 +345,10 @@ static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape")
 // Around the last room: before it, once in a game, the swarm, the README and the Contribs (D301,
 // D302); after it the warm reboot and the credits (D298, D299).
 enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS,
-                    SC_OPENING, SC_CORE, SC_FREED };   // D308, D309: story_frame's pages
+                    SC_DISK,                           // D316: one of Frederick's disks plays
+                    SC_OPENING, SC_CORE, SC_FREED, SC_FRED };   // D308, D309, D315: story_frame's pages
+// D314: Progress.stripes has a bit for each of Frederick's disks that was found, authors for each played.
+constexpr u32 DISK_1 = 1u;                // FF #1121, Boing!
 constexpr u64 STORY_SEEN = 1ull << 60;    // progress flag: past the five chapters' twelve each
 constexpr u32 SWARM_CLONES = 3, SWARM_TICKS = 200, CONTRIBS_TICKS = 450;
 
@@ -386,6 +389,7 @@ struct RunArgs {
     IsoScene* iso;          // M4j D270: the 3D room's scene; iso_on says when it is drawn
     bool iso_on;            // M4k D274: the room is drawn in 3D now
     bool iso_force, look_fixed;   // M4k D274: --iso and --look
+    bool town_pal;                // D319: the palette is the village's
     u32 flat_era;                 // M4l D278: the flat rooms' era artwork (0 without)
     // M3x D238: R starts the room again.
     RoomBin* room_bin;      // the engine's compiled room (R reloads it)
@@ -415,13 +419,18 @@ struct RunArgs {
     // M4g D260: the picture behind the menu in a room (a scene shows through
     // instead): data/menu/l<level>.ksplash, read when the menu first opens.
     u32 menu_level;
+    bool sharp_look;                    // D320: the detailed village in its own look
     bool art_tried, art;
+    bool art_fred;          // D315: it is Frederick's, data/fred, not the menu's
     KeySet* keys;           // M4h D261: the player's keys (Kitty/Keys)
     // M5b, M5c: the story's scene that shows, and its ticks. SC_SWARM is a room that is played;
     // the others have the screen or the hub to themselves.
     u8 scene_on;            // SceneId
     u32 scene_tick;
     u32 scene_page;
+    BoingState boing;       // D316
+    bool kick;              // a fresh FIRE for it
+    u32 found;              // D314: ticks the line about the floppy still shows
     bool story;             // D308: a fresh game and the Cores have their pages
     bool sound;             // a windowed game has its own music (D304), until a sound device fails
     bool own_music;         // it is open, and plays only while a scene or the splash shows
@@ -431,6 +440,7 @@ struct RunArgs {
     u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
+constexpr u32 FOUND_TICKS = 150;
 
 static void hint_start(RunArgs& a) {
     if (a.room_log || !a.splash_windowed) return;
@@ -462,6 +472,7 @@ static const char* bottom_line(const RunArgs& a) {
         if (n && a.session->world.pad[2].state) return says[n < SWARM_CLONES ? n - 1 : SWARM_CLONES - 1];
     }
     if (a.scene_on && a.scene_on != SC_SWARM) return 0;
+    if (a.found) return "a floppy! frederick looks for these.";
     if (!a.in_hub) {
         const World& w = a.session->world;
         if (w.player.lose) return "fire: try again";
@@ -491,7 +502,7 @@ static const char* bottom_line(const RunArgs& a) {
 // instead of the real World; the Session and its World are never written.
 static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& ghost, const RoomGlide& glide,
                         u32 w, u32 h, u32 tick, const MenuState* menu, const Settings* set,
-                        const char* line, bool art, const RunArgs* hub, IsoScene* is, u32 era) {
+                        const char* line, bool art, const RunArgs* hub, IsoScene* is, u32 era, const RoomSource* disk) {
     bool back = art && menu && menu->open;   // M4g D260: the menu's picture
     // M4j D270: ghost_update and the view move up — --iso reads the view's
     // World before r_begin, and the scene's geometry is filled before the
@@ -504,6 +515,16 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     bool iso = is && !(menu && menu->open) &&
                (hub ? iso_hub(*hub->hub_world, *hub->hub, *hub->hf, *hub->hd, hub->hub_game, cat, tick, is, era)   // D282
                     : iso_room(view, w, h, cat, tick, is, &glide, era));
+    std::memset(&scene.mood, 0, sizeof scene.mood);
+    scene.nlight = 0;
+    if (iso && is->at[3] > 0.0f) {       // D318: the Heart's light
+        static_assert(sizeof scene.mood == sizeof is->at + sizeof is->portal + sizeof is->who && sizeof scene.lights == sizeof is->light);
+        std::memcpy(scene.mood.at, is->at, sizeof is->at);
+        std::memcpy(scene.mood.portal, is->portal, sizeof is->portal);
+        std::memcpy(scene.mood.who, is->who, sizeof is->who);
+        std::memcpy(scene.lights, is->light, sizeof is->light);
+        scene.nlight = is->nlight;
+    }
     if (iso) {
         scene.nv = is->nv;
         scene.ni = is->ni;
@@ -541,6 +562,9 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         else hub_game_frame(*hub->hub, *hub->hd, g, &uf);
         if (line) line_frame(line, &uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
+        if (!hub->scene_on && hub_at_fred(g.kitty, *hub->hd)) {
+            caption_frame("Frederick", hub->progress.stripes & DISK_1 ? "fire: play Boing!" : "fire: talk", &uf);
+        }
         if (hub->scene_on == SC_CREDITS) credits_frame(hub->scene_tick, &uf);
         else if (hub->scene_on == SC_CONTRIBS) {
             if (hub->scene_tick < CONTRIBS_TICKS / 2) caption_frame("The Contribs arrive", "They wrote the disks and READMEs", &uf);
@@ -569,6 +593,19 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         uf.nquad = 0;
         if (sess.req_open) requester_frame(sess.req_sel, &uf);
         if (line) line_frame(line, &uf);
+        if (disk) {                                      // D314: a floppy on its cell, a little up and down
+            RoomLayout l;
+            room_layout(w, h, &l);
+            float c = (float)l.cell, u = c / 16.0f, x = (float)l.ox + (float)disk->disk_x * c, y = (float)l.oy + (float)disk->disk_y * c + ((tick / 20u) & 1u ? u : 0.0f);
+            const float part[4][4] = { { 3, 3, 13, 13 }, { 5, 3, 11, 6 }, { 8, 4, 10, 6 }, { 5, 8, 11, 13 } };
+            const u8 pal[4] = { 7, 13, 0, 13 };
+            for (u32 i = 0; i < 4 && af.n < ART_QUADS_MAX; i++) {
+                UiQuad q = {};
+                q.x0 = x + part[i][0] * u; q.y0 = y + part[i][1] * u; q.x1 = x + part[i][2] * u; q.y1 = y + part[i][3] * u;
+                q.pal = pal[i];
+                g_art_q[af.n++] = q;
+            }
+        }
         std::memcpy(g_art_q + af.n, uf.quads, uf.nquad * sizeof(UiQuad));
         r_append_quads(r, af.q, af.n + uf.nrect, af.n + uf.nquad);
     } else if (room_frame(view, w, h, session_recording(sess), &uf, &glide)) {
@@ -586,17 +623,18 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
 // D311: the pages' part that shows, and its page.
 static u32 scene_part(const RunArgs& a) {
     u32 c = (u32)(a.chapter - a.chaps);
+    if (a.scene_on == SC_FRED) return a.progress.stripes & DISK_1 ? PART_DISK1 : PART_FRED;
     return a.scene_on == SC_CORE ? PART_CORE + c : a.scene_on == SC_FREED ? PART_FREE + c : (u32)PART_OPENING;
 }
 
-static void menu_art(RunArgs& a);
+static void menu_art(RunArgs& a, bool fred = false);
 
 // D298, D302, D308: the warm reboot, the README and the story's pages have the screen to themselves.
 static void render_page(RunArgs& a, u32 tick) {
     RendCtx& r = *a.r;
     const StoryPage* page = a.scene_on >= SC_OPENING ? story_page(g_story, scene_part(a), a.scene_page) : 0;
-    bool back = page && page->picture == PIC_KATHY;     // the menu's picture of her, in the era's style
-    if (back) { menu_art(a); back = a.art; }
+    bool back = page && (page->picture == PIC_KATHY || page->picture == PIC_FRED);   // the menu's picture of her, or his, in the era's style
+    if (back) { menu_art(a, page->picture == PIC_FRED); back = a.art; }
     a.scene->nv = a.scene->ni = a.scene->ndraw = 0;
     r_splash_want(r, back);
     r_begin(r, 0, tick);
@@ -607,6 +645,9 @@ static void render_page(RunArgs& a, u32 tick) {
     if (page) {
         u32 nr = 0, nq = story_frame(*page, a.scene_page, story_count(g_story, scene_part(a)), a.chapter->count, g_art_q, ART_QUADS_MAX, &nr);
         r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_DISK) {
+        u32 nr = 0, nq = boing_frame(a.boing, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
     } else if (a.scene_on == SC_README) { readme_frame(&uf); r_append_ui(r, uf); }
     else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
     UIRects ui;
@@ -616,11 +657,13 @@ static void render_page(RunArgs& a, u32 tick) {
     r_present(r);
 }
 
+static bool disk_lies(const RunArgs& a);
+
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
-    if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README || a.scene_on >= SC_OPENING) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
+    if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README || a.scene_on >= SC_DISK) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
     render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
-                bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
+                bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era, disk_lies(a) ? a.room_src : 0);
 }
 
 // M3w D235: one step of the room. With a log it is the next record through
@@ -628,13 +671,16 @@ static void render_play(RunArgs& a, u32 tick) {
 // form kitty-hash --session replays. After the last record, or after a win
 // or a loss, the replay steps no more. Without a log it is session_tick.
 static void room_reset(RunArgs& a);
-static void menu_art(RunArgs& a);
 static void game_era(RunArgs& a);
 // The World that is drawn: the preview's while a recording is open.
 static const World& drawn_world(RunArgs& a) {
     Session& s = *a.session;
     ghost_update(*a.ghost, s.world, s.store.fork, s.fork_slot, s.rec_len, s.forks, session_recording(s));
     return a.ghost->on ? a.ghost->w : s.world;
+}
+
+static bool disk_lies(const RunArgs& a) {      // only in the game, and until it is found
+    return a.chaps && a.room_src->disk && !(a.progress.stripes & DISK_1);
 }
 
 static void room_step(RunArgs& a) {
@@ -671,6 +717,15 @@ static void room_step(RunArgs& a) {
             }
         }
     }
+    // D314: she walks over the floppy; the save has it at once, also when the room is lost after it.
+    const RoomSource& src = *a.room_src;
+    if (disk_lies(a) && s.world.player.cell_x == src.disk_x && s.world.player.cell_y == src.disk_y) {
+        a.progress.stripes |= DISK_1;
+        a.found = FOUND_TICKS;
+        bool ok = !a.save_root || sv_save(*a.plat, a.save_root, a.progress, a.game);
+        LOGF(*a.plat, ok ? "disk_found n=1" : "disk_found n=1 save=failed");
+    }
+    if (a.found) a.found--;
     if (s.world.player.win || s.world.player.lose) a.room_done = true;
     // A replay of a log shows the World itself, on whole cells: its pictures are compared.
     if (!a.room_log) glide_step(*a.glide, drawn_world(a), s.store.fork);
@@ -807,12 +862,12 @@ static void scene_music(RunArgs& a) {
     if (!a.scene_on || a.splash_on) return;      // after the splash, not over it
     bool first = a.sound && a.song != file, on = music_play(a, file);
     if (first) LOGF(*a.plat, "scene_music=%s", on ? "on" : "off");
-    const u8 order[] = { 8, 0, 2, 3, 4, 5, 2, 2, 5 };   // by SceneId, see tools/gen_ending_mod.py
+    const u8 order[] = { 8, 0, 2, 3, 4, 5, 3, 2, 2, 5, 3 };   // by SceneId, see tools/gen_ending_mod.py
     if (on) mod_order(*a.au, order[a.scene_on]);
 }
 
 static void scene_go(RunArgs& a, u8 id) {
-    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "opening", "core", "freed" };
+    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "disk", "opening", "core", "freed", "fred" };
     if (id == SC_SWARM) {
         const char* why = room_open("data/story/swarm.room", *a.room_src, *a.room_bin, a.ghost->w);
         if (why) {
@@ -835,10 +890,12 @@ static void scene_go(RunArgs& a, u8 id) {
             r.timer = 0;
         }
     }
-    bool plays = id == SC_CORE && a.scene_on == SC_OPENING;   // one piece for both
+    bool plays = (id == SC_CORE && a.scene_on == SC_OPENING) || (id == SC_DISK && a.scene_on == SC_FRED);   // one piece for both
     scene_end(a);
     a.scene_on = id;
     a.scene_tick = a.scene_page = 0;
+    if (id == SC_DISK) boing_init(a.boing);
+    a.kick = false;
     LOGF(*a.plat, "scene=%s", name[id]);
     if (plays) a.au->fade = 0;
     else scene_music(a);
@@ -862,20 +919,39 @@ static void scene_next(RunArgs& a) {
     } else if (a.scene_on == SC_CORE) {
         scene_go(a, SC_NONE);
         room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
+    } else if (a.scene_on == SC_FRED && (a.progress.stripes & DISK_1)) {
+        scene_go(a, SC_DISK);
     } else if (a.scene_on == SC_FREED) {
         scene_go(a, SC_NONE);
         hub_enter(a);
     } else scene_go(a, SC_NONE);
 }
 
+// FIRE in a scene that is not played: on to the next. In Boing! it kicks the ball until all are caught.
+static void scene_fire(RunArgs& a) {
+    if (a.scene_on == SC_DISK && !boing_done(a.boing)) a.kick = true;
+    else scene_next(a);
+}
+
 static void scene_step(RunArgs& a) {
+    if (a.scene_on == SC_DISK) {
+        bool before = boing_done(a.boing);
+        session_keys(*a.session, 0, false);
+        boing_tick(a.boing, a.session->in.dir, a.kick);
+        a.kick = false;
+        if (!before && boing_done(a.boing)) {
+            LOGF(*a.plat, "disk_won n=1 ticks=%u", a.boing.tick);
+            a.progress.authors |= DISK_1;
+            if (a.save_root && !sv_save(*a.plat, a.save_root, a.progress, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+        }
+    }
     if (a.scene_on == SC_SWARM) {        // it goes on once three of her are in, and time to see it
         const Session& s = *a.session;
         for (u32 c = 0; c < 4 && a.au->opened; c++) mod_mute(*a.au, (u8)c, c + s.joins >= 4);
         if (s.joins < SWARM_CLONES || session_recording(s)) { a.scene_tick = 0; return; }
     }
     a.scene_tick++;
-    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS, 0, 0, 0 };
+    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS, 0, 0, 0, 0, 0 };
     if (len[a.scene_on] && a.scene_tick >= len[a.scene_on]) scene_next(a);
 }
 
@@ -923,6 +999,12 @@ static void room_next(RunArgs& a) {
 
 // M4i D266: a fresh fire press in the hub enters the open chapter Kitty stands at.
 static void hub_fire(RunArgs& a) {
+    if (hub_at_fred(a.hub_game.kitty, *a.hd)) {        // D315: he talks; once she won his game he just starts it
+        if (a.progress.authors & a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
+        else if (a.story) scene_go(a, SC_FRED);
+        else if (a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
+        return;
+    }
     int p = hub_kitty_place(a.hub_game.kitty, *a.hd);
     if (p < 0 || (u32)p >= a.chap_n || !a.hub_game.ch[p].open) return;
     a.in_hub = false;
@@ -963,7 +1045,7 @@ static void menu_fill(RunArgs& a) {
     MenuState& m = *a.menu;
     for (u8 i = 0; i < KEY_COUNT; i++) pl_key_name(*a.plat, a.keys->raw[i], m.key[i], sizeof m.key[i]);
     m.saves = a.chapter && a.save_root && chapter_bit(*a.chapter, 0) >= 0 ? 1 : 0;
-    m.hub = a.chaps && !a.in_hub ? 1 : 0;
+    m.hub = a.chaps && (!a.in_hub || a.scene_on == SC_DISK) ? 1 : 0;
     if (!m.saves) return;
     const ChapterDef& ch = *a.chapter;
     m.game = (u8)a.game;
@@ -997,6 +1079,7 @@ static void menu_do(RunArgs& a) {
         menu_fill(a);
         return;
     }
+    if (act == MENU_DO_HUB && a.scene_on == SC_DISK) { scene_go(a, SC_NONE); return; }
     if (act == MENU_DO_HUB && a.chaps && !a.in_hub) { hub_enter(a); return; }   // M4i D267
     if ((act != MENU_DO_LOAD && act != MENU_DO_NEW) || !a.chapter || m.arg >= SV_GAMES) return;
     Progress p = {};
@@ -1169,11 +1252,12 @@ static void title_splash(RunArgs& a) {
 }
 
 // M4g D260: read the menu's picture once. Without it the menu is on black, as before.
-static void menu_art(RunArgs& a) {
+static void menu_art(RunArgs& a, bool fred) {
+    if (a.art_fred != fred) { a.art_fred = fred; a.art_tried = a.art = false; }
     if (a.art_tried || !a.room_mode || a.splash_on) return;
     a.art_tried = true;
     char path[32];
-    rt_fmt(path, sizeof path, "data/menu/l%u.ksplash", a.menu_level);
+    rt_fmt(path, sizeof path, "data/%s/l%u.ksplash", fred ? "fred" : "menu", a.menu_level);
     Buf b;
     SplashInfo si;
     a.art = pl_read_file(*a.plat, path, &b) &&
@@ -1242,7 +1326,7 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (scene_alone(a)) { if (fire) scene_next(a); }   // M5b D298: skip
+                if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
@@ -1356,7 +1440,7 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (scene_alone(a)) { if (fire) scene_next(a); }   // M5b D298: skip
+                if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
@@ -1541,11 +1625,14 @@ struct LookLoad { LookProfile p; RenderLook lk; };
 // keeps the plain rooms; a palette that cannot be read
 // is logged and the room stays the plain one.
 static void flat_art(RunArgs& a, u32 era) {
-    if (a.flat_era == era) return;
+    bool town = a.in_hub && era == 4;    // D319: the village in its last style has its own
+    if (a.flat_era == era && a.town_pal == town) return;
+    a.town_pal = town;
     a.flat_era = 0;
     if (era == 0) return;
     char path[32];
-    rt_fmt(path, sizeof path, "build/pal/ch%u.palbin", era);
+    if (town) rt_fmt(path, sizeof path, "build/pal/town.palbin");
+    else rt_fmt(path, sizeof path, "build/pal/ch%u.palbin", era);
     Buf buf;
     LookPalette p;
     if (!pl_read_file(*a.plat, path, &buf) ||
@@ -1560,6 +1647,15 @@ static void flat_art(RunArgs& a, u32 era) {
 // M4k D274: the look and the view of the story's time. Chapter n has look n, and 3D rooms
 // from chapter 3 on (D272); the hub has the look of the last chapter finished, and is
 // always 3D (D282). Only the game does this. A profile that cannot be read leaves the look as it is.
+// D320: the detailed village gets four times look 4's pixels where they come cheap: from a graphics card, or
+// from a software renderer with four threads or more. One thread draws 18 such frames a second, or 42 of look 4's.
+static bool sharp_town(RunArgs& a) {
+    if (!r_software(*a.r)) return true;
+    char b[16];
+    pl_env_get(*a.plat, "LP_NUM_THREADS", b, sizeof b);
+    return b[0] >= '1' && b[0] <= '9' && (b[1] || b[0] >= '4');
+}
+
 static void game_era(RunArgs& a) {
     if (!a.chaps) return;
     u32 n = 0;
@@ -1568,11 +1664,16 @@ static void game_era(RunArgs& a) {
     a.iso_on = a.in_hub || a.iso_force || n >= 3;
     u32 level = a.in_hub ? look_for_hub(n) : look_for_chapter(n);
     flat_art(a, a.in_hub ? level : n);   // M4l D278, M4r D291: the era's artwork; chapter 5 has its own (D295)
-    if (a.look_fixed || level == a.menu_level) return;
+    const bool fine = a.in_hub && level == 4 && a.set->res != SET_RES_REDUCED;
+    if (a.iso) a.iso->fine = fine;
+    const bool sharp = fine && sharp_town(a);
+    if (a.look_fixed || (level == a.menu_level && sharp == a.sharp_look)) return;
     a.menu_level = level;
+    a.sharp_look = sharp;
     a.art_tried = false; a.art = false;   // the menu reads its picture again
     char path[32];
-    rt_fmt(path, sizeof path, "build/look/l%u.lookbin", level);
+    if (sharp) rt_fmt(path, sizeof path, "build/look/town.lookbin");
+    else rt_fmt(path, sizeof path, "build/look/l%u.lookbin", level);
     LookLoad l;
     if (!load_look_file(*a.plat, path, *a.set, &l) || !r_relook(*a.r, l.lk)) {
         LOGF(*a.plat, "look_refused path=%s", path);
@@ -1650,20 +1751,20 @@ struct EngineState {
     // was when these were locals.
     Session& sess = es->sess;
     session_init(sess);
-    // M4d: the hub (M3's first flowfield reader). Load hub_v0.hub and build
+    // M4d: the hub (M3's first flowfield reader). Load village.hub (D317) and build
     // cached flowfields for each place.
     HubState& hub_state = es->hub_state;
     HubFields& hub_fields = es->hub_fields;
     HubDef& hd = es->hd;
-    if (!hub_parse_file("tests/hub/hub_v0.hub", &hd)) {
-        LOGF(plat, "hub_refused path=tests/hub/hub_v0.hub");
+    if (!hub_parse_file("tests/hub/village.hub", &hd)) {
+        LOGF(plat, "hub_refused path=tests/hub/village.hub");
         pl_shutdown(plat, 2);
         return 2;
     }
     RoomBin& hrb = es->hrb;
     RoomSource& hsrc = es->hsrc;
-    if (!room_parse_file("tests/hub/hub_v0.room", &hsrc)) {
-        LOGF(plat, "hub_room_refused path=tests/hub/hub_v0.room");
+    if (!room_parse_file("tests/hub/village.room", &hsrc)) {
+        LOGF(plat, "hub_room_refused path=tests/hub/village.room");
         pl_shutdown(plat, 2);
         return 2;
     }
@@ -2016,14 +2117,14 @@ struct EngineState {
     u64 dropped = 0;
     u64 frames = 0;
 
-    // M4j D270: the --iso room's scene — the file-level arrays, capv 12000,
-    // capi 36000. RunArgs carries it only with --iso.
+    // M4j D270: the --iso room's scene — the file-level arrays, capv 62000,
+    // capi 93000. RunArgs carries it only with --iso.
     IsoScene iso_scene;
     std::memset(&iso_scene, 0, sizeof iso_scene);
     iso_scene.v = g_iso_v;
     iso_scene.ix = g_iso_i;
-    iso_scene.capv = 12000;
-    iso_scene.capi = 36000;
+    iso_scene.capv = 62000;
+    iso_scene.capi = 93000;
     // D232: RunArgs (with its World member) is part of the EngineState too.
     RunArgs& ra = es->ra;
     ra.plat = &plat;

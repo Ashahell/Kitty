@@ -36,8 +36,8 @@ Owner decision of 2026-10-31: graphics quality "should improve" as the player pr
 
 Also part of the look levels:
 
-- **Ch5 regions:** each region of the screen draws in an earlier level, composited into an L4 frame.
-- **The hub:** uses the highest completed level.
+- **Ch5 regions:** each region of the screen draws in an earlier level, composited into an L4 frame. (Since M5l the owner has the rooms of Ch5 as a stone hall instead, D318.)
+- **The hub:** uses the highest completed level. (Its level 4 is drawn in more detail, up to 31000 triangles, D320.)
 - **Device tiers:** both show the same level in each chapter. NVK only adds resolution, frame rate and anti-aliasing.
 - **Triangle totals per frame (proposed):**
   - 3,000 on L1/L2;
@@ -72,7 +72,8 @@ Also part of the look levels:
 - **Guru box:** identical on every level.
 - **Characters:**
   - Deadlock is a ring of links;
-  - Fred Fish is never depicted.
+  - Frederick (called Fred until [the owner renamed him](../../raw/project/2026-12-25-frederick.md)) is our own fish-man with glasses, a cardigan and a box of disks (M5j). Until 2026-12-25 the rule was that Fred Fish is
+    never depicted; his family should be asked before a release ([decision](../../raw/project/2026-12-25-fred-and-kathys-hair.md)).
 
 ## Cutscenes and movie clips
 
@@ -168,6 +169,8 @@ fur fibres, radial irises, lit inner ears, a knit scarf, the Garden's ridges on 
 From L2 on Kathy has a fuller figure (thicker limbs and tail, wider hips, a fuller bust), outlines
 rounded more in each era, and a new hairdo: a jaw-length bob with a side-swept fringe. L1 keeps the
 approved long hair. See [the record](../../raw/game-design/2026-12-21-kathy-fuller-model-and-bob.md).
+Since 2026-12-25 the bob is gone: she has the long hair, and wider shoulders, in every style
+([decision](../../raw/project/2026-12-25-fred-and-kathys-hair.md)).
 
 Later the same day, Kathy's L2-L4 body was redrawn from smooth curves instead of polygons: an
 hourglass figure with an arched back, narrow waist, round hip, bust line and tapered limbs, with

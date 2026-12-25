@@ -1,13 +1,14 @@
 ; The story's pages (D308, D309, D311). More pages can go anywhere: the game shows every page of a part,
 ; in the order they have here.
 ;
-; PAGE part picture    part: opening, core1..core5 (before a Core), free1..free4 (after it)
+; PAGE part picture    part: opening, core1..core5 (before a Core), free1..free4 (after it),
+;                      fred (he has no disk yet), disk1 (she brings him Boing!)
 ;                      picture: none, modules (nobody waits), frozen (the ring), core (its module is
-;                      the goal), free (its module is free), kathy,
+;                      the goal), free (its module is free), kathy, fred,
 ;                      note (a sheet of paper)
 ; TITLE text           once in a page
 ; TEXT text            a line; TEXT alone is an empty one. {rooms} is the number of rooms in the Core.
-;                      At most 38 letters; 19 beside kathy, 34 on a note. Lines: 9; 5 under a ring.
+;                      At most 38 letters; 19 beside kathy and fred, 34 on a note. Lines: 9; 5 under a ring.
 
 ; The notes are by C. Who C is, the story never says; the notes hint, more each time, that he is a developer
 ; (owner, 2026-12-25). He is outside the System, and only Kathy finds what he left in it.
@@ -228,3 +229,41 @@ PAGE core5 core
 TITLE Free Layers
 TEXT It keeps the windows whole.
 TEXT Rooms to get through: {rooms}
+
+; Frederick is a tribute to Fred Fish. Ask his family before a release (owner, 2026-12-25).
+
+PAGE fred fred
+TITLE Frederick
+TEXT "Oh! Somebody who
+TEXT moves. I am
+TEXT Frederick.
+TEXT
+TEXT I keep the disks.
+TEXT I copy them, and I
+TEXT give them away.
+TEXT That is the whole
+TEXT idea."
+
+PAGE fred fred
+TITLE The lost disks
+TEXT "In the Panic my
+TEXT box fell over.
+TEXT
+TEXT One disk rolled
+TEXT into the 68k Core,
+TEXT near the end of it.
+TEXT
+TEXT Bring it, and I
+TEXT will start it."
+
+PAGE disk1 fred
+TITLE You found it!
+TEXT "Number 1121!
+TEXT Boing! A ball, and
+TEXT nothing else.
+TEXT
+TEXT People stood still
+TEXT to look at it.
+TEXT
+TEXT Keep it. I have
+TEXT made a copy."

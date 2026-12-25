@@ -1,0 +1,40 @@
+; village: the hub as a small village (D317): a square with the Heart, streets
+; to the clock, the shop, the garden gate and the well, a canal with bridges,
+; and the quay where Frederick has his dock.
+HUB village
+ROOM tests/hub/village.room
+; The map. Open: . street  : square  = boards. Closed: , grass  * flowers
+; T tree  H hedge  L lamp  - paving behind a building  ~ water  F Frederick.
+; A rectangle of one small letter is a house.
+MAP
+TTTTTTTTTTTTTTTTTTT~~TTTTTTT
+TaabbTcc,TT--,ddeeT~~T*T*T*T
+,aabb,cc,,,--*ddee,~~,*,*,*T
+T..................==......T
+T.L*,,.H,,,,L,,H.L,~~,L,,,.T
+T.ff,,.:::::::::.gg~~,hh,,.T
+T.ff*T.:::::::::.gg~~,hh*,.T
+T.,,,,.:::::::::.,,~~,,,,,.T
+T......:::::::::...==......T
+T.L,,,.:::::::::.L,~~T,,,L.T
+T.ii,T.:::::::::.kk~~,ll,*.T
+T.ii*,.H,,,,L,,H.kk~~,ll,T.T
+T..................==......T
+L:::::F::::L:::::::==::::::L
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ENDMAP
+PLACE clock 12,3
+PLACE shop 3,8
+PLACE well 24,8
+PLACE gate 24,3
+PLACE heart 11,7
+NYBBLE ada 9,5 route=clock:60,well:90,shop:45,gate:120
+NYBBLE bo 13,9 route=shop:50,gate:100,clock:40,well:70
+NYBBLE cy 8,12 route=well:80,clock:30,gate:110,shop:60
+NYBBLE dee 17,3 route=gate:70,shop:90,well:40,clock:100
+NYBBLE ed 1,6 route=clock:50,heart:50,well:50,gate:50
+NYBBLE fay 14,13 route=gate:40,well:60,heart:80,clock:30
+NYBBLE gil 26,10 route=well:30,heart:90,shop:70
+NYBBLE hop 6,10 route=shop:80,clock:60,heart:40

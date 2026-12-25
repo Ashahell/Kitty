@@ -87,10 +87,10 @@ HASH snapshot.lim.log_513_rolloff 72f7443d298f3493
 HASH snapshot.rewind2 17e4e1acd56a00ae
 HASH snapshot.rewind60 14d6d1ada08b5a72
 HASH snapshot.rewind_rolloff e7eeac50403356e4
-HASH splash.l1 159160ea5f00662b
-HASH splash.l2 a64e090358b3732a
-HASH splash.l3 4d1a2d2af63a5ae7
-HASH splash.l4 20e8b2b9ad856913
+HASH splash.l1 9c04c615464a7c9a
+HASH splash.l2 acc41c0012aded2b
+HASH splash.l3 48a1829cbb9c15a6
+HASH splash.l4 a12dd5783c106af3
 SUITE t-assets
 SUITE t-flowfield
 SUITE t-fuzz

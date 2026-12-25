@@ -1,17 +1,17 @@
-; ch5.kpal - the Ch5 (SMP Heart) colours of the 3D artwork, as data (GDD v3 3.2: every
-; earlier look at once). Slots 0..7, two for each region: Kickstart blue and orange,
-; Workbench grey and blue, foundry brown and iron, garden grass and stone. Slots 24..31 are
+; ch5.kpal - the Ch5 (SMP Heart) colours of the 3D artwork, as data (D318: the stone hall of Glimmer's
+; picture). Slots 0..7: floor, brick, pale edge, grout, wood, block top, portal, crystal. FS_lit knows
+; these slots in the Heart and draws the stone, the planks and the portal on them. Slots 24..31 are
 ; the System's colours. Compiled by kitty-pal to build/pal/ch5.palbin.
 PAL ch5
 N 32
-C 0 0 85 170
-C 1 255 136 0
-C 2 170 170 170
-C 3 102 136 187
-C 4 170 144 124
-C 5 71 67 96
-C 6 94 143 80
-C 7 186 184 168
+C 0 177 169 164
+C 1 156 151 154
+C 2 203 200 196
+C 3 66 64 68
+C 4 190 156 108
+C 5 184 177 169
+C 6 40 120 230
+C 7 150 225 255
 C 8 0 0 0
 C 9 0 0 0
 C 10 0 0 0

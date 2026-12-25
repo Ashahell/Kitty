@@ -1583,3 +1583,47 @@
 - Raw: raw/process/2026-12-25-main-push-8be5b06.md
 - Updated: Handoff: start here
 - Updated: M4 implementation
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5j-fred-and-boing.md
+- Raw: raw/project/2026-12-25-fred-and-kathys-hair.md
+- Updated: Art bible
+- Updated: Game design v2
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5k-the-village.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5l-the-hall-of-the-heart.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5m-the-town-like-the-heart.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5n-the-town-in-detail.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5o-surfaces-of-the-town.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5p-scales-and-hair.md
+- Updated: Handoff: start here
+
+## [2026-12-25] ingest | Art bible
+- Disposition: Update
+- Raw: raw/project/2026-12-25-frederick.md
+- Updated: M4 implementation
+- Updated: Handoff: start here

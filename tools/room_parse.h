@@ -26,6 +26,7 @@ struct RoomSource {
     u32 win_count; RoomSrcWin win[MAX_WINDOWS];
     u32 req_count; RoomSrcReq req[MAX_REQUESTERS];
     bool has_win;
+    bool disk; u32 disk_x, disk_y;   // D314: a floppy lies here; the game's, not in the RoomBin
 };
 
 // Parse + validate. On any schema failure prints the Guru line

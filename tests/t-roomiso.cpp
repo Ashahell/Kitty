@@ -19,14 +19,15 @@ static void check(bool ok, const char* what) {
 }
 
 // The scene's arrays at the engine's sizes, far above a stack, static.
-static IsoVert g_v[12000];
-static u16 g_ix[36000];
+static IsoVert g_v[62000];
+static u16 g_ix[93000];
 
 static void scene_init(IsoScene& s) {
     s.v = g_v;
     s.ix = g_ix;
-    s.capv = 12000;
-    s.capi = 36000;
+    s.capv = 62000;
+    s.capi = 93000;
+    s.fine = false;
     s.nv = 0;
     s.ni = 0;
     s.ndraw = 0;
@@ -488,9 +489,20 @@ static void test_sema_marks() {
         kitty[n] = of_pal(s, 7);
     }
     check(kitty[1] == kitty[0] + 12, "D293: the exit pad shows that Kitty has a place");
-    u32 used = 0;                        // D295: the colours of all four regions
+    // D318: the Heart is a hall of stone: its materials, its light, and nothing of it elsewhere.
+    u32 used = 0;
     for (u32 i = 0; i < s.nv; i++) used |= 1u << s.v[i].c[0];
-    check((used >> 16 & 0xFFu) == 0xFFu, "D295: every region is in the picture");
+    check((used >> 16 & 0xE7u) == 0xE7u, "D318: floor, brick, edge, blocks, portal and crystals are in the picture");
+    check(s.at[3] == 1.0f && s.at[2] == s.scale && s.nlight >= 2 && s.nlight <= 4, "D318: it brings its light");
+    check(s.portal[3] == 1.0f && s.who[0][0] == (float)w.player.cell_x + 0.5f, "D318: and Kathy's shadow");
+    u32 lit = 0, dim = 0;                // a wall keeps the light from a part of the floor
+    for (u32 i = 0; i < s.nv; i++)
+        if (s.v[i].c[0] == 16) (s.v[i].c[1] > 200 ? lit : dim)++;
+    check(lit > 50 && dim > 50, "D318: the floor has light and shadow");
+    scene_init(s);
+    s.at[3] = 1.0f;
+    s.nlight = 3;
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 4) && s.at[3] == 0.0f && s.nlight == 0, "D318: only in the Heart");
 
     // D297: lock 1 has one gold cube on its pedestal and one over its door, lock 2 two of each.
     check(room_parse_file("tests/rooms/r55_finale.room", &src), "D297: r55 parses");
@@ -519,13 +531,13 @@ static void test_sema_marks() {
 }
 
 // --- the artwork (D291) ------------------------------------------------------------
-static bool faces_camera(const IsoScene& s, u32 d = 0) {
+static bool faces_camera(const IsoScene& s, u32 d = 0, u32 spare = 0) {   // spare: how many may turn away: halves of bent leaves
     for (u32 t = s.draw[d].first; t + 2 < s.draw[d].first + s.draw[d].count; t += 3) {
         const float *a = s.v[s.ix[t]].p, *b = s.v[s.ix[t + 1]].p, *c = s.v[s.ix[t + 2]].p;
         float u[3], v[3];
         for (int k = 0; k < 3; k++) { u[k] = b[k] - a[k]; v[k] = c[k] - a[k]; }
         float n = u[1] * v[2] - u[2] * v[1] + u[2] * v[0] - u[0] * v[2] + u[0] * v[1] - u[1] * v[0];
-        if (n > 0.00001f) return false;     // a gable's second triangle has no area
+        if (n > 0.00001f && !spare--) return false;     // a gable's second triangle has no area
     }
     return true;
 }
@@ -588,13 +600,77 @@ static void test_art_gate() {
     }
 }
 
+// What the renderer keeps (rv_build_vp): x + y + 2z from -2 to 32. The sea's far ends may go past
+// it, they are off the screen.
+static bool in_depth(const IsoScene& s) {
+    for (u32 i = 0; i < s.nv; i++) {
+        const float* p = s.v[i].p;
+        float d = p[0] + p[1] + 2.0f * p[2], sx = (p[0] - p[1] - 3.0f) * 0.8944272f, sy = (p[0] + p[1]) * 0.4472136f - p[2] - 4.708204f;
+        if (sx > -12.5f && sx < 12.5f && sy > -10.0f && sy < 10.0f && (d < -2.0f || d > 32.0f)) return false;
+    }
+    return true;
+}
+
+// D320: the last style in detail: from every open cell and as the residents walk, it fits, faces the camera, and is round.
+static void fine_case(const World& w, HubState& h, const HubFields& hf, const HubDef& d, HubGame& g) {
+    IsoScene s;
+    u32 most = 0, most_v = 0, n = 0;
+    bool same = true, round_ = true, worn = true;
+    for (u32 y = 0; y < d.map_h; y++)
+        for (u32 x = 0; x < d.map_w; x++) {
+            if (!hub_open(d.map[y][x])) continue;
+            g.kitty = { x, y, 0, 2 };
+            for (u32 t = 0; t < 40; t++) hub_tick(h, hf);
+            scene_init(s);
+            s.fine = true;
+            const bool draws = iso_hub(w, h, hf, d, g, 0, 40 * ++n, &s, 4), seen = faces_camera(s, 0, s.draw[0].count / 3 / 25), deep = in_depth(s);
+            if (same && !(draws && seen && deep)) std::printf("fine at %u,%u: draws=%u faces=%u depth=%u\n", x, y, draws, seen, deep);
+            same = same && draws && seen && deep && s.at[3] == 3.0f;
+            if (s.ni / 3 > most) most = s.ni / 3;
+            if (s.nv > most_v) most_v = s.nv;
+            u32 with = 0;
+            for (u32 i = 0; i < s.nv; i++) with += s.v[i].c[2] != 0;
+            round_ = round_ && with * 10 > s.nv * 9;
+            // D322: Kathy's hair, by palette 7, says for every point how many strands go round and where it is among them.
+            u32 hair = 0;
+            for (u32 i = s.draw[1].first; i < s.draw[1].first + s.draw[1].count; i++) {
+                const IsoVert& v = s.v[s.ix[i]];
+                if (v.uv[1] != 3.0f) continue;
+                hair++;
+                worn = worn && v.c[0] == 7 && v.q[2] >= 1.0f && v.q[0] >= 0.0f && v.q[0] <= v.q[2] && v.q[1] >= 0.0f;
+            }
+            worn = worn && hair > 300;
+        }
+    std::printf("village fine most=%u vertices=%u\n", most, most_v);
+    check(same && most <= 31000, "D320: the detailed village fits from everywhere");
+    check(round_, "D320: nearly every point has a normal of its own");
+    check(worn, "D322: Kathy has strands of hair");
+    g.kitty = { d.fred_x, d.fred_y, 0, 2 };
+    scene_init(s);
+    s.fine = true;
+    u32 scales = 0, fins = 0;
+    bool drawn = iso_hub(w, h, hf, d, g, 0, 0, &s, 4);
+    for (u32 i = 0; i < s.nv; i++) { scales += s.v[i].uv[1] == 2.0f && s.v[i].c[0] == 30; fins += s.v[i].uv[1] == 4.0f && s.v[i].c[0] == 30; }
+    check(drawn && scales > 100 && fins > 50, "D322: Frederick has scales and fins");
+    hub_kitty_init(g.kitty, d, 0);
+    scene_init(s);
+    check(iso_hub(w, h, hf, d, g, 0, 0, &s, 4) && s.at[3] == 2.0f && s.ni / 3 < 6000, "D320: without `fine` the plain village stays");
+    for (u32 era = 1; era <= 3; era++) {
+        scene_init(s);
+        s.fine = true;
+        bool ok = iso_hub(w, h, hf, d, g, 0, 0, &s, era) && s.at[3] == 0.0f && s.draw[0].count / 3 <= 4400;
+        for (u32 i = 0; i < s.draw[0].count; i++) ok = ok && s.v[s.ix[i]].c[3] == 0 && s.v[s.ix[i]].uv[1] == 0.0f;
+        check(ok, "D320: the earlier styles stay as they are");
+    }
+}
+
 static void test_art_hub() {
     static HubDef d;
     static RoomBin rb;
     static World w;
     static HubState h;
     static HubFields hf;
-    check(hub_parse_file("tests/hub/hub_v0.hub", &d) && room_compile_file(d.room, &rb, 0), "D291: the hub loads");
+    check(hub_parse_file("tests/hub/village.hub", &d) && room_compile_file(d.room, &rb, 0), "D291: the hub loads");
     lv_world_from_room(w, rb);
     hub_init(h, hf, d, w, rb.w, rb.h);
     HubGame g;
@@ -603,16 +679,24 @@ static void test_art_hub() {
     for (u32 i = 0; i < 5; i++) g.ch[i].rooms = 3;
     hub_kitty_init(g.kitty, d, 0);
     for (u32 era = 1; era <= 4; era++) {
+        const u32 most_tris = era == 4 ? 5600 : 4400;    // D319: L4's own budget is 17000, the arrays hold 6000
         IsoScene s;
         u32 dark[2];
         for (u32 all = 0; all < 2; all++) {
             for (u32 i = 0; i < 5; i++) g.ch[i].open = i == 0 || all;
             scene_init(s);
             check(iso_hub(w, h, hf, d, g, 0, 0, &s, era) && s.ndraw == 2, "D291: the hub draws, Kitty last");
-            check(faces_camera(s) && s.draw[0].count / 3 <= 4400, "D291: it faces the camera, within the budget");
+            check(faces_camera(s) && s.draw[0].count / 3 <= most_tris, "D291: it faces the camera, within the budget");
             dark[all] = of_pal(s, 12);
         }
         check(dark[1] < dark[0], "D291: closed places are dark");
+        // D319: the last style brings the Heart's light, its shadows and the lamps; the others nothing.
+        u32 shade = 0, lamp = 0, portal = of_pal(s, 22);
+        for (u32 i = 0; i < s.nv; i++) {
+            shade += s.v[i].c[0] == 2 && s.v[i].c[1] < 200;
+            lamp += s.v[i].uv[0] > 0.3f;
+        }
+        check(era == 4 ? s.at[3] == 2.0f && s.nlight == 1 && shade > 20 && lamp > 100 && portal >= 16 : s.at[3] == 0.0f && s.nlight == 0 && lamp == 0, "D319: the light of the last style");
         u32 n0 = s.draw[0].count;        // Kitty blinks and sways
         bool same = true;
         for (u32 t = 0; t < 500; t++) {
@@ -622,7 +706,22 @@ static void test_art_hub() {
         }
         check(same, "D291: every tick draws the same parts");
         std::printf("hub era=%u tris=%u\n", era, s.draw[0].count / 3);
+        // D317: from every open cell of the village.
+        u32 most = 0;
+        same = true;
+        for (u32 y = 0; y < d.map_h; y++)
+            for (u32 x = 0; x < d.map_w; x++) {
+                if (!hub_open(d.map[y][x])) continue;
+                g.kitty = { x, y, 0, 2 };
+                scene_init(s);
+                same = same && iso_hub(w, h, hf, d, g, 0, 0, &s, era) && faces_camera(s) && in_depth(s);
+                if (s.draw[0].count / 3 > most) most = s.draw[0].count / 3;
+            }
+        std::printf("village era=%u most=%u\n", era, most);
+        check(same && most <= most_tris, "D317: from everywhere it fits the arrays, the budget and the depth range");
+        hub_kitty_init(g.kitty, d, 0);
     }
+    fine_case(w, h, hf, d, g);
 }
 
 // --- Kitty (D292) --------------------------------------------------------------------

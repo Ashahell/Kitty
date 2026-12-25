@@ -234,6 +234,11 @@ static const BadCase k_bad[] = {
     { "tests/hub/bad/bad_17th_nybble.hub",   21, "a 17th resident (HUB_MAX_RESIDENTS)" },
     { "tests/hub/bad/bad_no_place.hub",      3,  "no PLACE line" },
     { "tests/hub/bad/bad_no_nybble.hub",     4,  "no NYBBLE line" },
+    { "tests/hub/bad/bad_map_differs.hub",   7,  "the map and the room differ at 3,2" },
+    { "tests/hub/bad/bad_map_row.hub",       6,  "a map row is not 12 wide" },
+    { "tests/hub/bad/bad_map_letter.hub",    5,  "unknown map letter '?'" },
+    { "tests/hub/bad/bad_map_short.hub",     13, "the map has 8 rows, the room 9" },
+    { "tests/hub/bad/bad_map_open.hub",      13, "missing ENDMAP" },
 };
 
 // hub_parse_file prints its Guru line to stderr; capture it in a file and
@@ -558,6 +563,51 @@ static void hub_kitty_case() {
     check(hub_hash(h) == before, "D265: the residents are untouched");
 }
 
+// D317: the village: its map, its streets, and Frederick on the quay.
+static void village_case() {
+    static HubDef d;
+    static RoomBin rb;
+    check(hub_parse_file("tests/hub/village.hub", &d) && room_compile_file(d.room, &rb, 0), "D317: the village loads");
+    check(d.place_count == 5 && d.map_w == rb.w && d.map_h == rb.h && d.map_w == 28, "D317: it has five places and a map of the room's size");
+    static World w;
+    lv_world_from_room(w, rb);
+    static HubState h;
+    static HubFields hf;
+    check(hub_init(h, hf, d, w, rb.w, rb.h), "D317: hub_init");
+    // Every open cell can be reached, and every resident goes on for 10000 ticks.
+    u32 lost = 0, open = 0;
+    for (u32 y = 0; y < d.map_h; y++)
+        for (u32 x = 0; x < d.map_w; x++)
+            if (hub_open(d.map[y][x])) { open++; lost += ff_dist(hf.cache.f[0], x, y) == FF_UNREACHED; }
+    check(open > 150 && !lost, "D317: from the clock one can walk to every open cell");
+    bool stuck = false;
+    for (u32 i = 0; i < 10000; i++) {
+        hub_tick(h, hf);
+        for (u32 k = 0; k < h.res_count; k++) stuck = stuck || h.res[k].mode == HUB_STUCK;
+    }
+    check(!stuck, "D317: no resident is stuck in 10000 ticks");
+    // D313: Frederick stands in her way, and she can talk to him from beside him.
+    check(d.fred_x == 6 && d.fred_y == 13, "D313: Frederick is on the quay");
+    HubKitty by = { d.fred_x - 1, d.fred_y, 0, 2 };
+    check(hub_at_fred(by, d), "D313: beside Frederick");
+    hub_kitty_tick(by, w, rb.w, rb.h, DIR_E);
+    check(by.x == d.fred_x - 1 && by.timer == 0, "D313: not through him");
+    hub_kitty_tick(by, w, rb.w, rb.h, DIR_W);
+    check(!hub_at_fred(by, d), "D313: not while she walks");
+    by.x = d.fred_x - 1; by.y = d.fred_y - 1; by.timer = 0;
+    check(!hub_at_fred(by, d), "D313: nor across a corner");
+    // The flat picture of it.
+    static HubGame g;
+    g.count = 5;
+    g.ch[0].open = 1;
+    hub_kitty_init(g.kitty, d, 0);
+    static UiFrame f;
+    hub_game_frame(h, d, g, &f);
+    bool in = true;
+    for (u32 i = 0; i < f.nquad; i++) in = in && f.quads[i].x0 >= 0 && f.quads[i].y0 >= 0 && f.quads[i].x1 <= 320 && f.quads[i].y1 <= 256;
+    check(in && f.nquad == f.nrect && f.nquad < UI_QUAD_MAX && f.quads[f.nquad - 1].pal == 7, "D317: the flat village fits, Kathy last");
+}
+
 int main() {
     bad_fixtures();
     golden_corridor();
@@ -565,6 +615,7 @@ int main() {
     golden_walled();
     init_refusals();
     hub_v0_case();
+    village_case();
     hub_kitty_case();
 
     std::printf("t-hub checks=%d fails=%d\n", g_checks, g_fail);

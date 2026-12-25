@@ -11,15 +11,27 @@
 
 #include "roomiso.h"
 #include "flowfield.h"
+#include <cstring>
 
 namespace {
 
 // The room being built: the World, the scene, and the "something did not
 // fit" flag.
+void mood_off(IsoScene* s) {
+    std::memset(s->at, 0, sizeof s->at);
+    std::memset(s->portal, 0, sizeof s->portal);
+    std::memset(s->who, 0, sizeof s->who);
+    std::memset(s->light, 0, sizeof s->light);
+    s->nlight = 0;
+}
+
 struct IsoRoom {
     const World& w;
     IsoScene* s;
     bool full;
+    bool deep;      // D317: more than the renderer's depth range holds; see put
+    u32 nlamp;      // D319: the village's street lamps in the picture, in cells
+    float lamp[24][2];
 };
 
 // One vertex from its two room points (in cells): p and q become the world
@@ -34,12 +46,28 @@ void put(IsoRoom& r, const float p[3], const float q[3], u8 pal, u8 shade) {
     v.q[0] = s->ox + q[0] * s->scale;
     v.q[1] = s->oy + q[1] * s->scale;
     v.q[2] = q[2] * s->scale;
+    // The renderer keeps the points whose x + y + 2z is from -2 to 32, the middle at 15 (rv_build_vp).
+    // A village is deeper. Moving a point along (1, 1, 0.8944) changes its depth and not its
+    // place on the screen, so every point goes half the way to the middle; the order stays.
+    if (r.deep) {
+        for (u32 i = 0; i < 2; i++) {
+            float* a = i ? v.q : v.p;
+            float d = (15.0f - (a[0] + a[1] + 2.0f * a[2])) * (0.5f / 3.7888544f);
+            a[0] += d;
+            a[1] += d;
+            a[2] += 0.8944272f * d;
+        }
+    }
     v.c[0] = pal;
     v.c[1] = shade;
     v.c[2] = 0;
     v.c[3] = 0;
     v.uv[0] = 0.0f;
     v.uv[1] = 0.0f;
+    for (u32 i = 0; i < r.nlamp; i++) {      // how much of the lamps' light comes here
+        float dx = p[0] - r.lamp[i][0], dy = p[1] - r.lamp[i][1], dz = p[2] - 0.95f, d = 1.0f - (dx * dx + dy * dy + dz * dz) / 7.0f;
+        if (d > 0.0f) v.uv[0] += 0.85f * d * d;
+    }
 }
 
 // One face: the four corners in cells become four vertices and six indices
@@ -231,19 +259,9 @@ constexpr IsoEra k_eras[4] = {
     { 19, 17, 17, 135, 115, 17, 18, 21, 22, 23, 21, 22 },
     { 17, 16, 17, 235, 235, 18, 18, 20, 19, 21, 20, 9 },
 };
-
-// D295, the SMP Heart (era 5): "every earlier look at once, one per region of the screen" (GDD
-// v3 3.2). The room is cut in four along x: Kickstart blue, Workbench grey, the foundry's
-// brown and the garden's green, with the foundry's shapes.
-constexpr IsoEra k_heart[4] = {
-    { 12, 16, 16, 235, 205, 16, 13, 17, 17, 17, 0, 0 },
-    { 19, 18, 18, 235, 205, 18, 13, 19, 19, 13, 0, 0 },
-    { 12, 20, 20, 235, 205, 21, 20, 21, 20, 7, 0, 0 },
-    { 23, 22, 22, 235, 205, 23, 22, 22, 23, 7, 0, 0 },
-};
-
-// The era of the cells in column x.
-const IsoEra& era_at(const IsoEra& e, u32 x, u32 w_) { return &e == k_heart ? k_heart[x * 4u / w_] : e; }
+// D318: the SMP Heart, a stone hall: 16 floor, 17 brick, 18 pale edge, 19 grout, 20 wood, 21 block top,
+// 22 portal, 23 crystal. FS_lit draws the stone on them.
+constexpr IsoEra k_heart = { 19, 16, 16, 255, 255, 17, 18, 18, 20, 23, 0, 0 };
 
 // A fixed number for a cell, so the small things look scattered and never move.
 u32 scatter(u32 x, u32 y) { return (x * 7u + y * 13u + x * y * 5u) ^ ((x + 3u) * (y + 5u)); }
@@ -286,10 +304,9 @@ void add_roof(IsoRoom& r, bool ax, float cx, float cy, float u0, float u1, float
 }
 
 // The floor, drawn last because the rest hides much of it: steel plates with a grate here and there, or grass with tufts and flowers.
-void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& all, bool garden) {
+void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
     for (u32 y = 0; y < h_; y++) {
         for (u32 x = 0; x < w_; x++) {
-            const IsoEra& e = era_at(all, x, w_);
             if (sim_wall_at(r.w, x, y)) continue;
             float fx = (float)x, fy = (float)y;
             u32 k = scatter(x, y);
@@ -310,19 +327,7 @@ void art_floor(IsoRoom& r, u32 w_, u32 h_, const IsoEra& all, bool garden) {
             }
         }
     }
-    if (&all != k_heart) {
-        add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, all.seam, garden ? 235 : 255);
-        return;
-    }
-    for (u32 x0 = 0, x = 1; x <= w_; x++) {   // a region's own ground, and a bright line where two meet
-        if (x < w_ && x * 4u / w_ == x0 * 4u / w_) continue;
-        add_top(r, (float)x0, 0.0f, (float)x, (float)h_, 0.0f, era_at(all, x0, w_).seam, 255);
-        for (u32 y = 0; x < w_ && y < h_; y++) {
-            if (!sim_wall_at(r.w, x, y) && !sim_wall_at(r.w, x - 1, y))
-                add_top(r, (float)x - 0.04f, (float)y, (float)x + 0.04f, (float)y + 1.0f, 0.025f, 7, 255);
-        }
-        x0 = x;
-    }
+    add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, e.seam, garden ? 235 : 255);
 }
 
 // What hangs on a far wall, on the side that faces the room; ax: the wall along x, at y 0.
@@ -402,7 +407,163 @@ void art_wall(IsoRoom& r, u32 x, u32 y, u32 w_, u32 h_, const IsoEra& e, bool ga
 void art_walls(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
     for (u32 y = 0; y < h_; y++)
         for (u32 x = 0; x < w_; x++)
-            if (sim_wall_at(r.w, x, y)) art_wall(r, x, y, w_, h_, era_at(e, x, w_), garden);
+            if (sim_wall_at(r.w, x, y)) art_wall(r, x, y, w_, h_, e, garden);
+}
+
+// --- the SMP Heart (D318) -------------------------------------------------------------
+constexpr float HALL_H = 1.45f, HALL_BLOCK = 0.46f, HALL_BASE = -0.45f;   // the walls, the blocks, the edge below
+constexpr float SUN_X = -0.5f, SUN_Y = 0.55f;                              // towards the light, for each 1 up (FS_lit)
+
+float hall_height(const World& w, i32 x, i32 y, u32 w_, u32 h_) {
+    if (x < 0 || y < 0 || x >= (i32)w_ || y >= (i32)h_ || !sim_wall_at(w, (u32)x, (u32)y)) return 0.0f;
+    return x == 0 || y == 0 ? HALL_H : x == (i32)w_ - 1 || y == (i32)h_ - 1 ? 0.16f : HALL_BLOCK;
+}
+
+// How light a point of the floor is, from 0 to 255: walls and shut gates between it and the light, and corners.
+u8 hall_light(const World& w, float x, float y, u32 w_, u32 h_) {
+    float dark = 0.0f;
+    for (u32 i = 0; i < 12 && dark == 0.0f; i++) {
+        float z = 0.06f + 0.12f * (float)i, px = x + SUN_X * z, py = y + SUN_Y * z;
+        if (px < 0.0f || py < 0.0f) { dark = z < HALL_H ? 1.0f : 0.0f; break; }
+        if (hall_height(w, (i32)px, (i32)py, w_, h_) > z) dark = 1.0f;
+        for (u32 g = 0; g < MAX_GATES && z < 0.7f; g++)
+            if (w.gate[g].pos != 0 && !gate_open(w, g) && (w.gate[g].pos & 0xFFFFu) == (u32)px && w.gate[g].pos >> 16 == (u32)py) dark = 1.0f;
+    }
+    u32 near = 0;                                  // walls that touch the point
+    for (u32 i = 0; i < 4; i++)
+        near += hall_height(w, (i32)(x + ((i & 1u) ? 0.05f : -0.05f) + 1.0f) - 1, (i32)(y + ((i & 2u) ? 0.05f : -0.05f) + 1.0f) - 1, w_, h_) > 0.2f;
+    return (u8)(255.0f * (1.0f - 0.68f * dark) * (near ? 0.74f : 1.0f));
+}
+
+// The floor in small pieces, so the shadows have a shape.
+void hall_floor(IsoRoom& r, u32 w_, u32 h_) {
+    u32 open = 0;
+    for (u32 y = 0; y < h_; y++)
+        for (u32 x = 0; x < w_; x++) open += !sim_wall_at(r.w, x, y);
+    const u32 n = open <= 45 ? 5 : open <= 90 ? 3 : open <= 160 ? 2 : 1;
+    const float d = 1.0f / (float)n;
+    for (u32 y = 0; y < h_; y++) {
+        for (u32 x = 0; x < w_; x++) {
+            if (sim_wall_at(r.w, x, y)) continue;
+            for (u32 i = 0; i < n * n; i++) {
+                float a = (float)x + d * (float)(i % n), b = (float)y + d * (float)(i / n);
+                u32 at = r.s->nv;
+                add_top(r, a, b, a + d, b + d, 0.02f, 16, 255);
+                if (r.s->nv != at + 4) return;
+                for (u32 k = 0; k < 4; k++) {      // each corner by where it is, a hair towards its own cell
+                    IsoVert& v = r.s->v[at + k];
+                    float cx = (v.p[0] - r.s->ox) / r.s->scale, cy = (v.p[1] - r.s->oy) / r.s->scale;
+                    v.c[1] = hall_light(r.w, cx + (cx < a + 0.5f * d ? 0.01f : -0.01f), cy + (cy < b + 0.5f * d ? 0.01f : -0.01f), w_, h_);
+                }
+            }
+        }
+    }
+}
+
+void hall_light_at(IsoScene* s, float x, float y, float z, float red, float green, float blue, float power) {
+    if (s->nlight >= 4) return;
+    float* l = s->light[s->nlight++];
+    l[0] = s->ox + x * s->scale; l[1] = s->oy + y * s->scale; l[2] = z * s->scale; l[3] = 5.5f * s->scale;
+    l[4] = red; l[5] = green; l[6] = blue; l[7] = power * s->scale * s->scale;
+}
+
+// A box without the sides nobody sees.
+void hall_box(IsoRoom& r, float x0, float y0, float x1, float y1, float z0, float z1, u8 pal, bool top, bool right, bool left) {
+    if (top) add_top(r, x0, y0, x1, y1, z1, pal, 235);
+    const float sx[4][3] = { { x1, y0, z0 }, { x1, y1, z0 }, { x1, y1, z1 }, { x1, y0, z1 } };
+    if (right) add_face(r, sx, pal, 150);
+    const float sy[4][3] = { { x1, y1, z0 }, { x0, y1, z0 }, { x0, y1, z1 }, { x1, y1, z1 } };
+    if (left) add_face(r, sy, pal, 195);
+}
+
+void hall_wall(IsoRoom& r, u32 x, u32 y, u32 w_, u32 h_) {
+    float fx = (float)x, fy = (float)y, top = hall_height(r.w, (i32)x, (i32)y, w_, h_);
+    u32 k = scatter(x, y);
+    // The walls around the hall are thinner than a cell and stand against it.
+    float x0 = x == 0 ? 0.72f : fx, y0 = y == 0 ? 0.72f : fy, x1 = x == w_ - 1 ? fx + 0.28f : fx + 1.0f, y1 = y == h_ - 1 ? fy + 0.28f : fy + 1.0f;
+    bool edge = x == 0 || y == 0 || x == w_ - 1 || y == h_ - 1;
+    bool right = x == w_ - 1 || hall_height(r.w, (i32)x + 1, (i32)y, w_, h_) < top;
+    bool left = y == h_ - 1 || hall_height(r.w, (i32)x, (i32)y + 1, w_, h_) < top;
+    hall_box(r, x0, y0, x1, y1, edge ? HALL_BASE : 0.0f, top - 0.07f, 17, false, right, left);
+    if (edge) hall_box(r, x0, y0, x1, y1, top - 0.07f, top, 18, true, right, left);
+    else {                                                   // a block: dark on top, a pale edge where it ends
+        hall_box(r, x0, y0, x1, y1, top - 0.07f, top + 0.012f, 18, false, right, left);
+        add_top(r, x0, y0, x1, y1, top, 21, 235);
+        if (right) add_top(r, x1 - 0.1f, y0, x1, y1, top + 0.012f, 18, 235);
+        if (left) add_top(r, x0, y1 - 0.1f, x1, y1, top + 0.012f, 18, 235);
+        if (hall_height(r.w, (i32)x - 1, (i32)y, w_, h_) == 0.0f) add_top(r, x0, y0, x0 + 0.1f, y1, top + 0.012f, 18, 235);
+        if (hall_height(r.w, (i32)x, (i32)y - 1, w_, h_) == 0.0f) add_top(r, x0, y0, x1, y0 + 0.1f, top + 0.012f, 18, 235);
+        // A crate, only where nobody can walk behind it.
+        bool behind = true;                                  // all walls, up to two cells back
+        for (u32 i = 1; i < 9; i++) {
+            u32 bx = i % 3u, by = i / 3u;
+            if (bx <= x && by <= y && !sim_wall_at(r.w, x - bx, y - by)) behind = false;
+        }
+        if (k % 5u == 0 && behind) {
+            add_box(r, fx + 0.2f, fy + 0.2f, fx + 0.76f, fy + 0.76f, top, top + 0.5f, 20);
+            if (k & 1u) add_box(r, fx + 0.3f, fy + 0.34f, fx + 0.66f, fy + 0.7f, top + 0.5f, top + 0.82f, 20);
+        }
+    }
+    if (y == h_ - 1 && x > 0 && x < w_ - 1 && x % 4u == 2) {   // a crystal on a post
+        add_box(r, fx + 0.38f, fy + 0.02f, fx + 0.62f, fy + 0.26f, top, top + 0.26f, 17);
+        add_slab(r, fx + 0.41f, fy + 0.05f, fx + 0.59f, fy + 0.23f, top + 0.26f, top + 0.48f, 0.06f, 23);
+    }
+}
+
+// The disc of a portal, facing the left on the screen: arms of two colours in it, or one colour, which FS_lit turns.
+void portal_disc(IsoRoom& r, float cx, float y, float cz, float R, u8 a, u8 b, u8 rim, u32 turn = 0) {
+    const float ring[16][2] = { { 1, 0 }, { 0.9239f, 0.3827f }, { 0.7071f, 0.7071f }, { 0.3827f, 0.9239f }, { 0, 1 }, { -0.3827f, 0.9239f }, { -0.7071f, 0.7071f },
+                                { -0.9239f, 0.3827f }, { -1, 0 }, { -0.9239f, -0.3827f }, { -0.7071f, -0.7071f }, { -0.3827f, -0.9239f }, { 0, -1 },
+                                { 0.3827f, -0.9239f }, { 0.7071f, -0.7071f }, { 0.9239f, -0.3827f } };
+    const float at[3] = { 0.0f, 0.8f * R, R };
+    for (u32 k = 0; k < (a == b && b == rim ? 1u : 2u); k++) {
+        float in = at[k], out = a == b && b == rim ? R : at[k + 1];
+        for (u32 i = 0; i < 16; i++) {
+            const float *p = ring[i], *q = ring[(i + 1) & 15u];
+            const float f[4][3] = { { cx + in * p[0], y, cz + in * p[1] }, { cx + in * q[0], y, cz + in * q[1] },
+                                    { cx + out * q[0], y, cz + out * q[1] }, { cx + out * p[0], y, cz + out * p[1] } };
+            add_face(r, f, k == 1 ? rim : ((i + turn) & 7u) < 3u ? b : a, 235);
+        }
+    }
+}
+
+// The exit: a portal in a stone frame at the back of its cell, and a step before it.
+void hall_portal(IsoRoom& r, float x, float y) {
+    add_box(r, x + 0.04f, y + 0.2f, x + 0.96f, y + 0.96f, 0.0f, 0.08f, 18);
+    for (u32 i = 0; i < 4; i++) {
+        float a = x + ((i & 1u) ? 0.82f : 0.08f), b = y + ((i & 2u) ? 0.82f : 0.26f);
+        add_box(r, a, b, a + 0.1f, b + 0.1f, 0.08f, 0.1f, 23);
+    }
+    add_box(r, x - 0.14f, y, x + 0.0f, y + 0.2f, 0.0f, 1.24f, 18);
+    add_box(r, x + 1.0f, y, x + 1.14f, y + 0.2f, 0.0f, 1.24f, 18);
+    add_box(r, x - 0.18f, y - 0.0f, x + 1.18f, y + 0.24f, 1.24f, 1.4f, 18);
+    add_box(r, x, y, x + 1.0f, y + 0.1f, 0.0f, 1.24f, 19);
+    const float cx = x + 0.5f, cz = 0.68f;
+    portal_disc(r, cx, y + 0.12f, cz, 0.46f, 22, 22, 22);
+    r.s->who[0][3] = 0.46f;
+    r.s->portal[0] = cx;
+    r.s->portal[1] = cz;
+    hall_light_at(r.s, cx, y + 0.75f, 0.75f, 0.16f, 0.48f, 1.0f, 2.0f);
+}
+
+void hall_who(IsoScene* s, float x, float y) {
+    u32 n = (u32)s->portal[3];
+    if (n >= 8) return;
+    s->who[n][0] = x + 0.5f;
+    s->who[n][1] = y + 0.5f;
+    s->portal[3] = (float)(n + 1);
+}
+
+void hall(IsoRoom& r, u32 w_, u32 h_, u32 tick) {
+    IsoScene* s = r.s;
+    s->at[0] = s->ox; s->at[1] = s->oy; s->at[2] = s->scale; s->at[3] = 1.0f;
+    s->portal[2] = (float)(tick % 18000u) / 50.0f;
+    if (r.w.pad[0].kind == K_GOAL) hall_portal(r, (float)r.w.pad[0].x, (float)r.w.pad[0].y);
+    for (u32 y = 0; y < h_; y++)
+        for (u32 x = 0; x < w_; x++)
+            if (sim_wall_at(r.w, x, y)) hall_wall(r, x, y, w_, h_);
+    for (u32 x = 2; x + 1 < w_; x += 4)
+        if (sim_wall_at(r.w, x, h_ - 1)) hall_light_at(s, (float)x + 0.5f, (float)h_ - 0.9f, 0.6f, 0.45f, 0.8f, 1.0f, 0.3f);
 }
 
 // The goal: a white plate with a green ring and a stud at each corner.
@@ -511,60 +672,238 @@ void art_entity(IsoRoom& r, float cx, float cy, bool patrol) {
     }
 }
 
-// The hub's far side: a row of houses, two cells each, on the walls at y 0 (ax) and x 0.
-void art_houses(IsoRoom& r, bool ax, u32 n, const IsoEra& e) {
-    for (u32 u = 1; u + 1 < n; u += 2) {
-        u32 k = u / 2u + (ax ? 0u : 2u);
-        float c = (float)u, h = 0.8f + 0.18f * (float)(k * 3u % 4u);
-        float cx = ax ? c : 0.0f, cy = ax ? 0.0f : c;
-        u8 wall = (k & 1u) ? e.cap : e.wall, roof = (k % 3u) ? e.roof_a : e.roof_b;
-        run_box(r, ax, cx, cy, 0.04f, 1.96f, 0.1f, 1.0f, 0.0f, h, wall);
-        add_roof(r, ax, cx, cy, 0.0f, 2.0f, 0.0f, 1.12f, h, h + 0.62f, roof);
-        run_box(r, ax, cx, cy, 0.3f, 0.5f, 0.3f, 0.5f, h, h + 0.8f, 3);
-        run_box(r, ax, cx, cy, 0.84f, 1.16f, 1.0f, 1.03f, 0.0f, 0.5f, e.trim);
-        for (u32 i = 0; i < 2; i++) {
-            float a = i ? 1.4f : 0.3f;
-            run_box(r, ax, cx, cy, a, a + 0.3f, 1.0f, 1.02f, 0.3f, 0.58f, 7);
-            run_box(r, ax, cx, cy, a - 0.04f, a + 0.34f, 1.0f, 1.05f, 0.24f, 0.3f, e.trim);
+float cat_wave(float u);
+
+// --- the village (D317) -----------------------------------------------------------
+// The view follows Kathy at this many units a cell; the sea goes on past the map's edge.
+constexpr float VILLAGE_SCALE = 1.35f, SEA_Z = -0.24f;
+// The era's blue, for the water and Frederick's cardigan, its wood, its grass and its leaves.
+constexpr u8 k_blue[4] = { 16, 19, 21, 29 }, k_wood[4] = { 19, 23, 22, 20 };
+constexpr u8 k_grass[4] = { 6, 6, 6, 16 }, k_grass_shade[4] = { 120, 120, 100, 235 };
+
+// The village's last style (D319): the Heart's stone, brick and wood. FS_lit draws them; data/pal/town.kpal.
+constexpr IsoEra k_town = { 17, 31, 31, 255, 255, 17, 18, 20, 20, 23, 21, 20 };
+
+struct Village {
+    IsoRoom& r; const HubDef& hd; const IsoEra& e; u32 era;
+    float kx, ky;                     // Kathy, in cells, at the middle of hers
+};
+
+// What stands on the cell shows on the screen: something flat there, or something large and high.
+bool in_view(const Village& v, float x, float y, bool flat = false) {
+    float a = (x - y) - (v.kx - v.ky), b = (x + y) - (v.kx + v.ky);
+    return flat ? a > -11.5f && a < 11.5f && b > -16.5f && b < 19.5f : a > -13.5f && a < 13.5f && b > -20.0f && b < 24.0f;
+}
+
+char map_at(const HubDef& hd, i32 x, i32 y) {
+    return x < 0 || y < 0 || (u32)x >= hd.map_w || (u32)y >= hd.map_h ? '~' : hd.map[y][x];
+}
+
+float unit(float f) { return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f; }
+
+// How much of its height a thing on x0, y0, x1, y1 keeps: it sinks as far as it would hide her.
+// `eaves` is its height at its edges and `ridge` in the middle. On the screen a height of 1 covers
+// what is 1 / 0.4472 further back, counted in x + y (rv_build_vp).
+float stands(const Village& v, float x0, float y0, float x1, float y1, float eaves, float ridge) {
+    float c = v.kx - v.ky, lo = x0 - y1, hi = x1 - y0;              // her column, and its columns
+    float out = c < lo ? lo - c : c > hi ? c - hi : 0.0f;
+    c = c < lo ? lo : c > hi ? hi : c;
+    float far_ = 2.0f * (y0 + c > x0 ? y0 + c : x0) - c, near_ = 2.0f * (y1 + c < x1 ? y1 + c : x1) - c, her = v.kx + v.ky;
+    if (her >= near_) return 1.0f;                                  // she is before it
+    float a = eaves - (far_ - her) * 0.4472136f, b = ridge - ((far_ + near_) / 2.0f - her) * 0.4472136f;
+    return 1.0f - 0.86f * unit((a > b ? a : b) / 0.7f) * unit(1.0f - out / 0.5f);
+}
+
+float house_height(u32 k) { return 0.85f + 0.22f * (float)(k % 3u); }      // to the eaves
+
+// A house on w_ by h_ cells, its door to the left on the screen; k chooses its looks, f its height.
+void art_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, float f, const IsoEra& e) {
+    float h = house_height(k) * f, top = h + 0.7f * f;
+    u8 wall = (k & 1u) ? e.cap : e.wall, roof = (k % 3u) ? e.roof_a : e.roof_b;
+    float x0 = x + 0.12f, y0 = y + 0.12f, x1 = x + w_ - 0.12f, y1 = y + h_ - 0.2f;
+    u8 lit = &e == &k_town ? 23 : 7;
+    bool ax = ((k >> 1) & 1u) == 0;                                      // the ridge along x or along y
+    add_box(r, x0 - 0.05f, y0 - 0.05f, x1 + 0.05f, y1 + 0.05f, 0.0f, 0.08f, e.trim);
+    const float right[4][3] = { { x1, y0, 0.0f }, { x1, y1, 0.0f }, { x1, y1, h }, { x1, y0, h } };
+    add_face(r, right, wall, 150);
+    const float left[4][3] = { { x1, y1, 0.0f }, { x0, y1, 0.0f }, { x0, y1, h }, { x1, y1, h } };
+    add_face(r, left, wall, 195);
+    add_top(r, x0 - 0.08f, y0 - 0.08f, x1, y1, h, roof, 140);           // the roof's far side, over its ridge
+    if (ax) add_roof(r, true, 0.0f, 0.0f, x0 - 0.08f, x1 + 0.08f, y0 - 0.08f, y1 + 0.1f, h, top, roof);
+    else add_roof(r, false, 0.0f, 0.0f, y0 - 0.08f, y1 + 0.08f, x0 - 0.08f, x1 + 0.1f, h, top, roof);
+    add_box(r, x0 + 0.25f, y0 + 0.25f, x0 + 0.47f, y0 + 0.47f, h, top + 0.16f * f, 3);
+    float m = (x0 + x1) / 2.0f, n = (y0 + y1) / 2.0f;
+    add_box(r, m - 0.16f, y1, m + 0.16f, y1 + 0.03f, 0.0f, 0.52f * f, e.trim);
+    add_box(r, m - 0.22f, y1, m + 0.22f, y1 + 0.16f, 0.0f, 0.07f, 2);   // the step
+    for (u32 i = 0; i < 2; i++) {
+        float a = i ? m + 0.32f : m - 0.6f, b = i ? n + 0.14f : n - 0.42f;
+        add_box(r, a, y1, a + 0.28f, y1 + 0.02f, 0.32f * f, 0.6f * f, lit);
+        add_box(r, a - 0.04f, y1, a + 0.32f, y1 + 0.06f, 0.25f * f, 0.32f * f, e.trim);
+        add_box(r, x1, b, x1 + 0.02f, b + 0.28f, 0.32f * f, 0.6f * f, lit);
+        add_box(r, x1, b - 0.04f, x1 + 0.06f, b + 0.32f, 0.25f * f, 0.32f * f, e.trim);
+    }
+}
+
+void art_tree(IsoRoom& r, float x, float y, u32 k, float f, u32 era) {
+    static const u8 leaf[4] = { 6, 6, 6, 19 };
+    float s = 0.86f + 0.09f * (float)(k % 4u), cx = x + 0.5f, cy = y + 0.5f;
+    add_block(r, cx, cy, 2, 0.0f, 0.35f * f, k_wood[era - 1]);
+    if (k & 1u) {                      // round, or a fir
+        float w = 0.42f * s;
+        add_slab(r, cx - w, cy - w, cx + w, cy + w, 0.3f * f, 0.95f * s * f, 0.08f, leaf[era - 1]);
+        add_slab(r, cx - 0.7f * w, cy - 0.7f * w, cx + 0.7f * w, cy + 0.7f * w, 0.95f * s * f, 1.3f * s * f, 0.12f, leaf[era - 1]);
+    } else {
+        for (u32 i = 0; i < 3; i++) {
+            float w = (0.46f - 0.12f * (float)i) * s, z = (0.28f + 0.4f * (float)i) * s * f;
+            add_slab(r, cx - w, cy - w, cx + w, cy + w, z, z + 0.46f * s * f, 0.7f * w, leaf[era - 1]);
         }
     }
 }
 
-// The hub's ground: paving with a floppy disk laid in it, the houses, and a kerb with lamps.
-void art_hub_ground(IsoRoom& r, u32 w_, u32 h_, const IsoEra& e, bool garden) {
-    for (u32 y = 0; y < h_; y++) {
-        for (u32 x = 0; x < w_; x++) {
-            float fx = (float)x, fy = (float)y;
-            if (!sim_wall_at(r.w, x, y)) {
-                bool lawn = garden && (x == 1 || y == 1 || x + 2 == w_ || y + 2 == h_), odd = ((x + y) & 1u) != 0;
-                float in = lawn ? 0.0f : 0.03f;
-                add_top(r, fx + in, fy + in, fx + 1.0f - in, fy + 1.0f - in, 0.02f,
-                        garden && !lawn ? e.wall : odd ? e.floor_a : e.floor_b, odd ? e.fa : e.fb);
-            } else if ((x > 0 && y > 0) || (y == 0 && x + 1 == w_ && w_ % 2u == 0) || (x == 0 && y + 1 == h_ && h_ % 2u == 0)) {
-                add_box(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.0f, 0.12f, e.wall);
-                add_slab(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.12f, 0.18f, 0.12f, e.cap);
-                if ((x + y) % 4u != 1) continue;
-                add_block(r, fx + 0.5f, fy + 0.5f, 1, 0.18f, 0.7f, e.trim);
-                add_block(r, fx + 0.5f, fy + 0.5f, 3, 0.7f, 0.88f, 7);
-                add_slab(r, fx + 0.28f, fy + 0.28f, fx + 0.72f, fy + 0.72f, 0.88f, 0.98f, 0.16f, e.trim);
-            }
-        }
-    }
-    art_houses(r, true, w_, e);
-    art_houses(r, false, h_, e);
-    float cx = (float)w_ / 2.0f, cy = (float)h_ / 2.0f;
-    add_top(r, cx - 1.5f, cy - 1.5f, cx + 1.5f, cy + 1.5f, 0.03f, garden ? 8 : e.trim, 225);
+void art_lamp(IsoRoom& r, float x, float y, const IsoEra& e) {
+    add_block(r, x + 0.5f, y + 0.5f, 3, 0.0f, 0.1f, e.cap);
+    add_block(r, x + 0.5f, y + 0.5f, 1, 0.1f, 0.85f, e.trim);
+    add_block(r, x + 0.5f, y + 0.5f, 3, 0.85f, 1.03f, &e == &k_town ? 23 : 7);
+    add_slab(r, x + 0.28f, y + 0.28f, x + 0.72f, y + 0.72f, 1.03f, 1.14f, 0.16f, e.trim);
+}
+
+// The floppy laid in the square, around the Heart.
+void art_mosaic(IsoRoom& r, float cx, float cy, const IsoEra& e, bool garden) {     // garden: the last style
+    add_top(r, cx - 1.5f, cy - 1.5f, cx + 1.5f, cy + 1.5f, 0.03f, garden ? 27 : e.trim, 225);
     add_top(r, cx - 0.8f, cy - 1.5f, cx + 0.8f, cy - 0.5f, 0.04f, 2, 225);
     add_top(r, cx + 0.2f, cy - 1.35f, cx + 0.55f, cy - 0.65f, 0.05f, 12, 235);
     add_top(r, cx - 1.1f, cy + 0.1f, cx + 1.1f, cy + 1.5f, 0.04f, 13, 235);
     for (u32 i = 0; i < 3; i++)
         add_top(r, cx - 0.9f, cy + 0.4f + 0.3f * (float)i, cx + 0.9f, cy + 0.48f + 0.3f * (float)i, 0.05f, garden ? 3 : e.detail, 235);
-    add_top(r, 0.0f, 0.0f, (float)w_, (float)h_, 0.0f, e.seam, 255);
+}
+
+// How high the village stands on a cell, for its shadows.
+float town_height(const Village& v, i32 x, i32 y) {
+    char c = map_at(v.hd, x, y);
+    for (u32 i = 0; i < v.hd.place_count; i++)
+        if ((i32)v.hd.place[i].x == x && (i32)v.hd.place[i].y == y) return i == 2 ? 0.8f : 1.4f;
+    return c >= 'a' && c <= 'z' ? house_height((u32)(c - 'a') * 5u + 1u) + 0.3f : c == 'T' ? 0.95f : c == 'H' ? 0.4f : 0.0f;
+}
+
+u8 town_light(const Village& v, float x, float y) {
+    float dark = 0.0f;
+    for (u32 i = 0; i < 8 && dark == 0.0f; i++) {
+        float z = 0.08f + 0.2f * (float)i;
+        i32 cx = (i32)(x + SUN_X * z + 1.0f) - 1, cy = (i32)(y + SUN_Y * z + 1.0f) - 1;
+        if (town_height(v, cx, cy) > z) dark = 1.0f;
+    }
+    return (u8)(255.0f * (1.0f - 0.6f * dark));
+}
+
+// D319: the ground of a cell, light and in the shadow of what stands around it.
+void town_ground(const Village& v, float fx, float fy, float z, u8 pal) {
+    u8 at[3][3];
+    bool same = true;
+    for (u32 i = 0; i < 9; i++) {
+        at[i / 3u][i % 3u] = town_light(v, fx + 0.02f + 0.48f * (float)(i % 3u), fy + 0.02f + 0.48f * (float)(i / 3u));
+        same = same && at[i / 3u][i % 3u] == at[0][0];
+    }
+    if (same) { add_top(v.r, fx, fy, fx + 1.0f, fy + 1.0f, z, pal, at[0][0]); return; }
+    for (u32 i = 0; i < 4; i++) {
+        u32 ix = i & 1u, iy = i >> 1, n = v.r.s->nv;
+        float a = fx + 0.5f * (float)ix, b = fy + 0.5f * (float)iy;
+        const float c[4][3] = { { a, b, z }, { a + 0.5f, b, z }, { a + 0.5f, b + 0.5f, z }, { a, b + 0.5f, z } };
+        if (!add_face(v.r, c, pal, 255)) return;
+        const u8 l[4] = { at[iy][ix], at[iy][ix + 1], at[iy + 1][ix + 1], at[iy + 1][ix] };
+        for (u32 k = 0; k < 4; k++) v.r.s->v[n + k].c[1] = l[k];
+    }
+}
+
+// One cell of the map.
+void art_village_cell(const Village& v, i32 x, i32 y, u32 tick) {
+    IsoRoom& r = v.r;
+    const IsoEra& e = v.e;
+    const char c = map_at(v.hd, x, y);
+    float fx = (float)x, fy = (float)y;
+    u32 k = scatter((u32)x, (u32)y), g = v.era - 1;
+    const bool flat = c == '~' || c == '.' || c == '-' || c == ':' || c == ',' || c == '*';
+    if (flat && !in_view(v, fx + 0.5f, fy + 0.5f, true)) return;
+    if (c == '~') {
+        if (k % 5u) return;
+        float d = 0.12f * cat_wave((float)((tick + k * 37u) % 200u) / 100.0f);
+        add_top(r, fx + 0.2f + d, fy + 0.45f, fx + 0.75f + d, fy + 0.51f, SEA_Z + 0.02f, 13, 200);
+        return;
+    }
+    bool odd = ((x + y) & 1) != 0;
+    if (c == '=') {                    // boards over the water, with a rail where they end
+        for (u32 i = 0; i < 4; i++) add_top(r, fx + 0.25f * (float)i, fy, fx + 0.25f * (float)i + 0.22f, fy + 1.0f, 0.05f, k_wood[g], 225);
+        for (u32 i = 0; i < 2; i++) {
+            if (map_at(v.hd, x, i ? y + 1 : y - 1) != '~') continue;
+            float b = i ? fy + 0.92f : fy;
+            add_box(r, fx, b, fx + 1.0f, b + 0.08f, 0.32f, 0.4f, k_wood[g]);
+            add_box(r, fx + 0.42f, b, fx + 0.52f, b + 0.08f, SEA_Z, 0.46f, e.trim);
+        }
+        return;
+    }
+    // The bank, where the water begins.
+    if (map_at(v.hd, x + 1, y) == '~' || map_at(v.hd, x + 1, y) == '=') {
+        const float s[4][3] = { { fx + 1.0f, fy, SEA_Z }, { fx + 1.0f, fy + 1.0f, SEA_Z }, { fx + 1.0f, fy + 1.0f, 0.02f }, { fx + 1.0f, fy, 0.02f } };
+        add_face(r, s, e.wall, 130);
+    }
+    if (map_at(v.hd, x, y + 1) == '~') {
+        const float s[4][3] = { { fx + 1.0f, fy + 1.0f, SEA_Z }, { fx, fy + 1.0f, SEA_Z }, { fx, fy + 1.0f, 0.02f }, { fx + 1.0f, fy + 1.0f, 0.02f } };
+        add_face(r, s, e.wall, 165);
+    }
+    if (g == 3 && (flat || c == 'F' || c == 'L' || c == 'T' || c == 'H' || (c >= 'a' && c <= 'z'))) {
+        bool quay = c == ':' || c == 'F' || (c == 'L' && map_at(v.hd, x, y + 1) == '~');
+        town_ground(v, fx, fy, 0.02f, c == '.' || c == '-' ? 2 : quay ? 31 : 16);
+    }
+    if (c == '.' || c == '-') {        // a street: cobbles
+        if (g == 3) return;
+        add_top(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.0f, 2, 150);
+        for (u32 i = 0; i < 2; i++) {
+            float a = fx + 0.5f * (float)((i + odd) & 1u), b = fy + 0.5f * (float)i;
+            add_top(r, a, b, a + 0.5f, b + 0.5f, 0.01f, 2, (u8)(172 + 12 * ((k + i) % 3u)));
+        }
+        return;
+    }
+    if (c == ':' || c == 'F' || (c == 'L' && (u32)y + 1 < v.hd.map_h && map_at(v.hd, x, y + 1) == '~')) {
+        if (g != 3) {
+            add_top(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.0f, e.seam, 255);
+            add_top(r, fx + 0.03f, fy + 0.03f, fx + 0.97f, fy + 0.97f, 0.02f, odd ? e.floor_a : e.floor_b, odd ? e.fa : e.fb);
+        }
+        if (c == 'L') art_lamp(r, fx, fy, e);
+        return;
+    }
+    if (g != 3) add_top(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.02f, k_grass[g], (u8)(k_grass_shade[g] + (odd ? 0 : 12)));
+    if (c == 'T') art_tree(r, fx, fy, k, stands(v, fx + 0.1f, fy + 0.1f, fx + 0.9f, fy + 0.9f, 1.0f, 1.2f), v.era);
+    else if (c == 'L') art_lamp(r, fx, fy, e);
+    else if (c == 'H') {
+        add_slab(r, fx + 0.08f, fy + 0.08f, fx + 0.92f, fy + 0.92f, 0.0f, 0.42f, 0.08f, g == 3 ? 19 : k_grass[g]);
+    } else if (c == '*') {
+        static const u8 bloom[4] = { 7, 13, 11, 14 };
+        for (u32 i = 0; i < 5; i++) {
+            float a = fx + 0.15f + 0.17f * (float)((i * 3u + k) % 5u), b = fy + 0.12f + 0.17f * (float)i;
+            add_block(r, a, b, 1, 0.02f, 0.16f, k_grass[g]);
+            add_block(r, a, b, 2, 0.16f, 0.24f, bloom[(i + k) % 4u]);
+        }
+    } else if (c >= 'a' && c <= 'z' && map_at(v.hd, x - 1, y) != c && map_at(v.hd, x, y - 1) != c) {
+        i32 w_ = 1, h_ = 1;
+        while (map_at(v.hd, x + w_, y) == c) w_++;
+        while (map_at(v.hd, x, y + h_) == c) h_++;
+        u32 look = (u32)(c - 'a') * 5u + 1u;
+        float h = house_height(look), f = stands(v, fx, fy, fx + (float)w_, fy + (float)h_, h, h + 0.7f);
+        art_house(r, fx, fy, (float)w_, (float)h_, look, f, e);
+    }
+}
+
+void art_village(const Village& v, u32 tick) {
+    for (i32 y = 0; y < (i32)v.hd.map_h; y++)
+        for (i32 x = 0; x < (i32)v.hd.map_w; x++)
+            if (in_view(v, (float)x + 0.5f, (float)y + 0.5f)) art_village_cell(v, x, y, tick);
+    if (v.hd.place_count > 4) art_mosaic(v.r, (float)v.hd.place[4].x + 0.5f, (float)v.hd.place[4].y + 1.0f, v.e, v.era == 4);
+    add_top(v.r, v.kx - 26.0f, v.ky - 26.0f, v.kx + 26.0f, v.ky + 26.0f, SEA_Z, k_blue[v.era - 1], 190);
 }
 
 // The hub's five places with artwork: the plain ones' sizes and spots. A closed one is dark.
 void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, const IsoEra& e) {
-    u8 body = open ? 4 : 3, trim = !open ? 12 : won ? 6 : 13, lit = open ? 7 : 12, roof = open ? e.roof_a : 12;
+    const bool town = &e == &k_town;
+    u8 body = town ? (open ? 18 : 17) : open ? 4 : 3, trim = !open ? 12 : won ? 6 : town ? 20 : 13, lit = !open ? 12 : town ? 23 : 7, roof = open ? e.roof_a : 12;
     if (kind == 0) {          // Exec's clock tower
         add_box(r, x + 0.08f, y - 0.1f, x + 0.92f, y + 0.42f, 0.0f, 0.25f, open ? 2 : 12);
         add_box(r, x + 0.2f, y, x + 0.8f, y + 0.34f, 0.25f, 1.4f, body);
@@ -598,21 +937,6 @@ void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, c
         add_box(r, x + 0.42f, y, x + 0.58f, y + 0.14f, 0.6f, 0.76f, open ? 9 : 12);
         add_roof(r, true, x, y, -0.06f, 1.06f, -0.2f, 0.36f, 1.1f, 1.45f, roof);
         add_box(r, x - 0.06f, y + 0.34f, x + 1.06f, y + 0.38f, 1.06f, 1.12f, trim);
-    } else if (kind == 4) {   // the SMP Heart: a column of five cores with a heart on it
-        add_box(r, x + 0.02f, y - 0.14f, x + 0.98f, y + 0.42f, 0.0f, 0.16f, open ? 2 : 12);
-        for (u32 i = 0; i < 5; i++) {
-            float z = 0.16f + 0.3f * (float)i;
-            add_box(r, x + 0.24f, y - 0.02f, x + 0.76f, y + 0.3f, z, z + 0.06f, open ? 10 : 12);
-            add_box(r, x + 0.14f, y - 0.08f, x + 0.86f, y + 0.36f, z + 0.06f, z + 0.3f, body);
-        }
-        add_box(r, x + 0.08f, y - 0.12f, x + 0.92f, y + 0.4f, 1.66f, 1.74f, trim);
-        static const float heart[5][3] = { { 0.0f, 0.07f, 0.0f }, { 0.0f, 0.14f, 0.09f }, { 0.0f, 0.21f, 0.18f }, { 0.0f, 0.25f, 0.27f }, { 0.13f, 0.1f, 0.36f } };
-        for (u32 i = 0; i < 5; i++) {       // rows of it, the top one in two halves
-            for (u32 k = 0; k < (i == 4 ? 2u : 1u); k++) {
-                float m = x + 0.5f + (k ? 1.4f * heart[i][0] : -1.4f * heart[i][0]), z = 1.78f + 1.2f * heart[i][2];
-                add_box(r, m - 1.4f * heart[i][1], y + 0.05f, m + 1.4f * heart[i][1], y + 0.25f, z, z + 0.108f, open ? 14 : 12);
-            }
-        }
     } else {                  // the garden gate
         for (u32 i = 0; i < 2; i++) {
             float a = i ? x + 0.94f : x - 0.22f;
@@ -625,6 +949,33 @@ void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, c
         add_box(r, x + 0.36f, y + 0.24f, x + 0.64f, y + 0.28f, 1.56f, 1.72f, lit);
     }
 }
+
+// D319: the SMP Heart in the square: the portal of its hall, dark while it is closed. It sinks when it would hide her.
+void art_heart(const Village& v, float x, float y, bool open, bool won, u32 tick) {
+    IsoRoom& r = v.r;
+    const bool town = v.era == 4;
+    float cx = x + 0.5f, z = -1.9f * (1.0f - stands(v, x - 0.4f, y - 0.1f, x + 1.4f, y + 0.25f, 1.85f, 1.85f));
+    u8 stone = town ? 18 : open ? 4 : 3, dark = town ? 17 : 12;
+    add_box(r, x - 0.5f, y - 0.14f, x + 1.5f, y + 0.42f, 0.0f, 0.1f, open ? 2 : dark);
+    for (u32 i = 0; i < 2; i++) {
+        float a = i ? cx + 0.68f : cx - 0.9f;
+        add_box(r, a, y - 0.06f, a + 0.22f, y + 0.28f, 0.1f + z, 1.58f + z, stone);
+        add_box(r, a + 0.05f, y + 0.28f, a + 0.17f, y + 0.31f, 1.2f + z, 1.36f + z, !open ? 12 : won ? 6 : town ? 23 : 7);
+    }
+    add_box(r, cx - 0.98f, y - 0.1f, cx + 0.98f, y + 0.32f, 1.58f + z, 1.76f + z, stone);
+    add_box(r, cx - 0.68f, y, cx + 0.68f, y + 0.08f, 0.1f + z, 1.58f + z, dark);
+    float cz = 0.86f + z;
+    if (open && town) {
+        portal_disc(r, cx, y + 0.1f, cz, 0.62f, 22, 22, 22);
+        hall_light_at(r.s, cx, y + 0.95f, 0.9f, 0.16f, 0.48f, 1.0f, 3.2f * unit(1.0f + z));
+    } else if (open) portal_disc(r, cx, y + 0.1f, cz, 0.62f, v.era == 1 ? 8 : k_blue[v.era - 1], 10, 13, tick / 6u);
+    else portal_disc(r, cx, y + 0.1f, cz, 0.62f, 3, 12, 3);
+    r.s->portal[0] = cx;
+    r.s->portal[1] = cz;
+    r.s->who[0][3] = 0.62f;
+}
+
+#include "town_fine.h"
 
 // A resident is a Nybble: always a pair, and it hops while it walks.
 void art_nybble(IsoRoom& r, float x, float y, u8 pal, u32 step) {
@@ -642,14 +993,15 @@ void art_nybble(IsoRoom& r, float x, float y, u8 pal, u32 step) {
 // The cat of the splash and the flat rooms: black, white paws, her hair and scarf in her own
 // colour. She looks where she walks. Everything is posed here from her place and the tick, so
 // p and q are the same. A point is (f, s, z): ahead of her, to her side, and up, in cells.
-struct Cat { IsoRoom& r; float x, y, z, fx, fy; };
+enum Skin : u8 { PLAIN = 0, SCALES = 2, HAIR = 3, FIN = 4 };     // D322: what a part is covered with, in FS_lit's vUv.y
+struct Cat { IsoRoom& r; float x, y, z, fx, fy; Skin skin = PLAIN; };
 
 // One level of a part: its middle, its half sizes, and how much of the corners is cut off.
 struct Ring { float f, s, z, hf, hs, c; };
 
 // A face, counted round as its outside shows it; left out when the camera sees its back. The
 // shade follows the way it points, as the boxes have it: top 235, left 195, right 150.
-void cat_face(Cat& k, const float a[4][3], u8 pal) {
+bool cat_face(Cat& k, const float a[4][3], u8 pal) {
     float c[4][3], u[3], v[3];
     for (u32 i = 0; i < 4; i++) {
         c[i][0] = k.x + a[i][0] * k.fx - a[i][1] * k.fy;
@@ -658,17 +1010,123 @@ void cat_face(Cat& k, const float a[4][3], u8 pal) {
     }
     for (u32 i = 0; i < 3; i++) { u[i] = c[2][i] - c[0][i]; v[i] = c[3][i] - c[1][i]; }
     float nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0];
-    if (nx + ny + 0.8944f * nz <= 0.0000001f) return;     // the camera of rv_build_vp
+    if (nx + ny + 0.8944f * nz <= 0.0000001f) return false;     // the camera of rv_build_vp
     float xx = nx * nx, yy = ny * ny, zz = nz * nz;
     float sh = (xx * (nx > 0.0f ? 150.0f : 100.0f) + yy * (ny > 0.0f ? 195.0f : 115.0f) +
                 zz * (nz > 0.0f ? 235.0f : 90.0f)) / (xx + yy + zz);
-    add_face(k.r, c, pal, (u8)sh);
+    return add_face(k.r, c, pal, (u8)sh);
+}
+
+// D320: the way a level's side points, for FS_lit's round shading.
+P3 cat_normal(const Cat& k, const Ring& e, const Ring& other, const float* o, float rise) {
+    float hf = e.hf > 0.0f ? e.hf : other.hf, hs = e.hs > 0.0f ? e.hs : other.hs, a = o[0] / (hf * hf), b = o[1] / (hs * hs);
+    float m = (a < 0 ? -a : a) > (b < 0 ? -b : b) ? (a < 0 ? -a : a) : (b < 0 ? -b : b);
+    if (m <= 0.0f) return { 0.0f, 0.0f, 1.0f };
+    a /= m; b /= m;
+    return { a * k.fx - b * k.fy, a * k.fy + b * k.fx, rise };
+}
+
+// D320: a point of a level's outline: the way t (0 to 8, its corners) goes, most of it bent to an ellipse.
+void round_point(const Ring& e, float t, float* o) {
+    float a = e.hf - e.c, b = e.hs - e.c;
+    const float c[8][2] = { { e.hf, -b }, { e.hf, b }, { a, e.hs }, { -a, e.hs }, { -e.hf, b }, { -e.hf, -b }, { -a, -e.hs }, { a, -e.hs } };
+    u32 i = (u32)t & 7u, m = (i + 1) & 7u;
+    float q = t - (float)(u32)t;
+    o[0] = mix1(c[i][0], c[m][0], q);
+    o[1] = mix1(c[i][1], c[m][1], q);
+    if (e.hf <= 0.0f || e.hs <= 0.0f) return;
+    float n = root(o[0] * o[0] / (e.hf * e.hf) + o[1] * o[1] / (e.hs * e.hs)), w = n > 1.0f ? mix1(1.0f, 1.04f / n, 0.85f) : 1.0f;
+    o[0] *= w;
+    o[1] *= w;
+}
+
+// D320: cat_part for the detailed village: twice the sides and twice the levels, on a curve through them.
+void round_part(Cat& k, const Ring* g, u32 n, u8 pal, u32 sides) {
+    auto level = [&](u32 h) {                       // h counts half levels
+        u32 j = h / 2;
+        if (!(h & 1u)) return g[j];
+        const Ring& b = g[j], & c = g[j + 1], & a = g[j ? j - 1 : 0], & d = g[j + 2 < n ? j + 2 : n - 1];
+        auto mid = [](float p, float q, float s, float u) {
+            float v = (9.0f * (q + s) - p - u) / 16.0f, lo = q < s ? q : s, hi = q < s ? s : q;
+            return v < lo ? lo : v > hi ? hi : v;
+        };
+        return Ring{ mid(a.f, b.f, c.f, d.f), mid(a.s, b.s, c.s, d.s), (b.z + c.z) / 2.0f, mid(a.hf, b.hf, c.hf, d.hf), mid(a.hs, b.hs, c.hs, d.hs), (b.c + c.c) / 2.0f };
+    };
+    const u32 top = 2 * (n - 1);
+    auto rise = [&](u32 h) {
+        const Ring a = level(h ? h - 1 : 0), b = level(h < top ? h + 1 : top);
+        float dz = b.z - a.z, w = dz > 0.001f ? (a.hf + a.hs - b.hf - b.hs) / 2.0f / dz : 0.0f;
+        return w > 3.0f ? 3.0f : w < -3.0f ? -3.0f : w;
+    };
+    // D322: where on the part a point is, for its scales or hair: how many of them round it, how many along it, and
+    // how many go round in all. It travels in `q`, which a room never moves to.
+    float along[2 * 8] = {}, wide = 0.0f;
+    for (u32 h = 1; h <= top; h++) {
+        const Ring a = level(h - 1), b = level(h);
+        float df = b.f - a.f, ds = b.s - a.s, dz = b.z - a.z;
+        along[h] = along[h - 1] + root(df * df + ds * ds + dz * dz);
+    }
+    for (u32 j = 0; j < n; j++) if (g[j].hf + g[j].hs > wide) wide = g[j].hf + g[j].hs;
+    const float size = k.skin == SCALES ? 0.082f : 0.034f, round_ = (float)(u32)(3.1416f * wide / size + 1.0f);
+    // Hair ends in points: every other one of its lowest corners hangs down.
+    auto hang = [&](float t, const float* o) {
+        u32 i = (u32)(4.0f * t + 0.5f) & 31u;
+        return k.skin != HAIR || !(i & 1u) ? 0.0f : (o[0] > 0.5f * g[0].hf ? 0.01f : 0.05f) + (o[0] > 0.5f * g[0].hf ? 0.005f : 0.012f) * (float)(i * 7u % 5u);
+    };
+    u32 lev = 0;
+    auto face = [&](const Ring& a, const Ring& b, float ra, float rb, float t0, float t1) {
+        float o[4][2];
+        round_point(a, t0, o[0]); round_point(a, t1, o[1]); round_point(b, t1, o[2]); round_point(b, t0, o[3]);
+        float c[4][3];
+        for (u32 i = 0; i < 4; i++) { const Ring& e = i < 2 ? a : b; c[i][0] = e.f + o[i][0]; c[i][1] = e.s + o[i][1]; c[i][2] = e.z; }
+        if (lev == 0) { c[0][2] -= hang(t0, o[0]); c[1][2] -= hang(t1, o[1]); }
+        if (!cat_face(k, c, pal)) return;
+        IsoVert* w = &k.r.s->v[k.r.s->nv - 4];
+        for (u32 i = 0; i < 4; i++) {
+            const Ring& e = i < 2 ? a : b, & u = i < 2 ? b : a;
+            pack_normal(cat_normal(k, e, u, e.hf > 0.0f ? o[i] : o[3 - i], i < 2 ? ra : rb), &w[i].c[2]);
+            if (k.skin == PLAIN) continue;
+            w[i].uv[1] = (float)k.skin;
+            w[i].q[0] = (i == 0 || i == 3 ? t0 : t1) / 8.0f * round_;
+            w[i].q[1] = along[lev + (i < 2 ? 0 : 1)] / size;
+            w[i].q[2] = round_;
+        }
+    };
+    for (u32 h = 0; h < top; h++) {
+        const Ring a = level(h), b = level(h + 1);
+        float ra = rise(h), rb = rise(h + 1);
+        lev = h;
+        const u32 fine_ = k.skin == HAIR ? 4 : 2;
+        for (u32 i = 0; i < 8 * fine_; i++) {
+            u32 side = i / fine_;
+            if (!(sides >> side & 1u) || ((side & 1u) && a.c == 0.0f && b.c == 0.0f)) continue;
+            face(a, b, ra, rb, (float)i / (float)fine_, (float)(i + 1) / (float)fine_);
+        }
+    }
+    const Ring& e = g[n - 1];
+    if (e.hf == 0.0f) return;
+    for (u32 i = 0; i < 16; i += 2) {
+        float o[3][2], c[4][3] = { { e.f, e.s, e.z } };
+        for (u32 q = 0; q < 3; q++) { round_point(e, 0.5f * (float)((i + q) & 15u), o[q]); c[q + 1][0] = e.f + o[q][0]; c[q + 1][1] = e.s + o[q][1]; c[q + 1][2] = e.z; }
+        cat_face(k, c, pal);
+    }
+}
+
+// D320: a round patch, for eyes.
+void cat_disc(Cat& k, float f, float s, float z, float rs, float rz, u8 pal) {
+    for (u32 i = 0; i < 12; i += 2) {
+        auto at = [&](u32 j, float* c) { c[0] = f; c[1] = s + rs * cosine((float)j / 12.0f); c[2] = z + rz * sine((float)j / 12.0f); };
+        float c[4][3] = { { f, s, z } };
+        at(i, c[1]); at(i + 1, c[2]); at(i + 2, c[3]);
+        cat_face(k, c, pal);
+    }
 }
 
 // The skin between levels, side by side: bit i of `sides` is side i, 0 the front, then round
 // by her +s side; 4 is the back. The last level gets a lid when it has a size.
 void cat_part(Cat& k, const Ring* g, u32 n, u8 pal, u32 sides = 0xFF) {
-    float p[2][8][3];
+    if (k.r.s->fine && g[0].hs < 5.0f * g[0].hf + 0.001f && g[0].hf < 5.0f * g[0].hs + 0.001f) { round_part(k, g, n, pal, sides); return; }
+    float p[2][8][3], was[8][2] = {};
     for (u32 j = 0; j < n; j++) {
         const Ring& e = g[j];
         float a = e.hf - e.c, b = e.hs - e.c;
@@ -681,8 +1139,18 @@ void cat_part(Cat& k, const Ring* g, u32 n, u8 pal, u32 sides = 0xFF) {
             if (!(sides >> i & 1u) || ((i & 1u) && e.c == 0.0f && g[j - 1].c == 0.0f)) continue;
             const float c[4][3] = { { l[i][0], l[i][1], l[i][2] }, { l[m][0], l[m][1], l[m][2] },
                                     { q[m][0], q[m][1], q[m][2] }, { q[i][0], q[i][1], q[i][2] } };
-            cat_face(k, c, pal);
+            if (!cat_face(k, c, pal)) continue;
+            const Ring& d = g[j - 1];
+            float dz = e.z - d.z, wide = (d.hf + d.hs - e.hf - e.hs) / 2.0f, rise = dz > 0.001f ? wide / dz : 0.0f;
+            rise = rise > 2.0f ? 2.0f : rise < -2.0f ? -2.0f : rise;
+            const float (*od)[2] = e.hf > 0.0f ? o : was, (*oe)[2] = e.hf > 0.0f ? o : was;
+            IsoVert* w = &k.r.s->v[k.r.s->nv - 4];
+            pack_normal(cat_normal(k, d, e, d.hf > 0.0f ? was[i] : od[i], rise), &w[0].c[2]);
+            pack_normal(cat_normal(k, d, e, d.hf > 0.0f ? was[m] : od[m], rise), &w[1].c[2]);
+            pack_normal(cat_normal(k, e, d, oe[m], rise), &w[2].c[2]);
+            pack_normal(cat_normal(k, e, d, oe[i], rise), &w[3].c[2]);
         }
+        std::memcpy(was, o, sizeof was);
         if (j + 1 < n || e.hf == 0.0f) continue;
         for (u32 i = e.c == 0.0f ? 3 : 1; i < 7; i += 2) {
             u32 m = e.c == 0.0f ? 1 : i;                  // without cut corners one lid is enough
@@ -697,7 +1165,9 @@ void cat_part(Cat& k, const Ring* g, u32 n, u8 pal, u32 sides = 0xFF) {
 
 // A flat patch on her front, at f: from s0 to s1, its lower and upper edge at both ends.
 void cat_patch(Cat& k, float f, float s0, float s1, float lo0, float lo1, float hi0, float hi1, u8 pal) {
-    const float c[4][3] = { { f, s0, lo0 }, { f, s1, lo1 }, { f, s1, hi1 }, { f, s0, hi0 } };
+    float f0 = f, f1 = f;
+    if (k.r.s->fine) { f0 -= 1.5f * s0 * s0; f1 -= 1.5f * s1 * s1; }      // D320: a round head bends away
+    const float c[4][3] = { { f0, s0, lo0 }, { f1, s1, lo1 }, { f1, s1, hi1 }, { f0, s0, hi0 } };
     cat_face(k, c, pal);
 }
 
@@ -764,14 +1234,27 @@ void add_cat(IsoRoom& r, float cx, float cy, float z, u32 dir, const CatLook& lo
                            { 0.03f, 0.0f, 1.08f + up, 0.18f, 0.235f, 0.05f }, { 0.01f, 0.0f, 1.17f + up, 0.15f, 0.19f, 0.06f },
                            { 0.0f, 0.0f, 1.2f + up, 0.0f, 0.0f, 0.0f } };
     cat_part(k, head, 3, body, 0xC7);                     // the hair hides the rest
-    // A bob: down to her chin behind her cheeks, and a fringe swept to one side above her eyes.
-    const Ring bob[3] = { { -0.12f, 0.0f, 0.8f + up, 0.13f, 0.225f, 0.07f }, { -0.09f, 0.0f, 0.9f + up, 0.17f, 0.265f, 0.08f },
+    // Long hair down her back, as in her pictures, and a fringe above her eyes.
+    const Ring locks[5] = { { -0.17f, 0.0f, 0.46f + up, 0.03f, 0.1f, 0.0f }, { -0.18f, 0.0f, 0.62f + up, 0.07f, 0.19f, 0.03f },
+                          { -0.13f, 0.0f, 0.8f + up, 0.13f, 0.235f, 0.07f }, { -0.09f, 0.0f, 0.9f + up, 0.17f, 0.265f, 0.08f },
                           { -0.05f, 0.0f, 1.1f + up, 0.18f, 0.25f, 0.08f } };
-    cat_part(k, bob, 3, look.hair);
-    const Ring crown[3] = { { -0.02f, 0.0f, 1.09f + up, 0.24f, 0.265f, 0.08f }, { -0.01f, 0.0f, 1.19f + up, 0.18f, 0.21f, 0.07f },
-                            { -0.03f, 0.0f, 1.26f + up, 0.09f, 0.11f, 0.04f } };
-    cat_part(k, crown, 3, look.hair);
-    cat_patch(k, 0.226f, -0.18f, 0.1f, 1.02f + up, 1.1f + up, 1.1f + up, 1.1f + up, look.hair);
+    if (r.s->fine) k.skin = HAIR;
+    cat_part(k, locks, 5, look.hair);
+    const Ring crown[4] = { { -0.02f, 0.0f, 1.09f + up, 0.24f, 0.265f, 0.08f }, { -0.01f, 0.0f, 1.19f + up, 0.18f, 0.21f, 0.07f },
+                            { -0.03f, 0.0f, 1.26f + up, 0.09f, 0.11f, 0.04f }, { -0.03f, 0.0f, 1.275f + up, 0.0f, 0.0f, 0.0f } };
+    cat_part(k, crown, r.s->fine ? 4 : 3, look.hair);
+    if (r.s->fine) {                                      // D322: loose locks beside her face and down her back
+        for (u32 i = 0; i < 2; i++) {
+            float m = i ? 1.0f : -1.0f;
+            const Ring side[4] = { { 0.13f, m * 0.2f, 0.72f + up, 0.0f, 0.0f, 0.0f }, { 0.12f, m * 0.235f, 0.84f + up, 0.03f, 0.028f, 0.0f },
+                                   { 0.1f, m * 0.235f, 0.98f + up, 0.05f, 0.04f, 0.0f }, { 0.06f, m * 0.21f, 1.12f + up, 0.06f, 0.05f, 0.0f } };
+            cat_part(k, side, 4, look.hair);
+            const Ring back[3] = { { -0.24f, m * (0.17f + 0.01f * sway), 0.44f + 0.05f * m + up, 0.0f, 0.0f, 0.0f }, { -0.23f, m * 0.155f, 0.6f + up, 0.03f, 0.045f, 0.0f },
+                                   { -0.12f, m * 0.1f, 0.84f + up, 0.05f, 0.06f, 0.0f } };
+            cat_part(k, back, 3, look.hair);
+        }
+    } else cat_patch(k, 0.226f, -0.18f, 0.1f, 1.02f + up, 1.1f + up, 1.1f + up, 1.1f + up, look.hair);
+    k.skin = PLAIN;
     bool shut = tick % 170u < 6u && tick >= 170u;
     for (u32 i = 0; i < 2; i++) {
         float m = i ? 1.0f : -1.0f, lo = 0.93f + up, hi = (shut ? 0.95f : 1.04f) + up;
@@ -784,6 +1267,90 @@ void add_cat(IsoRoom& r, float cx, float cy, float z, u32 dir, const CatLook& lo
     sc->draw[sc->ndraw].count = sc->ni - ib;
     sc->draw[sc->ndraw].w = 0.0f;
     sc->ndraw++;
+}
+
+// D313: Frederick, as in his pictures: a round head with glasses, a cardigan, and a floppy held up. He faces the
+// player; his box stands beside him. All of him is in the hub's own draw.
+void add_fred(IsoRoom& r, float x, float y, u32 tick, u32 era) {
+    const u8 COAT = era == 4 ? 27 : k_blue[era - 1];
+    constexpr u8 SKIN = 30, WHITE = 13, DARK = 12;
+    Cat k = { r, x + 0.5f, y + 0.5f, 0.02f, 0.7071f, 0.7071f };
+    float up = 0.012f * cat_wave((float)(tick % 120u) / 60.0f);
+    const Ring tail[3] = { { -0.12f, 0.0f, 0.24f, 0.05f, 0.06f, 0.0f }, { -0.3f, 0.0f, 0.3f, 0.04f, 0.05f, 0.0f }, { -0.42f, 0.0f, 0.52f, 0.03f, 0.2f, 0.0f } };
+    const Skin scales = r.s->fine ? SCALES : PLAIN, rays = r.s->fine ? FIN : PLAIN;     // D322
+    k.skin = rays;
+    cat_part(k, tail, 3, SKIN);
+    for (u32 i = 0; i < 2; i++) {
+        float m = i ? 1.0f : -1.0f;
+        k.skin = scales;
+        const Ring foot[2] = { { 0.06f, m * 0.12f, 0.0f, 0.13f, 0.1f, 0.0f }, { 0.0f, m * 0.1f, 0.07f, 0.05f, 0.05f, 0.0f } };
+        cat_part(k, foot, 2, SKIN);
+        const Ring leg[2] = { { 0.0f, m * 0.1f, 0.06f, 0.05f, 0.05f, 0.0f }, { 0.0f, m * 0.1f, 0.2f, 0.05f, 0.05f, 0.0f } };
+        cat_part(k, leg, 2, SKIN);
+        const Ring ear[2] = { { -0.02f, m * 0.27f, 0.84f + up, 0.02f, 0.03f, 0.0f }, { -0.05f, m * 0.4f, 0.98f + up, 0.02f, 0.05f, 0.0f } };
+        k.skin = rays;
+        cat_part(k, ear, 2, SKIN);
+    }
+    k.skin = PLAIN;
+    const Ring body[4] = { { 0.0f, 0.0f, 0.18f, 0.17f, 0.22f, 0.06f }, { 0.0f, 0.0f, 0.34f, 0.19f, 0.24f, 0.07f },
+                           { 0.0f, 0.0f, 0.52f + up, 0.15f, 0.19f, 0.05f }, { 0.0f, 0.0f, 0.62f + up, 0.1f, 0.12f, 0.03f } };
+    cat_part(k, body, 4, COAT);
+    cat_patch(k, 0.195f, -0.08f, 0.08f, 0.19f, 0.19f, 0.52f + up, 0.52f + up, WHITE);
+    const Ring low[3] = { { 0.02f, -0.26f, 0.3f, 0.04f, 0.04f, 0.0f }, { 0.0f, -0.24f, 0.42f, 0.05f, 0.05f, 0.0f }, { 0.0f, -0.16f, 0.56f + up, 0.05f, 0.05f, 0.0f } };
+    cat_part(k, low, 3, COAT);
+    const Ring high[3] = { { 0.02f, 0.18f, 0.48f + up, 0.05f, 0.05f, 0.0f }, { 0.04f, 0.32f, 0.56f + up, 0.05f, 0.05f, 0.0f }, { 0.08f, 0.38f, 0.76f + up, 0.045f, 0.045f, 0.0f } };
+    cat_part(k, high, 3, COAT);
+    const Ring fin[2] = { { 0.08f, 0.38f, 0.75f + up, 0.05f, 0.05f, 0.0f }, { 0.08f, 0.38f, 0.86f + up, 0.05f, 0.07f, 0.0f } };
+    k.skin = rays;
+    cat_part(k, fin, 2, SKIN);
+    k.skin = PLAIN;
+    const Ring floppy[2] = { { 0.09f, 0.39f, 0.84f + up, 0.015f, 0.1f, 0.0f }, { 0.09f, 0.39f, 1.04f + up, 0.015f, 0.1f, 0.0f } };
+    cat_part(k, floppy, 2, 14);
+    cat_patch(k, 0.12f, 0.34f, 0.44f, 0.96f + up, 0.96f + up, 1.04f + up, 1.04f + up, WHITE);
+    const Ring head[5] = { { 0.02f, 0.0f, 0.58f + up, 0.14f, 0.16f, 0.06f }, { 0.02f, 0.0f, 0.68f + up, 0.23f, 0.28f, 0.1f },
+                           { 0.02f, 0.0f, 0.95f + up, 0.23f, 0.28f, 0.1f }, { 0.01f, 0.0f, 1.08f + up, 0.16f, 0.2f, 0.07f },
+                           { 0.0f, 0.0f, 1.12f + up, 0.08f, 0.1f, 0.03f } };
+    k.skin = scales;
+    cat_part(k, head, 5, SKIN);
+    k.skin = rays;
+    const Ring crest[3] = { { 0.0f, 0.0f, 1.08f + up, 0.12f, 0.07f, 0.0f }, { -0.03f, 0.0f, 1.22f + up, 0.12f, 0.04f, 0.0f }, { -0.1f, 0.0f, 1.33f + up, 0.03f, 0.02f, 0.0f } };
+    cat_part(k, crest, 3, SKIN);
+    k.skin = PLAIN;
+    for (u32 i = 0; i < 2; i++) {
+        float m = i ? 0.105f : -0.105f;
+        if (r.s->fine) {
+            cat_disc(k, 0.256f, m, 0.905f + up, 0.1f, 0.1f, DARK);
+            cat_disc(k, 0.268f, m, 0.905f + up, 0.08f, 0.08f, WHITE);
+            cat_disc(k, 0.28f, m, 0.9f + up, 0.034f, 0.042f, DARK);
+            cat_disc(k, 0.288f, m + 0.012f, 0.918f + up, 0.012f, 0.012f, WHITE);
+            continue;
+        }
+        cat_patch(k, 0.256f, m - 0.1f, m + 0.1f, 0.81f + up, 0.81f + up, 1.0f + up, 1.0f + up, DARK);
+        cat_patch(k, 0.268f, m - 0.075f, m + 0.075f, 0.83f + up, 0.83f + up, 0.98f + up, 0.98f + up, WHITE);
+        cat_patch(k, 0.28f, m - 0.025f, m + 0.03f, 0.86f + up, 0.86f + up, 0.93f + up, 0.93f + up, DARK);
+    }
+    cat_patch(k, 0.256f, -0.15f, 0.0f, 0.73f + up, 0.69f + up, 0.765f + up, 0.745f + up, WHITE);
+    cat_patch(k, 0.256f, 0.0f, 0.15f, 0.69f + up, 0.73f + up, 0.745f + up, 0.765f + up, WHITE);
+}
+
+// His dock, on the water before him: boards, an empty chair, his box of disks.
+void art_dock(IsoRoom& r, float x, float y, u32 era) {
+    const u8 WOOD = k_wood[era - 1];
+    constexpr u8 DARK = 12, WHITE = 13;
+    for (u32 i = 0; i < 9; i++) {
+        float b = y + 0.24f * (float)i;
+        add_box(r, x - 0.95f, b, x + 1.95f, b + 0.2f, -0.08f, 0.04f, WOOD);
+    }
+    for (u32 i = 0; i < 2; i++) {
+        float p = i ? x + 1.95f : x - 1.05f;
+        add_box(r, p, y + 1.95f, p + 0.14f, y + 2.09f, -0.3f, 0.45f, DARK);
+    }
+    float cx = x + 1.0f, cy = y + 0.7f;                   // the chair looks out over the water
+    add_box(r, cx, cy, cx + 0.5f, cy + 0.5f, 0.26f, 0.32f, WHITE);
+    add_box(r, cx, cy - 0.06f, cx + 0.5f, cy, 0.26f, 0.8f, WHITE);
+    for (u32 i = 0; i < 4; i++) add_box(r, cx + (i & 1u ? 0.42f : 0.0f), cy + (i & 2u ? 0.42f : 0.0f), cx + (i & 1u ? 0.5f : 0.08f), cy + (i & 2u ? 0.5f : 0.08f), 0.04f, 0.26f, WHITE);
+    add_box(r, x - 0.75f, y + 0.15f, x - 0.15f, y + 0.6f, 0.04f, 0.34f, WHITE);
+    for (u32 i = 0; i < 4; i++) add_box(r, x - 0.7f + 0.13f * (float)i, y + 0.22f, x - 0.64f + 0.13f * (float)i, y + 0.52f, 0.34f, 0.46f, i & 1u ? 14 : DARK);
 }
 
 // How high she stands: on the goal's plate, on a pad and on a pedestal, going up at their edge.
@@ -818,13 +1385,16 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     s->nv = 0;
     s->ni = 0;
     s->ndraw = 0;
+    mood_off(s);
     if (!iso_place(w_, h_, s)) return false;
-    IsoRoom r = { w, s, false };
-    const IsoEra* e = era == 5 ? k_heart : era >= 1 && era <= 4 ? &k_eras[era - 1] : 0;   // D291, D295
-    if (e) art_walls(r, w_, h_, *e, era == 4);
+    IsoRoom r = { w, s, false, false, 0, {} };
+    const IsoEra* e = era == 5 ? &k_heart : era >= 1 && era <= 4 ? &k_eras[era - 1] : 0;   // D291, D295
+    const bool heart = era == 5;
+    if (heart) hall(r, w_, h_, tick);
+    else if (e) art_walls(r, w_, h_, *e, era == 4);
     else add_ground(r, w_, h_);
     // 3. goal (pad[0], K_GOAL): block 6/8, 0 to 0.08.
-    if (w.pad[0].kind == K_GOAL) {
+    if (w.pad[0].kind == K_GOAL && !heart) {
         if (e) art_goal(r, (float)w.pad[0].x + 0.5f, (float)w.pad[0].y + 0.5f);
         else add_block(r, (float)w.pad[0].x + 0.5f, (float)w.pad[0].y + 0.5f, 6,
                   0.0f, 0.08f, 6);
@@ -833,7 +1403,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     for (u32 g = 0; g < MAX_GATES; g++) {
         if (w.gate[g].kind == G_MUTEX && w.pad[2 + g].kind == K_PEDESTAL) lock_no[g] = ++locks;
     }
-    bool numbers = e == k_heart && locks > 1;
+    bool numbers = e == &k_heart && locks > 1;
     // 4. gates with pos != 0: block 8/8, 0 to 0.7, or to 0.05 while
     // gate_open.
     for (u32 g = 0; g < MAX_GATES; g++) {
@@ -842,7 +1412,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         u32 gx = gr.pos & 0xFFFFu;
         u32 gy = gr.pos >> 16;
         float z1 = gate_open(w, g) ? 0.05f : 0.7f;
-        if (e) art_gate(r, gx, gy, gr.kind, gate_open(w, g), era_at(*e, gx, w_).cap);
+        if (e) art_gate(r, gx, gy, gr.kind, gate_open(w, g), e->cap);
         else add_block(r, (float)gx + 0.5f, (float)gy + 0.5f, 8, 0.0f, z1, gate_pal(gr.kind));
         if (numbers && lock_no[g]) art_number(r, (float)gx + 0.5f, (float)gy + 0.5f, 1.3f, 0.12f, lock_no[g]);
         // D281: over a join gate that asks for clones, one mark for each: green once it is there.
@@ -902,7 +1472,8 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     }
     // 8. wait lines, only with WF_LOCKS.
     if (w.head.flags & WF_LOCKS) draw_waits(r, gl);
-    if (e) art_floor(r, w_, h_, *e, era == 4);
+    if (heart) hall_floor(r, w_, h_);
+    else if (e) art_floor(r, w_, h_, *e, era == 4);
     // Draw 0 is the room itself, w 0.
     s->draw[0].first = 0;
     s->draw[0].count = s->ni;
@@ -916,11 +1487,13 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         glide_at(gl, 1 + c, w.clone[c].cur_x, w.clone[c].cur_y, &x, &y);
         u8 own = (u8)(26 + c % 5);
         const CatLook look = { 2, own, own, 13 };
+        if (heart) hall_who(s, x, y);
         u32 dir = gl && gl->on[1 + c] ? gl->dir[1 + c] : w.clone[c].pad1 & DIR_MASK;
         if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y), dir, look, tick);
         else add_actor(r, cat, x, y, 5, tick);
     }
     glide_at(gl, 0, w.player.cell_x, w.player.cell_y, &x, &y);
+    if (heart) hall_who(s, x, y);
     if (e && !cat) add_cat(r, x, y, cat_floor(w, x, y), gl && gl->on[0] ? gl->dir[0] : w.player.dir, k_kitty3d, tick);
     else add_actor(r, cat, x, y, 7, tick);
     return !r.full;
@@ -958,18 +1531,49 @@ bool iso_hub(const World& w, const HubState& h, const HubFields& f, const HubDef
     s->nv = 0;
     s->ni = 0;
     s->ndraw = 0;
+    mood_off(s);
     if (!iso_place(f.rw, f.rh, s)) return false;
-    IsoRoom r = { w, s, false };
+    float back = (float)g.kitty.timer / (float)TICKS_PER_CELL;
+    u32 kd = g.kitty.dir & 3u;
+    float kx = (float)g.kitty.x - dx[kd] * back, ky = (float)g.kitty.y - dy[kd] * back;
+    IsoRoom r = { w, s, false, false, 0, {} };
     const IsoEra* e = era >= 1 && era <= 4 ? &k_eras[era - 1] : 0;   // D291
-    if (e) art_hub_ground(r, f.rw, f.rh, *e, era == 4);
+    const bool village = e && hd.map_w, town = village && era == 4;
+    const Village v = { r, hd, town ? k_town : e ? *e : k_eras[0], e ? era : 1, kx + 0.5f, ky + 0.5f };
+    if (hd.map_w) {                    // the view goes with her, a little above the captions
+        s->scale = VILLAGE_SCALE;
+        s->ox = 8.0f - (v.kx + 0.7f) * VILLAGE_SCALE;
+        s->oy = 5.0f - (v.ky + 0.7f) * VILLAGE_SCALE;
+    }
+    r.deep = village;
+    if (town) {                        // D319: the Heart's light on the village
+        s->at[0] = s->ox; s->at[1] = s->oy; s->at[2] = s->scale; s->at[3] = 2.0f;
+        s->portal[2] = (float)(tick % 18000u) / 50.0f;
+        hall_who(s, kx, ky);
+        for (u32 y = 0; y < hd.map_h; y++)
+            for (u32 x = 0; x < hd.map_w; x++)
+                if (hd.map[y][x] == 'L' && r.nlamp < 24 && in_view(v, (float)x, (float)y)) { r.lamp[r.nlamp][0] = (float)x + 0.5f; r.lamp[r.nlamp++][1] = (float)y + 0.5f; }
+    }
+    const bool fine = town && s->fine;
+    if (fine) { s->at[3] = 3.0f; fine_village(v, tick); }
+    else if (village) art_village(v, tick);
     else add_ground(r, f.rw, f.rh);
     for (u32 i = 0; i < hd.place_count; i++) {
         bool open = i < g.count && g.ch[i].open;
         bool won = open && g.ch[i].won == g.ch[i].rooms;
         float x = (float)hd.place[i].x, y = (float)hd.place[i].y;
+        if (village && !in_view(v, x, y)) continue;
         if (open) add_block(r, x + 0.5f, y + 0.5f, 6, 0.0f, e ? 0.06f : 0.04f, won ? 6 : 13);   // the doormat
-        if (e) art_building(r, i, x, y, open, won, *e);
+        if (fine && i == 4) fine_heart(v, x, y, open, won);
+        else if (fine) fine_place(r, i, x, y, open, won, tick);
+        else if (village && i == 4) art_heart(v, x, y, open, won, tick);
+        else if (e) art_building(r, i, x, y, open, won, v.e);
         else add_building(r, i, x, y, open ? 4 : 12, !open ? 12 : won ? 6 : 13);
+    }
+    if (hd.fred_x && (!village || in_view(v, (float)hd.fred_x, (float)hd.fred_y))) {
+        float x = (float)hd.fred_x, y = (float)hd.fred_y;
+        if (e) { if (fine) fine_dock(r, x, y + 1.0f); else art_dock(r, x, y + 1.0f, era); add_fred(r, x, y, tick, era); }
+        else add_block(r, x + 0.5f, y + 0.5f, 4, 0.0f, 0.9f, 14);
     }
     // Residents: a step under way is drawn between its two cells.
     for (u32 i = 0; i < h.res_count; i++) {
@@ -980,17 +1584,15 @@ bool iso_hub(const World& w, const HubState& h, const HubFields& f, const HubDef
             float part = (float)q.timer / (float)TICKS_PER_CELL;
             for (u32 k = 0; k < 4; k++) if (d == 1u << k) { x += dx[k] * part; y += dy[k] * part; }
         }
-        if (e) art_nybble(r, x, y, q.mode == HUB_DWELL ? 7 : 11, q.mode == HUB_WALK ? q.timer : 0);
+        if (fine) { if (in_view(v, x, y)) fine_nybble(r, x, y, bridge_z(hd, x, y), q.mode == HUB_DWELL ? 7 : 11, q.mode == HUB_WALK ? q.timer : 0, tick + i * 37u); }
+        else if (e) art_nybble(r, x, y, q.mode == HUB_DWELL ? 7 : 11, q.mode == HUB_WALK ? q.timer : 0);
         else add_block(r, x, y, 3, 0.0f, 0.4f, q.mode == HUB_DWELL ? 13 : 11);
     }
     s->draw[0].first = 0;
     s->draw[0].count = s->ni;
     s->draw[0].w = 0.0f;
     s->ndraw = 1;
-    float back = (float)g.kitty.timer / (float)TICKS_PER_CELL;
-    u32 d = g.kitty.dir & 3u;
-    float kx = (float)g.kitty.x - dx[d] * back, ky = (float)g.kitty.y - dy[d] * back;
-    if (e && !cat) add_cat(r, kx, ky, 0.06f, 1u << d, k_kitty3d, tick);
+    if (e && !cat) add_cat(r, kx, ky, (town ? 0.03f : 0.06f) + (fine ? bridge_z(hd, kx + 0.5f, ky + 0.5f) : 0.0f), 1u << kd, k_kitty3d, tick);
     else add_actor(r, cat, kx, ky, 7, tick);
     return !r.full;
 }

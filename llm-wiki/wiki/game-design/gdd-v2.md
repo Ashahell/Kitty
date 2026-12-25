@@ -55,7 +55,7 @@ M0 feasibility spike on lavapipe → M1 deterministic core + greybox puzzles (Li
 | # | Decision |
 |---|---|
 | D1 | Ship the Linux build publicly as a secondary platform |
-| D2 | Fred Fish is not shown on-screen |
+| D2 | Fred Fish is not shown on-screen (changed 2026-12-25: [a fish-man is in the hub](../../raw/project/2026-12-25-fred-and-kathys-hair.md), called [Frederick](../../raw/project/2026-12-25-frederick.md)) |
 | D3 | Engine licence GPL-3.0-or-later (superseded 2026-12-20: the owner kept MIT; see [overview](../project/kitty-project-overview.md)) |
 | D4 | Reference AROS hardware: QEMU/KVM x86-64, 2 vCPU, for the baseline; the RTX 5070 Ti card lane for the enhanced tier |
 | D5 | Art and music owners must be named before M3 starts |

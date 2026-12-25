@@ -8,7 +8,8 @@ white fur; L3 adds lower lids, ear tufts, a shaped nose, cheek fur and more
 strands; L4 adds fine fur and hair fibres, radial irises and lit ears.
 
 The approved design is the L1 splash in tools/art/splash_l1.py (owner approval
-2026-12-21). This script redraws that same picture once, at any scale, as a
+2026-12-21; since 2026-12-25 with wider shoulders, and her long hair in every
+era, not a bob from L2 on). This script redraws that same picture once, at any scale, as a
 map of colour *roles* (background, body, hair, eye, contour, ...), then each
 look level turns the roles into pixels its own way:
 
@@ -117,15 +118,15 @@ def kathy_model(ox, oy, detail):
     for i, (x, y) in enumerate(curve):
         sh.append(("disc", ox + x, oy + y, 4.2 - 2.4 * i / (len(curve) - 1)))
     torso = path((-6, -86), [
-        ((-8, -80), (-13, -79), (-14, -74)),     # nape to shoulder
-        ((-15, -66), (-10, -60), (-10, -52)),    # back, arched in to the waist
+        ((-8, -80), (-17, -80), (-19, -74)),     # nape to shoulder
+        ((-19, -66), (-10, -60), (-10, -52)),    # back, arched in to the waist
         ((-10, -44), (-25, -40), (-27, -28)),    # out to a round hip
         ((-28, -18), (-22, -11), (-14, -10)),    # seat
         ((-4, -10), (8, -20), (10, -30)),
         ((11, -38), (6, -44), (6, -50)),         # belly up to the narrow waist
         ((6, -54), (10, -56), (13, -60)),        # under the bust
-        ((18, -64), (15, -72), (8, -74)),        # bust line
-        ((5, -76), (4, -80), (4, -86)),          # chest to throat
+        ((18, -64), (17, -71), (13, -74)),        # bust line
+        ((9, -78), (4, -80), (4, -86)),          # chest to throat
     ], n)
     thigh = path((-20, -31), [
         ((-6, -37), (20, -35), (34, -25)),       # top of the thigh to the knee
@@ -145,7 +146,7 @@ def kathy_model(ox, oy, detail):
     sh.append(("poly", P([(-6, -74), (4, -74), (4, -88), (-6, -88)])))           # neck
     # Arms with a shoulder, a slimmer upper arm, a narrow elbow, a forearm that
     # swells a little below it, and a slim wrist.
-    arm_l, _, _ = limb((-11, -72), (-21, -58), (-33, -32), (-39, -7),
+    arm_l, _, _ = limb((-16, -72), (-23, -58), (-33, -32), (-39, -7),
                        [8.0, 6.4, 5.2, 4.4, 5.0, 4.4, 3.4], None, n)
     sh.append(("poly", P(arm_l)))
     hx, hy = ox - 6, oy - 86
@@ -153,7 +154,7 @@ def kathy_model(ox, oy, detail):
     sh.append(("poly", HP(chaikin(HEAD, 1 if detail >= 2 else 0))))
     sh.append(("poly", HP(EAR_L)))
     sh.append(("poly", HP(EAR_R)))
-    upper, _, _ = limb((6, -72), (12, -64), (20, -54), (24, -45), [8.0, 6.6, 5.8, 5.0], None, n)
+    upper, _, _ = limb((11, -72), (15, -64), (20, -54), (24, -45), [8.0, 6.6, 5.8, 5.0], None, n)
     sh.append(("poly", P(upper)))
     fore, ea, eb = limb((24, -44), (20, -58), (14, -72), (9, -81), [5.0, 5.4, 4.6, 3.8, 3.2], None, n)
     contours = [
@@ -225,16 +226,6 @@ def draw_paws(R, ox, oy, detail):
             nx, ny = nx / m, ny / m
             tx, ty = (bx_ - ax) / m * 0.9, (by_ - ay) / m * 0.9
             R.polygon(B([(px - tx, py - ty), (px + nx * 1.6, py + ny * 1.6), (px + tx, py + ty)]), R_FUR)
-
-
-# Kathy's own hairdo from L2 on: a full, jaw-length bob with a side-swept
-# fringe, in head coordinates. BOB_BACK sits behind her head; BOB_FRONT is the
-# crown and the fringe sweeping to her left, ending in a lock past her cheek.
-BOB_BACK = [(-4, -38), (-14, -34), (-21, -26), (-25, -14), (-26, -2), (-30, 7), (-22, 6),
-            (-17, 9), (-12, 3), (-6, 0), (0, -10), (10, -38)]
-BOB_FRONT = [(-15, -26), (-11, -35), (-1, -41), (12, -42), (23, -37), (28, -28), (25, -23),
-             (19, -27), (11, -24), (2, -22), (-5, -21), (-10, -19), (-13, -14), (-15, -6),
-             (-14, 1), (-19, 7), (-20, -4), (-20, -16)]
 
 
 MENU = False  # --menu: the settings menu's background, Kathy at the right and no title
@@ -354,7 +345,7 @@ def draw_roles(k, detail=0):
                  (-28, 36), (-34, 46), (-24, 44), (-20, 54), (-16, 42), (-10, 48), (-10, 30),
                  (-4, 18), (1, 8), (-2, -6)]
     if detail:
-        back_hair = chaikin(BOB_BACK, {1: 0, 2: 1, 3: 2}[detail])
+        back_hair = chaikin(back_hair, {1: 0, 2: 1, 3: 1}[detail])
     R.polygon([(x - 1, y - 1) for x, y in HP(back_hair)], R_HAIR_RIM)
     R.polygon(HP(back_hair), R_HAIR)
 
@@ -445,7 +436,7 @@ def draw_roles(k, detail=0):
              (17, -22), (13, -29), (8, -21), (3, -28), (-2, -22), (-5, -29), (-11, -20),
              (-16, -18)]
     if detail:
-        crown = chaikin(BOB_FRONT, {1: 0, 2: 1, 3: 2}[detail])
+        crown = chaikin(crown, {1: 0, 2: 1, 3: 1}[detail])
     R.polygon([(x + 1, y + 1) for x, y in HP(crown)], R_HAIR_EDGE)
     R.polygon(HP(crown), R_HAIR)
     if not detail:
@@ -507,13 +498,14 @@ def add_detail(R, ox, oy, hx, hy, detail):
     R.overlay((R_BODY,), lambda d: d.line(Hd([(2, -30), (12, -31)]), fill=R_SHEEN, width=fine))
 
     # Hair: strands sweeping with the bob and its fringe, and a band of shine.
-    strands = [[(22, -36), (12, -31), (0, -27), (-10, -22)], [(14, -40), (4, -34), (-8, -27), (-14, -18)],
-               [(-12, -30), (-20, -20), (-23, -6), (-25, 4)], [(-14, -12), (-17, -2), (-18, 5)]]
-    shine = [[(-4, -38), (6, -40), (14, -39)]]
+    strands = [[(-12, -20), (-17, 0), (-21, 20), (-24, 40)], [(-10, -8), (-13, 12), (-16, 30), (-19, 48)],
+               [(-20, -4), (-25, 10), (-27, 28)], [(0, -39), (1, -33), (3, -28)], [(10, -40), (12, -34), (13, -29)],
+               [(-7, -34), (-6, -31), (-5, -28)]]
+    shine = [[(-4, -38), (6, -40), (14, -38)]]
     if detail >= 2:
-        strands += [[(26, -30), (18, -28), (8, -25)], [(6, -41), (-4, -35), (-12, -26)],
-                    [(-8, -34), (-17, -27), (-21, -14), (-21, -2)], [(-18, -22), (-24, -10), (-28, 5)]]
-        shine += [[(-16, -28), (-20, -20)], [(16, -37), (22, -34)]]
+        strands += [[(-15, -18), (-21, 0), (-24, 18), (-30, 33)], [(-6, 2), (-9, 16), (-12, 30), (-13, 42)],
+                    [(18, -36), (20, -32), (20, -28)], [(-3, -37), (-3, -30), (-2, -24)]]
+        shine += [[(-17, -14), (-21, -4)], [(17, -37), (22, -33)]]
     for st in strands:
         R.overlay((R_HAIR,), lambda d, st=st: d.line(Hd(st), fill=R_HAIR_STRAND, width=fine))
     for st in shine:

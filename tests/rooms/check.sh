@@ -135,6 +135,7 @@ check_neg "$HERE/../rooms-bad/bad_keys_mutex.room" "11: keys= only on a forkjoin
 check_neg "$HERE/../rooms-bad/bad_keys_pad.room" "11: keys= not beside pad="
 check_neg "$HERE/../rooms-bad/bad_fork_pad.room" "11: fork pad not on floor"
 check_neg "$HERE/../rooms-bad/bad_hint_long.room" "5: HINT is longer than 36 letters"
+check_neg "$HERE/../rooms-bad/bad_disk_on_wall.room" "14: DISK not on floor"
 check_neg "$HERE/../rooms-bad/bad_par_below_bound.room" "5: PAR 32 below goal-distance bound 40"
 
 # --- CC.self-load: every good room compiles, loads, and checksums -------------

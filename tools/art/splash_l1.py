@@ -111,11 +111,11 @@ def cat_shapes(ox, oy):
     # Torso with a feminine line: round hips, a narrow waist, a bust curve,
     # slim shoulders.
     sh.append(("poly", P([(-22, -22), (4, -30), (1, -46), (5, -56), (10, -63), (8, -70),
-                          (7, -76), (-12, -78), (-13, -66), (-10, -52), (-17, -38)])))
+                          (11, -75), (-16, -77), (-16, -66), (-10, -52), (-17, -38)])))
     # Neck.
     sh.append(("poly", P([(-6, -74), (4, -74), (4, -84), (-6, -84)])))
     # Straight left arm (viewer's left) propping her up, hand on the floor.
-    sh.append(("poly", P(thick((-14, -72), (-40, -6), 6))))
+    sh.append(("poly", P(thick((-17, -72), (-40, -6), 6))))
     # Head and tall ears.
     hx, hy = ox - 6, oy - 86
     HP = lambda pts: [(hx + x, hy + y) for x, y in pts]
@@ -123,7 +123,7 @@ def cat_shapes(ox, oy):
     sh.append(("poly", HP(EAR_L)))
     sh.append(("poly", HP(EAR_R)))
     # Right arm: upper arm out to the elbow above her knee, forearm up to her chin.
-    sh.append(("poly", P(thick((6, -72), (24, -44), 6))))
+    sh.append(("poly", P(thick((9, -72), (24, -44), 6))))
     return sh
 
 

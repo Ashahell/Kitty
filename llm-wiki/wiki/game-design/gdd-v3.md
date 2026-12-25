@@ -11,7 +11,7 @@ GDD v3 (`Docs/Development/kitty_core_awakening_design_v3.md`) is the current gam
 ## What changed from v2
 
 - **§3.2:** each chapter has a look level: Ch1 L1, Ch2 L2, Ch3 L3, Ch4 L4. Ch5 shows every earlier look at once, and the warm reboot resolves them all to L4.
-  - Built so far (M5a, 2026-12-25): four regions in the chapters' colours, all in L4; not yet a real composite.
+  - Built so far (M5a, 2026-12-25): four regions in the chapters' colours, all in L4; not yet a real composite. Replaced in M5l by a stone hall with a portal (D318).
   - "Until one leaves" at a Semaphore Gate means: until a cat with a place steps on the gate's exit pad (owner, 2026-12-25).
   - Of the finale (3.3) the last room, the warm reboot and the credits are built (M5b), and so are steps 1 to 3 and FORBID in the last room (M5c). The Contribs do not hold locks in the room yet. The scenes have music since M5d, and the swarm thins it. The splash has a theme since M5e. The premise (3.1) and the module per Core (3.2) are told in the game since M5g, with more backstory since M5h.
   - The player is Kathy, Kitty's ancestor, where this page and the GDD say Kitty, and C, not "the previous Kitty", wrote the old notes ([decision](../../raw/project/2026-12-25-c-wrote-the-old-notes.md)) (owner, 2026-12-25, [decision](../../raw/project/2026-12-25-player-is-kathy-and-long-game.md)).

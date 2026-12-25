@@ -130,14 +130,14 @@ static void art_checks() {
     check(r.err == PC_OK && r.colours_used == 23u, "t-palcheck: l3 art is inside ch3 with 23 colours");
 
     // l1 art against ch1 with slot 3 moved off the orange: the orange pixels
-    // are off-palette, the first at x=170 y=58, 1901 of them.
+    // are off-palette, the first at x=170 y=58, 1894 of them.
     LookPalette ch1o = ch1;
     ch1o.rgb[3][0] = 255; ch1o.rgb[3][1] = 136; ch1o.rgb[3][2] = 1;
     r = pal_check_splash(ch1o, 4, 1, l1.data(), l1.size());
     check(r.err == PC_OFF && r.x == 170u && r.y == 58u &&
           r.rgb[0] == 0xff && r.rgb[1] == 0x88 && r.rgb[2] == 0x00 &&
-          r.off_pixels == 1901u,
-          "t-palcheck: l1 art against ch1 with slot 3 changed is off at x=170 y=58 ff8800 x1901");
+          r.off_pixels == 1894u,
+          "t-palcheck: l1 art against ch1 with slot 3 changed is off at x=170 y=58 ff8800 x1894");
 
     // l1 art checked at level 2: the decoded level (1) is not the profile's.
     r = pal_check_splash(ch1, 4, 2, l1.data(), l1.size());

@@ -1,0 +1,15 @@
+; a row too few (D317)
+HUB hub_v0
+ROOM tests/hub/hub_v0.room
+MAP
+TTTTTTTTTTTT
+T..........T
+T..........T
+T..........T
+T..........T
+T..........T
+T..........T
+T..........T
+ENDMAP
+PLACE plaza 5,4
+NYBBLE n1 1,1 route=plaza:5

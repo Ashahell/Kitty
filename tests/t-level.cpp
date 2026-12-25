@@ -111,6 +111,20 @@ int main() {
               "a walled-off WIN has no goal-distance bound (known-bad)");
     }
 
+    // --- D314: the floppy is read, stays out of the RoomBin, and lies on floor -
+    {
+        static RoomSource src;
+        check(room_parse_file("tests/rooms/r11_forbid_long.room", &src) && src.disk && src.disk_x == 12 && src.disk_y == 4,
+              "D314: r11 has the floppy at 12,4");
+        RoomBin with, without;
+        room_compile(src, &with, 0);
+        src.disk = false; src.disk_x = src.disk_y = 0;
+        room_compile(src, &without, 0);
+        check(std::memcmp(&with, &without, sizeof with) == 0, "D314: the RoomBin does not know it");
+        check(room_parse_file("tests/rooms/r01_corridor.room", &src) && !src.disk, "D314: r01 has none");
+        check(!room_parse_file("tests/rooms-bad/bad_disk_on_wall.room", &src), "D314: not in a wall");
+    }
+
     // --- known-bad: the walled-off goal reports unsolvable -------------------
     {
         SolveResult r;
