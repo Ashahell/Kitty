@@ -1,23 +1,25 @@
 ; r55_finale — SMP Heart/Ch5: the last room (GDD v3 §3.3): number the locks, take them in order.
 ; Lock 1 lies where only a clone gets in. It opens the way to the join gate, which asks for
 ; both clones, so the one with the lock must go first and then walk on. Two places at the
-; semaphore for three threads: one of them must be given back. Lock 2 is Kitty's own.
-ROOM r55_finale 11 6 ch5
+; semaphore for three threads: one of them must be given back. Lock 2 is Kitty's own. Behind
+; its door runs a guard that is too fast to pass: the keyboard node stops it (D300, FORBID).
+ROOM r55_finale 13 6 ch5
 SEED 0x55
-PAR 292 6 2
+PAR 333 7 2
 HINT number your locks. go in order.
 GRID
-###########
-####.######
-####.######
-#.........#
-####.######
-###########
+#############
+####.#####.##
+####.#####.##
+#...........#
+####.#####.##
+#############
 ENDGRID
 SPAWN 1,3
+ENTITY p1 nybble patrol 10,1->10,4 speed=4 phase=0
 GATE s1 semaphore pos=3,3 n=2 leave=4,4
 GATE j1 forkjoin pos=4,2 pad=2,3
 GATE m1 mutex pos=5,3 pedestal=4,1
-GATE j2 forkjoin pos=6,3 n=2
+GATE j2 forkjoin pos=6,3 n=2 keys=9,3
 GATE m2 mutex pos=8,3 pedestal=7,3
-WIN exit pos=9,3
+WIN exit pos=11,3

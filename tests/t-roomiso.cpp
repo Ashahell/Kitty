@@ -499,11 +499,23 @@ static void test_sema_marks() {
     u32 gold[2] = {};
     for (u32 n = 0; n < 2; n++) {
         if (n) w.pad[6].kind = 0;        // lock 2's pedestal gone: one lock left, no numbers
+        w.tasks.frozen = 0;
         scene_init(s);
         iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 5);
         gold[n] = of_pal(s, 7);
     }
     check(rb.gate[4].kind == G_MUTEX && gold[0] == gold[1] + 6 * 12, "D297: two locks are numbered, one is not");
+    w.tasks.frozen = 1;
+    scene_init(s);
+    iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 5);
+    check(of_pal(s, 7) == gold[1] + 11 * 12, "D300: the keyboard's 11 keys light up while the world is frozen");
+
+    // D301: the swarm's room loads and fits the picture.
+    check(room_parse_file("data/story/swarm.room", &src), "D301: the swarm parses");
+    room_compile(src, &rb, 0);
+    lv_world_from_room(w, rb);
+    scene_init(s);
+    check(iso_room(w, rb.w, rb.h, 0, 0, &s, 0, 5), "D301: and draws");
 }
 
 // --- the artwork (D291) ------------------------------------------------------------

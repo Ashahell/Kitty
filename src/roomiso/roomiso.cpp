@@ -462,6 +462,19 @@ void art_number(IsoRoom& r, float cx, float cy, float z, float half, u32 n) {
     }
 }
 
+// D300: the keyboard node: a light case with three rows of dark keys, orange while it holds
+// the world still.
+void art_keys(IsoRoom& r, float cx, float cy, bool frozen) {
+    add_box(r, cx - 0.44f, cy - 0.32f, cx + 0.44f, cy + 0.32f, 0.0f, 0.05f, 13);
+    for (u32 row = 0; row < 3; row++) {
+        for (u32 i = 0; i < (row == 2 ? 1u : 5u); i++) {
+            float w = row == 2 ? 0.24f : 0.06f, x = row == 2 ? cx : cx + ((float)i - 2.0f) * 0.16f;
+            float y = cy + ((float)row - 1.0f) * 0.19f;
+            add_box(r, x - w, y - 0.07f, x + w, y + 0.07f, 0.05f, 0.07f, frozen ? 7 : 0);
+        }
+    }
+}
+
 // D293, D294: the plates to step on. An exit pad shows who has a place, as a pedestal shows who
 // has the lock; a Fork Pad has two halves.
 void art_plate(IsoRoom& r, float cx, float cy, bool fork, u8 inner) {
@@ -778,7 +791,7 @@ float cat_floor(const World& w, float x, float y) {
     float z = 0.02f;
     for (u32 i = 0; i < 10; i++) {
         const PadRec& p = w.pad[i];
-        float top = i == 0 && p.kind == K_GOAL ? 0.08f : i >= 2 && p.kind == K_PEDESTAL ? 0.16f : p.kind == K_LEAVE || p.kind == K_FORKPAD ? 0.07f : 0.0f;
+        float top = i == 0 && p.kind == K_GOAL ? 0.08f : i >= 2 && p.kind == K_PEDESTAL ? 0.16f : p.kind == K_LEAVE || p.kind == K_FORKPAD || p.kind == K_NODE ? 0.07f : 0.0f;
         float dx = x - (float)p.x, dy = y - (float)p.y, d = dx < 0.0f ? -dx : dx, d2 = dy < 0.0f ? -dy : dy;
         if (d2 > d) d = d2;
         if (top == 0.0f || d >= 0.75f) continue;
@@ -847,6 +860,7 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
     // a clone 5.
     for (u32 i = 2; i < 10; i++) {
         const PadRec& p = w.pad[i];
+        if (p.kind == K_NODE) { art_keys(r, (float)p.x + 0.5f, (float)p.y + 0.5f, w.tasks.frozen != 0); continue; }
         if (p.kind == K_LEAVE || p.kind == K_FORKPAD) {
             float px = (float)p.x + 0.5f, py = (float)p.y + 0.5f;
             u8 who = (u8)(p.state == 0 ? 0 : (p.state & 1u) ? 7 : 5);

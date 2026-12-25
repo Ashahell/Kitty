@@ -83,6 +83,7 @@ void session_tick(Session& s);
 void session_tick_line(Session& s, const InputLine& line);
 bool session_fork_open(Session& s);   // the FORK gesture (D122)
 bool session_join(Session& s);        // the JOIN gesture (D123)
+bool session_on_keys(const World& w);    // Kitty stands on a keyboard node (D300)
 bool session_can_fork(const World& w);   // the hold opens a recording where Kitty stands (D294)
 // D280: back to the moment tick `target` ended, before the verbs that followed it. A JOIN after
 // it is undone; clones that had joined stand where they stood and go on with their threads. An

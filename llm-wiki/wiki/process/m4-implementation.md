@@ -391,7 +391,15 @@ Sent to `basalt/qwen4` at `523719c` ([prompt](../../raw/dispatch/2026-12-24-m4l-
 - **D297:** r55_finale: two numbered locks, two places, two clones.
 - **D298, D299:** after it the warm reboot, then the credits over the hub. FIRE skips.
 - **Checked:** the 9 gates and the live gates M4i to M4p without M4m ([record](../../raw/reviews/2026-12-25-m5b-finale.md)).
-- **Open:** FORBID in the last room, the failed swarm, the README and the Contribs of GDD v3 3.3. Not tried on the Dell.
+- **Open then:** FORBID in the last room, the failed swarm, the README and the Contribs of GDD v3 3.3: see M5c.
+
+## M5c — the story around the last room (built 2026-12-25)
+
+- **D300:** a keyboard node, where a hold is FORBID, and a guard in r55_finale that needs it.
+- **D301, D302:** before the last room, once in a saved game: the swarm that fails, the Archivist's README, the Contribs.
+- **D303:** the credits roll instead of showing cards.
+- **Checked:** the 9 gates and the live gates M4i to M4p without M4m ([record](../../raw/reviews/2026-12-25-m5c-story-of-the-finale.md)).
+- **Open:** the owner has not looked at it; no sound of its own; not tried on the Dell.
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

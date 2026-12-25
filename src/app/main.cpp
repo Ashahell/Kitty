@@ -337,6 +337,12 @@ static u16 g_iso_i[36000];
 static UiQuad g_art_q[ART_QUADS_MAX + UI_QUAD_MAX];
 static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape");
 
+// Around the last room: before it, once in a game, the swarm, the README and the Contribs (D301,
+// D302); after it the warm reboot and the credits (D298, D299).
+enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS };
+constexpr u64 STORY_SEEN = 1ull << 60;    // progress flag: past the five chapters' twelve each
+constexpr u32 SWARM_CLONES = 3, SWARM_TICKS = 200, CONTRIBS_TICKS = 450;
+
 struct RunArgs {
     Plat* plat;
     RendCtx* r;
@@ -405,10 +411,10 @@ struct RunArgs {
     u32 menu_level;
     bool art_tried, art;
     KeySet* keys;           // M4h D261: the player's keys (Kitty/Keys)
-    // M5b D298, D299: the ending, after the last room: the warm reboot, then the credits over
-    // the hub. ending_tick counts the ticks of the part that shows.
-    u8 ending;              // 0 none, 1 the reboot, 2 the credits
-    u32 ending_tick;
+    // M5b, M5c: the story's scene that shows, and its ticks. SC_SWARM is a room that is played;
+    // the others have the screen or the hub to themselves.
+    u8 scene_on;            // SceneId
+    u32 scene_tick;
     u32 game;               // M4h D262: which of the three saved games plays, 0..2
 };
 constexpr u32 HINT_TICKS = 200;           // 4 seconds
@@ -427,12 +433,22 @@ static bool last_room(const RunArgs& a) {
     return a.chaps && a.chapter == &a.chaps[a.chap_n - 1] && a.chapter_i + 1 == a.chapter->count;
 }
 
+// A scene that is not played: the room and the hub stand still for it.
+static bool scene_alone(const RunArgs& a) { return a.scene_on && a.scene_on != SC_SWARM; }
+
 // M4n D283, D284: the line under the picture while a player plays, or 0. A room that is
 // over says what FIRE does; else the room's own HINT, or how to end its recording; else
 // "ESC: MENU" for its time.
 static const char* bottom_line(const RunArgs& a) {
     if (a.room_log || !a.splash_windowed) return 0;
-    if (a.ending) return a.ending == 2 ? "fire: skip" : 0;
+    if (a.scene_on == SC_CREDITS || a.scene_on == SC_CONTRIBS) return "fire: skip";
+    if (a.scene_on == SC_SWARM && !session_recording(*a.session)) {
+        static const char* const says[] = { "one is in. it holds the only place.", "one waits. make another.",
+                                            "three of you, and nothing moves." };
+        u32 n = a.session->joins;     // and only once someone has the gate's place
+        if (n && a.session->world.pad[2].state) return says[n < SWARM_CLONES ? n - 1 : SWARM_CLONES - 1];
+    }
+    if (a.scene_on && a.scene_on != SC_SWARM) return 0;
     if (!a.in_hub) {
         const World& w = a.session->world;
         if (w.player.lose) return "fire: try again";
@@ -442,6 +458,7 @@ static const char* bottom_line(const RunArgs& a) {
             if (last_room(a)) return "fire: warm reboot";
             return a.chaps ? "fire: workbench" : "chapter finished";
         }
+        if (session_on_keys(w)) return w.tasks.frozen ? "keep fire down and walk" : "hold fire: forbid";   // D300
         if (a.room_src->hint[0]) {
             if (!session_recording(*a.session)) return a.room_src->hint;
             return (w.head.flags & WF_LOCKS) ? "hold fire: stop recording" : "fire: stop recording";
@@ -509,9 +526,11 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         else hub_game_frame(*hub->hub, *hub->hd, g, &uf);
         if (line) line_frame(line, &uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
-        const char *l1 = 0, *l2 = 0;
-        if (hub->ending == 2 && credits_line(hub->ending_tick, &l1, &l2)) caption_frame(l1, l2, &uf);
-        else if (p >= 0 && (u32)p < g.count) {
+        if (hub->scene_on == SC_CREDITS) credits_frame(hub->scene_tick, &uf);
+        else if (hub->scene_on == SC_CONTRIBS) {
+            if (hub->scene_tick < CONTRIBS_TICKS / 2) caption_frame("The Contribs arrive", "They wrote the disks and READMEs", &uf);
+            else caption_frame("Each will hold one lock", "All in the same order", &uf);
+        } else if (p >= 0 && (u32)p < g.count) {
             char name[HUB_NAME_LEN + 12];
             if (g.ch[p].open) rt_fmt(name, sizeof name, "%s %u/%u", hub->hd->place[p].name, g.ch[p].won, g.ch[p].rooms);
             else rt_fmt(name, sizeof name, "%s closed", hub->hd->place[p].name);
@@ -546,15 +565,16 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     r_present(r);
 }
 
-// D298: the warm reboot has the screen to itself.
-static void render_reboot(RunArgs& a, u32 tick) {
+// D298, D302: the warm reboot and the README have the screen to themselves.
+static void render_page(RunArgs& a, u32 tick) {
     RendCtx& r = *a.r;
     a.scene->nv = a.scene->ni = a.scene->ndraw = 0;
     r_splash_want(r, false);
     r_begin(r, 0, tick);
     r_draw(r, a.scene->dl, 1);
     UiFrame uf;
-    if (reboot_frame(a.ending_tick, &uf)) r_append_ui(r, uf);
+    if (a.scene_on == SC_README) { readme_frame(&uf); r_append_ui(r, uf); }
+    else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
     UIRects ui;
     std::memset(&ui, 0, sizeof ui);
     ui.quads = 1;
@@ -564,7 +584,7 @@ static void render_reboot(RunArgs& a, u32 tick) {
 
 // The room, or the hub while Kitty is in it.
 static void render_play(RunArgs& a, u32 tick) {
-    if (a.ending == 1 && !(a.menu && a.menu->open)) { render_reboot(a, tick); return; }
+    if ((a.scene_on == SC_REBOOT || a.scene_on == SC_README) && !(a.menu && a.menu->open)) { render_page(a, tick); return; }
     render_room(*a.r, *a.scene, *a.session, *a.ghost, *a.glide, a.room_w, a.room_h, tick, a.menu, a.set,
                 bottom_line(a), a.art, a.in_hub ? &a : 0, a.iso_on ? a.iso : 0, a.flat_era);
 }
@@ -622,6 +642,15 @@ static void room_step(RunArgs& a) {
     if (!a.room_log) glide_step(*a.glide, drawn_world(a), s.store.fork);
 }
 
+// A scene ends whatever way the game goes on: the music has its channels back (D301), and the
+// residents their routes.
+static void scene_end(RunArgs& a) {
+    if (!a.scene_on) return;
+    if (a.scene_on == SC_SWARM && a.au->opened) for (u8 c = 0; c < 4; c++) mod_mute(*a.au, c, false);
+    if (a.scene_on == SC_CONTRIBS) hub_init(*a.hub, *a.hf, *a.hd, *a.hub_world, a.hf->rw, a.hf->rh);
+    a.scene_on = SC_NONE;
+}
+
 // M4i D266: what the hub shows, from the progress.
 static void hub_fill(RunArgs& a) {
     HubGame& g = a.hub_game;
@@ -641,30 +670,22 @@ static void hub_enter(RunArgs& a) {
     while (at + 1 < a.chap_n && a.hub_game.ch[at].won == a.hub_game.ch[at].rooms) at++;
     hub_kitty_init(a.hub_game.kitty, *a.hd, at);
     a.in_hub = true;
-    a.ending = 0;
+    scene_end(a);
     LOGF(*a.plat, "hub=open at=%s", a.hd->place[at].name);
     game_era(a);
-}
-
-// D298, D299: the reboot, then the credits over the hub, then the hub is Kitty's again.
-static void ending_go(RunArgs& a, u8 part) {
-    if (part == 2) hub_enter(a);
-    a.ending = part;
-    a.ending_tick = 0;
-    LOGF(*a.plat, "ending=%s", part == 1 ? "reboot" : part == 2 ? "credits" : "done");
-}
-
-static void ending_step(RunArgs& a) {
-    a.ending_tick++;
-    const char *l1, *l2;
-    if (a.ending == 1 && a.ending_tick >= REBOOT_TICKS) ending_go(a, 2);
-    else if (a.ending == 2 && !credits_line(a.ending_tick, &l1, &l2)) ending_go(a, 0);
 }
 
 // One tick of the hub.
 static void hub_step(RunArgs& a) {
     hub_tick(*a.hub, *a.hf);
-    if (a.ending) return;                // Kitty rests while the credits show
+    if (a.scene_on == SC_CONTRIBS) {     // D302: they all come to the Heart and stand around it
+        const FlowField& f = a.hf->cache.f[a.hd->place_count - 1];
+        for (u32 i = 0; i < a.hub->res_count; i++) {
+            HubResident& r = a.hub->res[i];
+            if (r.timer == 0 && ff_dist(f, r.x, r.y) <= 1 + i % 2) { r.mode = HUB_DWELL; r.timer = CONTRIBS_TICKS; }
+        }
+    }
+    if (a.scene_on) return;              // Kitty rests while a scene shows
     // Kitty may leave the cell in the tick that ends the timer; no step is given up here.
     session_keys(*a.session, a.hub_game.kitty.timer > 1 ? TICKS_PER_CELL - 1 : 0);
     hub_kitty_tick(a.hub_game.kitty, *a.hub_world, a.hf->rw, a.hf->rh, a.session->in.dir);
@@ -714,12 +735,80 @@ static void room_rewind(RunArgs& a) {
     LOGF(*a.plat, "room_rewind from=%u to=%u", now, s.world.head.tick);
 }
 
+// The room that room_open read is played from its start.
+static void room_begin(RunArgs& a) {
+    session_restart(*a.session, *a.room_bin);
+    a.ghost->on = false;
+    std::memset(a.glide, 0, sizeof *a.glide);
+    a.room_done = false;
+    a.room_w = a.room_bin->w;
+    a.room_h = a.room_bin->h;
+}
+
+static void room_goto(RunArgs& a, u32 i);
+
+static void scene_go(RunArgs& a, u8 id) {
+    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits" };
+    if (id == SC_SWARM) {
+        const char* why = room_open("data/story/swarm.room", *a.room_src, *a.room_bin, a.ghost->w);
+        if (why) {
+            LOGF(*a.plat, "room_refused path=data/story/swarm.room reason=%s", why);
+            id = SC_README;
+        } else {
+            room_begin(a);
+            game_era(a);
+        }
+    }
+    if (id == SC_CONTRIBS || id == SC_CREDITS) hub_enter(a);
+    if (id == SC_CONTRIBS) {
+        for (u32 i = 0; i < a.hub->res_count; i++) {
+            HubResident& r = a.hub->res[i];
+            r.stops = 1;
+            r.stop = 0;
+            r.route[0].place = a.hd->place_count - 1;
+            r.route[0].dwell = CONTRIBS_TICKS;
+            r.mode = HUB_WALK;
+            r.timer = 0;
+        }
+    }
+    scene_end(a);
+    a.scene_on = id;
+    a.scene_tick = 0;
+    LOGF(*a.plat, "scene=%s", name[id]);
+}
+
+// What comes after the scene that shows: by itself, or by FIRE.
+static void scene_next(RunArgs& a) {
+    if (a.scene_on == SC_SWARM) scene_go(a, SC_README);
+    else if (a.scene_on == SC_README) scene_go(a, SC_CONTRIBS);
+    else if (a.scene_on == SC_REBOOT) scene_go(a, SC_CREDITS);
+    else if (a.scene_on == SC_CONTRIBS) {
+        a.progress.flags |= STORY_SEEN;
+        if (!sv_save(*a.plat, a.save_root, a.progress, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+        scene_go(a, SC_NONE);
+        a.in_hub = false;
+        room_goto(a, a.chapter->count - 1);
+    } else scene_go(a, SC_NONE);
+}
+
+static void scene_step(RunArgs& a) {
+    if (a.scene_on == SC_SWARM) {        // it goes on once three of her are in, and time to see it
+        const Session& s = *a.session;
+        for (u32 c = 0; c < 4 && a.au->opened; c++) mod_mute(*a.au, (u8)c, c + s.joins >= 4);
+        if (s.joins < SWARM_CLONES || session_recording(s)) { a.scene_tick = 0; return; }
+    }
+    a.scene_tick++;
+    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS };
+    if (len[a.scene_on] && a.scene_tick >= len[a.scene_on]) scene_next(a);
+}
+
 // The chapter goes on in room i.
 static void room_goto(RunArgs& a, u32 i) {
     const ChapterDef& ch = *a.chapter;
     a.chapter_i = i;
-    a.ending = 0;
+    scene_end(a);
     a.chapter_end = false;
+    if (last_room(a) && !(a.progress.flags & STORY_SEEN)) { scene_go(a, SC_SWARM); return; }   // D301
     // Every room was opened before the window opened; a file that went away
     // since ends the chapter here, and the finished room stays.
     const char* why = room_open(ch.room[a.chapter_i], *a.room_src, *a.room_bin, a.ghost->w);
@@ -729,12 +818,7 @@ static void room_goto(RunArgs& a, u32 i) {
         else a.chapter = 0;
         return;
     }
-    session_restart(*a.session, *a.room_bin);
-    a.ghost->on = false;
-    std::memset(a.glide, 0, sizeof *a.glide);
-    a.room_done = false;
-    a.room_w = a.room_bin->w;
-    a.room_h = a.room_bin->h;
+    room_begin(a);
     LOGF(*a.plat, "chapter_room n=%u of=%u name=%s", a.chapter_i + 1, ch.count,
          a.room_src->name);
     game_era(a);
@@ -752,7 +836,7 @@ static void room_next(RunArgs& a) {
             a.chapter_end = true;
             LOGF(*a.plat, "chapter_end name=%s rooms=%u", ch.name, ch.count);
         }
-        if (last_room(a)) ending_go(a, 1);   // M5b D298
+        if (last_room(a)) scene_go(a, SC_REBOOT);   // M5b D298
         else if (a.chaps) hub_enter(a);
         return;
     }
@@ -1066,7 +1150,7 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (a.ending) { if (fire) ending_go(a, a.ending == 1 ? 2 : 0); }   // M5b D298: skip
+                if (scene_alone(a)) { if (fire) scene_next(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
@@ -1079,9 +1163,10 @@ static void menu_art(RunArgs& a) {
                 render_splash(*a.r, i);
             } else {
                 render_play(a, sim_tick);
-                if (!paused && (a.in_hub || a.ending)) {
+                if (!paused && (a.in_hub || a.scene_on)) {
                     if (a.in_hub) hub_step(a);
-                    if (a.ending) ending_step(a);
+                    else if (!scene_alone(a)) room_step(a);
+                    if (a.scene_on) scene_step(a);
                     advance = true;
                 } else if (!paused && !a.room_done) {
                     room_step(a);
@@ -1173,7 +1258,7 @@ static void menu_art(RunArgs& a) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
-                if (a.ending) { if (fire) ending_go(a, a.ending == 1 ? 2 : 0); }   // M5b D298: skip
+                if (scene_alone(a)) { if (fire) scene_next(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else if (retry) room_reset(a);
                 else if (rewind) room_rewind(a);
@@ -1237,8 +1322,8 @@ static void menu_art(RunArgs& a) {
                 // way so the run ends (the windowed run is not tested here).
                 if (show) render_play(a, tick);
                 if (a.in_hub) hub_step(a);
-                else if (!a.ending && !a.room_done) room_step(a);
-                if (a.ending) ending_step(a);
+                else if (!scene_alone(a) && !a.room_done) room_step(a);
+                if (a.scene_on) scene_step(a);
                 ticks++;
             } else {
                 // M4e D251: the hub steps once per due tick — and not at

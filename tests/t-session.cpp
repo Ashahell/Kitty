@@ -366,6 +366,23 @@ static void test_semaphore() {
     check(w.gate[0].count == 1 && w.pad[2].state == 0, "D293: the exit pad gives the place back");
     check(session_rewind(g_ps, t) && h_now() == before && w.pad[2].state == 1, "D293: a rewind takes it again");
 
+    // r55, D300: on the keyboard node a hold is FORBID, on the Fork Pad a recording.
+    play("r55_finale", "-*1", 0);
+    v = w;
+    v.player.cell_x = 9;
+    v.player.cell_y = 3;
+    g_ps.world = v;
+    check(session_on_keys(w) && !session_can_fork(w), "D300: Kitty is on the keyboard");
+    feed(g_ps, "-!*24");
+    check(!w.tasks.frozen, "D300: not yet at 24 ticks");
+    feed(g_ps, "-!*2");
+    check(w.tasks.frozen && !session_recording(g_ps) && g_ps.forks == 0, "D300: FORBID, and no recording");
+    i32 guard = w.ent[0].y;
+    feed(g_ps, "-!*30");
+    check(w.ent[0].y == guard && w.tasks.frozen, "D300: the guard stands still while fire is down");
+    feed(g_ps, "-*6");
+    check(!w.tasks.frozen && w.ent[0].y != guard, "D300: and walks on after it");
+
     // r53: two places, and the threads of two clones and Kitty.
     const char* two = "-!*25 -*1 E*24 -*1 -!*1 -*1";
     play("r53_sema_two", "E*8", 0);

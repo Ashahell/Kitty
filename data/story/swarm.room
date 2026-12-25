@@ -1,0 +1,18 @@
+; swarm — before the last room (GDD v3 §3.3, step 1): Kitty tries more of herself (D301). It
+; cannot be won: the exit pad lies walled off, so one cat gets through the gate and every
+; other one joins the queue. Not a room of the chapter: no flag, no replay, no solver.
+ROOM swarm 11 5 ch5
+SEED 0x5A
+PAR 1 0 4
+HINT more of you will open it. try.
+GRID
+###########
+#.........#
+#########.#
+#.#########
+###########
+ENDGRID
+SPAWN 1,1
+GATE s1 semaphore pos=5,1 n=1 leave=1,3
+GATE j1 forkjoin pos=7,1 n=4 pad=2,1
+WIN exit pos=9,1

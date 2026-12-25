@@ -117,10 +117,12 @@ void requester_frame(u32 sel, UiFrame* out);
 // it is over. The white comes and goes once: nothing flickers.
 constexpr u32 REBOOT_TICKS = 300;
 bool reboot_frame(u32 tick, UiFrame* out);
-// M5b (D299): the credits, two lines at a time for CREDIT_TICKS each, under the hub in a
-// caption_frame. False when they are over.
-constexpr u32 CREDIT_TICKS = 175;
-bool credits_line(u32 tick, const char** line1, const char** line2);
+// M5c (D299, D303): the credits roll up under the hub, CREDITS_TICKS long. Adds to a frame that
+// holds no text yet; false when they are over.
+constexpr u32 CREDITS_TICKS = 1000;
+bool credits_frame(u32 tick, UiFrame* out);
+// M5c (D302): the Archivist's README, the whole frame, with the line that says FIRE goes on.
+void readme_frame(UiFrame* out);
 
 // M4g (D259), M4n (D283): one centred line on a small panel at the bottom, letters shown
 // as capitals. The panel joins the frame's rects and the text its glyphs, so it can be

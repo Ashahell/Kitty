@@ -103,6 +103,8 @@ enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
 // (bit 0 Kitty, bit 1 + c clone c); gate.count is the number of free places.
 // D294: a forkjoin gate g whose room declared `pad=x,y` has the GDD's Fork Pad in w.pad[2 + g],
 // kind = K_FORKPAD: in a room with one, a recording starts only on it.
+// D300: or, with `keys=x,y`, a keyboard node there, kind = K_NODE: in a room where holding fire
+// makes a clone, holding it on the node is FORBID.
 enum PadKind : u32 { K_NONE=0, K_GOAL, K_SPAWN, K_NODE, K_PEDESTAL, K_LEAVE, K_FORKPAD };
 
 // Direction mask bits (InputLine byte 0, bits 0-3).

@@ -733,15 +733,20 @@ static void test_ending() {
     check(flips == 2, "D298: the screen is white once");
     check(most == 5 * 19 + 14 + 14, "D298: every line of the report fits");
     check(!reboot_frame(REBOOT_TICKS, &f), "D298: and then it is over");
-    const char *a = 0, *b = 0;
-    u32 t = 0;
-    for (; credits_line(t, &a, &b); t += CREDIT_TICKS) {
-        u32 la = 0, lb = 0;
-        while (a[la]) la++;
-        while (b[lb]) lb++;
-        check(la && lb && la < 39 && lb < 39, "D299: the lines fit");
+    u32 seen = 0, over = 0;
+    for (u32 k = 0; k < CREDITS_TICKS; k++) {
+        f.nrect = f.nquad = 0;
+        check(credits_frame(k, &f), "D303: the credits roll");
+        if (f.nquad > seen) seen = f.nquad;
+        for (u32 q = 0; q < f.nquad; q++) {
+            const UiQuad& g = f.quads[q];
+            if (g.y0 < 211.0f || g.y1 > 240.01f || g.y1 <= g.y0 || g.x0 < 0.0f || g.x1 > 320.0f || g.v1 <= g.v0) over++;
+        }
     }
-    check(t == 5 * CREDIT_TICKS, "D299: five cards");
+    check(seen > 30 && over == 0, "D303: every letter is cut off at the edges, none outside");
+    check(f.nquad == 0 && !credits_frame(CREDITS_TICKS, &f), "D303: the last line is gone when they end");
+    readme_frame(&f);
+    check(f.nrect == 2 && f.nquad < UI_QUAD_MAX && f.quads[f.nquad - 1].y0 == 244.0f, "D302: the README fits, FIRE line and all");
 }
 
 int main() {

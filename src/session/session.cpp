@@ -37,9 +37,19 @@ static bool room_has_forkjoin(const World& w) {
     return false;
 }
 
+// D300: holding fire here is FORBID, also in a room with a join gate.
+bool session_on_keys(const World& w) {
+    for (u32 i = 2; i < 2 + MAX_GATES; i++) {
+        const PadRec& p = w.pad[i];
+        if (p.kind == K_NODE && p.x == w.player.cell_x && p.y == w.player.cell_y) return true;
+    }
+    return false;
+}
+
 // D294: Kitty can fork here: anywhere, or in a room with Fork Pads only on one.
 bool session_can_fork(const World& w) {
     if (!room_has_forkjoin(w)) return false;
+    if (session_on_keys(w)) return false;                 // D300: there it is FORBID
     bool pads = false;
     for (u32 i = 2; i < 2 + MAX_GATES; i++) {
         const PadRec& p = w.pad[i];
@@ -493,5 +503,8 @@ void session_tick(Session& s) {
     if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent &&
         session_can_fork(s.world)) {
         if (commit(s, V_FORK_COMMIT, 0)) session_fork_open(s);
+    } else if (s.in.fire_hold >= PIE_HOLD_TICKS && !s.fire_spent && !s.world.tasks.frozen &&
+               session_on_keys(s.world)) {
+        commit(s, V_FORBID_HOLD, 0);
     }
 }

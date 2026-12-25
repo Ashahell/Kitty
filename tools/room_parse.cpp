@@ -81,13 +81,14 @@ static bool parse_id(const char* s, char* name, size_t n) {
 }
 
 // The gate has a pad of its own: a mutex gate its pedestal (D221), a semaphore gate its exit
-// pad (D293), a forkjoin gate a Fork Pad (D294). They ride in the seal pair, marked by retry.
+// pad (D293), a forkjoin gate a Fork Pad (D294) or a
+// keyboard node (D300). They ride in the seal pair, marked by retry: 1, or 2 for the node.
 static bool has_pad(const RoomSrcGate& g) {
     return (g.kind == G_MUTEX || g.kind == G_SEMA || g.kind == G_FORKJOIN) && g.retry;
 }
 
 static const char* pad_name(u32 kind) {
-    return kind == G_SEMA ? "exit pad" : kind == G_FORKJOIN ? "fork pad" : "pedestal";
+    return kind == G_SEMA ? "exit pad" : kind == G_FORKJOIN ? "fork pad or keyboard" : "pedestal";
 }
 
 static u32 id_hash(const char* s) {
@@ -280,7 +281,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
             u32 gx = 0, gy = 0, n = 0, retry = 0, sx = 0, sy = 0;
             u32 px = 0, py = 0;
             bool have_pos = false;
-            bool have_ped = false;
+            bool have_ped = false, have_keys = false;
             for (int i = 3; i < nt; i++) {
                 if (std::strncmp(tok[i], "pos=", 4) == 0) {
                     if (!parse_pos(tok[i] + 4, &gx, &gy)) { ok = fail("GATE pos must be x,y"); break; }
@@ -316,10 +317,19 @@ bool room_parse_file(const char* path, RoomSource* out) {
                 } else if (std::strncmp(tok[i], "pad=", 4) == 0) {
                     // D294: the Fork Pad: with one in the room, recordings start only there.
                     if (k != G_FORKJOIN) { ok = fail("pad= only on a forkjoin gate"); break; }
+                    if (have_ped) { ok = fail("keys= not beside pad="); break; }
                     if (!parse_pos(tok[i] + 4, &px, &py)) { ok = fail("GATE pad must be x,y"); break; }
                     have_ped = true;
                     if (px >= r.w || py >= r.h) { ok = fail("fork pad out of bounds"); break; }
                     if (!floor_at(r, px, py)) { ok = fail("fork pad not on floor"); break; }
+                } else if (std::strncmp(tok[i], "keys=", 5) == 0) {
+                    // D300: a keyboard node (GDD v3 5.1's FORBID row) for a room with clones.
+                    if (k != G_FORKJOIN) { ok = fail("keys= only on a forkjoin gate"); break; }
+                    if (have_ped) { ok = fail("keys= not beside pad="); break; }
+                    if (!parse_pos(tok[i] + 5, &px, &py)) { ok = fail("GATE keys must be x,y"); break; }
+                    have_ped = have_keys = true;
+                    if (px >= r.w || py >= r.h) { ok = fail("keyboard out of bounds"); break; }
+                    if (!floor_at(r, px, py)) { ok = fail("keyboard not on floor"); break; }
                 } else {
                     ok = fail("unknown GATE field '%s'", tok[i]);
                     break;
@@ -358,7 +368,7 @@ bool room_parse_file(const char* path, RoomSource* out) {
                 // the same gate (cancel-seals is inert there anyway). No
                 // existing room puts retry on a mutex gate, so rooms without
                 // pedestal= keep compiling byte-identically.
-                if (have_ped) { g.retry = 1; g.seal_x = px; g.seal_y = py; }
+                if (have_ped) { g.retry = have_keys ? 2 : 1; g.seal_x = px; g.seal_y = py; }
                 r.gate_count++;
                 // The pedestal cell may carry nothing: not any gate (this one
                 // included), requester, window or spawn, nor another gate's
@@ -508,7 +518,7 @@ void room_compile(const RoomSource& src, RoomBin* out, u16 room_id) {
         if (has_pad(src.gate[i])) {   // D293, D294: the other pads the same way
             rb.gate[i].pad0 = (u16)src.gate[i].seal_x;
             rb.gate[i].pad1 = (u16)src.gate[i].seal_y;
-            rb.gate[i].pad2 = 1;
+            rb.gate[i].pad2 = (u16)src.gate[i].retry;
         }
     }
     rb.win_count = (u16)src.win_count;

@@ -345,19 +345,58 @@ bool reboot_frame(u32 tick, UiFrame* out) {
     return true;
 }
 
-bool credits_line(u32 tick, const char** line1, const char** line2) {
-    static const char* const card[5][2] = {
-        { "Kitty: Core Awakening", "The system runs again" },
-        { "A game by", "Ashahel" },
-        { "Made for AROS", "Thank you to all who build it" },
-        { "For Fred Fish", "who shared the disks" },          // GDD v3 D2: a dedication, never a picture
-        { "And for you", "Thank you for playing" },
+// One centred line of capitals, cut off above y0 and below y1; no quads for blanks.
+static void roll_text(UiFrame* f, float y, float y0, float y1, const char* s, u8 pal) {
+    float x = ((float)UI_W - (float)(text_len(s) * FONT_GLYPH_W)) / 2.0f, h = (float)FONT_GLYPH_H;
+    float up = y < y0 ? y0 - y : 0.0f, down = y + h > y1 ? y + h - y1 : 0.0f;
+    if (up + down >= h) return;
+    for (u32 i = 0; s[i]; i++) {
+        if (s[i] == ' ') continue;
+        char c[2] = { s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 'a' + 'A') : s[i], 0 };
+        u32 at = f->nquad;
+        frame_text(f, x + (float)(i * FONT_GLYPH_W), y, c, pal);
+        if (f->nquad == at) return;
+        UiQuad& q = f->quads[at];
+        q.y0 += up; q.v0 += up / (float)FONT_ATLAS_H;
+        q.y1 -= down; q.v1 -= down / (float)FONT_ATLAS_H;
+    }
+}
+
+bool credits_frame(u32 tick, UiFrame* out) {
+    static const char* const line[] = {
+        "Kitty: Core Awakening", "The system runs again", "",
+        "A game by", "Ashahel", "",
+        "Made for AROS", "Thank you to all who build it", "",
+        "For Fred Fish", "who shared the disks", "",             // GDD v3 D2: a dedication, never a picture
+        "And for you", "Thank you for playing",
     };
-    u32 i = tick / CREDIT_TICKS;
-    if (i >= 5u) return false;
-    *line1 = card[i][0];
-    *line2 = card[i][1];
+    constexpr u32 LINES = sizeof line / sizeof line[0];
+    constexpr float TOP = 211.0f, END = 240.0f, STEP = 13.0f;
+    if (tick >= CREDITS_TICKS) return false;
+    float gone = (float)tick * (STEP * (float)LINES + END - TOP) / (float)CREDITS_TICKS;
+    for (u32 i = 0; i < LINES; i++) roll_text(out, END + STEP * (float)i - gone, TOP, END, line[i], MENU_PAL_TEXT);
     return true;
+}
+
+// A line of capitals without quads for its blanks.
+static void page_text(UiFrame* f, float x, float y, const char* s, u8 pal) {
+    for (u32 i = 0; s[i]; i++) {
+        char c[2] = { s[i] >= 'a' && s[i] <= 'z' ? (char)(s[i] - 'a' + 'A') : s[i], 0 };
+        if (s[i] != ' ') frame_text(f, x + (float)(i * FONT_GLYPH_W), y, c, pal);
+    }
+}
+
+void readme_frame(UiFrame* out) {
+    if (!out) return;
+    out->nrect = out->nquad = 0;
+    frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, MENU_PAL_PANEL);
+    static const char* const head[4] = { "Short:    No deadlock", "Author:   The Archivist", "Type:     docs/help",
+                                         "Requires: Patience" };
+    static const char* const text[4] = { "Number your locks.", "Take them in order.", "Nobody waits in a circle",
+                                         "if everybody walks the same way." };
+    for (u32 i = 0; i < 4u; i++) page_text(out, 32.0f, 40.0f + 13.0f * (float)i, head[i], MENU_PAL_HILITE);
+    for (u32 i = 0; i < 4u; i++) page_text(out, 32.0f, 116.0f + 16.0f * (float)i, text[i], MENU_PAL_TEXT);
+    line_frame("fire: go on", out);
 }
 
 bool line_frame(const char* text, UiFrame* out) {

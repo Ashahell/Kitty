@@ -1518,3 +1518,10 @@
 - Disposition: Update
 - Raw: raw/process/2026-12-25-main-push-4fbfc74.md
 - Updated: Handoff: start here
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5c-story-of-the-finale.md
+- Updated: Game design v3
+- Updated: Room format
+- Updated: Handoff: start here

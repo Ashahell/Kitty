@@ -207,7 +207,7 @@ u32 room_quads_max(const World& w, u32 w_, u32 h_) {
         if (w.req[i].seal != 0) seals++;
     }
     for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind != E_NONE) ents++;
-    for (u32 i = 2; i < 10; i++) if (w.pad[i].kind == K_PEDESTAL || w.pad[i].kind == K_LEAVE || w.pad[i].kind == K_FORKPAD) peds++;
+    for (u32 i = 2; i < 10; i++) if (w.pad[i].kind == K_PEDESTAL || w.pad[i].kind == K_LEAVE || w.pad[i].kind == K_FORKPAD || w.pad[i].kind == K_NODE) peds++;
     n += gates + reqs + ents + 2 * peds + seals;
     if (forkjoin) n += MAX_CLONES;
     if (forkjoin && (w.head.flags & WF_LOCKS)) n += 2 * MAX_CLONES;
@@ -243,6 +243,11 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
     // free 0, held by Kitty 7, held by a clone 5
     for (u32 i = 2; i < 10; i++) {
         const PadRec& p = v.w.pad[i];
+        if (p.kind == K_NODE) {                          // D300: a light plate, dark keys
+            add_mark(v, ccx(v, p.x), ccy(v, p.y), 7, 13);
+            add_mark(v, ccx(v, p.x), ccy(v, p.y), 5, v.w.tasks.frozen ? 7 : 0);
+            continue;
+        }
         if (p.kind == K_LEAVE || p.kind == K_FORKPAD) {   // D293, D294: a plate of the gate's colour
             add_mark(v, ccx(v, p.x), ccy(v, p.y), 7, p.kind == K_LEAVE ? 10 : 8);
             add_mark(v, ccx(v, p.x), ccy(v, p.y), 5, p.state == 0 ? 0 : (p.state & 1u) ? 7 : 5);
@@ -287,9 +292,18 @@ bool room_frame(const World& w, u32 w_, u32 h_, bool recording, UiFrame* out,
     return !v.full;
 }
 
+// D293: the direction clone c waits in, before a gate with no free place, or 0.
+static u32 clone_waits(const World& w, const ForkRec* forks, u32 c) {
+    const CloneRec& r = w.clone[c];
+    if (!r.active || r.cursor == 0 || r.cursor >= r.length || r.cursor >= FORK_TICKS) return 0;
+    u32 dir = forks[c].input[r.cursor][0];
+    return sema_waits(w, 1 + c, r.cur_x, r.cur_y, dir) ? dir : 0;
+}
+
 void glide_step(RoomGlide& g, const World& w, const ForkRec* forks) {
     for (u32 i = 0; i <= MAX_CLONES; i++) {
         u32 cx = w.player.cell_x, cy = w.player.cell_y, phase = w.player.state, dir = w.player.dir;
+        float queue = 0.0f;
         if (i) {
             const CloneRec& c = w.clone[i - 1];
             if (!c.active) { g.on[i] = false; g.dir[i] = 0; continue; }
@@ -299,10 +313,20 @@ void glide_step(RoomGlide& g, const World& w, const ForkRec* forks) {
             phase = runs ? c.pad0 : 0;
             dir = runs ? forks[i - 1].input[c.cursor - 1][0] : 0;
             // D293: one that waits for a place stands before the gate, not halfway in it.
-            if (runs && sema_waits(w, i, cx, cy, forks[i - 1].input[c.cursor][0])) phase = 0;
+            // D301: and those that wait with her for the same gate stand in line behind her.
+            if (u32 at_gate = clone_waits(w, forks, i - 1)) {
+                phase = 0;
+                dir = at_gate;
+                u32 bx = cx + ((dir & DIR_W) ? 1u : 0u) - ((dir & DIR_E) ? 1u : 0u);
+                u32 by = cy + ((dir & DIR_N) ? 1u : 0u) - ((dir & DIR_S) ? 1u : 0u);
+                for (u32 k = 0; k + 1 < i && !sim_wall_at(w, bx, by); k++) {
+                    if (w.clone[k].cur_x == cx && w.clone[k].cur_y == cy && clone_waits(w, forks, k) == dir) queue += 0.55f;
+                }
+                if (queue > 1.1f) queue = 1.1f;
+            }
         }
         if (dir) g.dir[i] = (u8)dir;
-        float part = (float)phase / (float)TICKS_PER_CELL;
+        float part = (float)phase / (float)TICKS_PER_CELL - queue;
         float to[2] = { (float)cx, (float)cy };
         if (dir & DIR_E) to[0] += part;
         if (dir & DIR_W) to[0] -= part;

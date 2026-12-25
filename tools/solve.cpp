@@ -468,7 +468,17 @@ bool apply_macro(const World& in, World& out, u8 kind, u8 dir, u8 arg,
             out = g_sess.world;
             return !out.player.lose || out.player.win;
         }
-        return false;    // M_VERB is not offered in a forkjoin room (D131)
+        if (kind == M_VERB && arg == V_FORBID_HOLD) {    // D300: the hold on a keyboard node
+            InputLine l;
+            l.dir = 0;
+            l.fire = 1;
+            for (u32 i = 0; i < PIE_HOLD_TICKS; i++) session_line(l);
+            out = g_sess.world;
+            *cost = PIE_HOLD_TICKS;
+            *verbs = 1;
+            return out.tasks.frozen && !out.player.lose;
+        }
+        return false;    // no other M_VERB is offered in a forkjoin room (D131)
     }
     if (kind == M_WAIT || kind == M_UNFORBID) {
         InputLine l;
@@ -578,6 +588,8 @@ u32 legal_macros(const World& w, u8* kinds, u8* dirs, u8* args) {
             kinds[n] = M_VERB; dirs[n] = (u8)q; args[n] = V_REQUESTER_CANCEL; n++;
         }
         if (!w.tasks.frozen) { kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++; }
+    } else if (!w.tasks.frozen && session_on_keys(w)) {      // D300
+        kinds[n] = M_VERB; dirs[n] = 0; args[n] = V_FORBID_HOLD; n++;
     }
     // M3u (D224): the pedestal tap — one fire press on the pedestal Kitty
     // stands on (take or return). Offered only in a lock room and only on a
@@ -821,7 +833,7 @@ bool write_log(Ctx& c, const RoomBin& rb, const char* path, u64* final_hash) {
             std::fwrite(rec, 1, 4, f);
             ticks = TICKS_PER_CELL;
         }
-        else ticks = PIE_HOLD_TICKS, fire = 1, verb = st.arg;
+        else ticks = PIE_HOLD_TICKS, fire = 1, verb = g_session_mode ? 0 : st.arg;   // D300: the session commits it
         InputLine l;
         l.dir = (st.kind == M_HOLD || st.kind == M_JUMP ||
                  st.kind == M_FHOLD) ? st.dir : 0;
