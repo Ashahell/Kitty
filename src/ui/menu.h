@@ -32,7 +32,7 @@ struct UiQuad {
     float x0, y0, x1, y1;   // logical pixels, origin top-left, y down
     float u0, v0, u1, v1;   // font-atlas UVs (glyphs only)
     u8 pal;
-    u8 pad[3];
+    u8 pad[3];              // D341: how much darker the quad is at its top [0] and its bottom [1]; else 0
 };
 
 // A built menu frame: rects first in quads[0..nrect), then glyphs in

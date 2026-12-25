@@ -1674,3 +1674,8 @@
 - Raw: raw/process/2026-12-25-main-push-865b978.md
 - Updated: Handoff: start here
 - Updated: M4 implementation
+
+## [2026-12-25] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md (D341)
+- Updated: Handoff: start here

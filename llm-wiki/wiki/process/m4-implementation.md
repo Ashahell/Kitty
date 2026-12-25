@@ -497,6 +497,12 @@ Boing! looks like the demo and states its goal, and Frederick starts a found dis
 the others. Chapter 1 ends with a boss, Level Seven: an interrupt that Forbid does not stop, and that only a falling wall hits (D335); a lost fight can be undone (D336), and shutting the boss in wins too (D337); its guard is a fifth slower (D338). There Kathy can pounce: on the guard, and on the boss while a wall has it dazed (D339). All story pages and notes look like README files of the 1980s (D340). Built and
 tested, on `main` since `865b978`, not on AROS. Record: [M5r](../../raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md)
 
+## M5s — the story's pages grow with the chapters (built 2026-12-25)
+
+Chapter 1 keeps the README of the 1980s; the pages of Chapters 2 to 5 are a Workbench 2 help window, a web page of the 1990s, a document
+viewer and a dark page of today, with a second, smooth lettering (D341). The owner approved the looks. Built and tested, not pushed yet, not on AROS. Record:
+[M5s](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)
+
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
 Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.

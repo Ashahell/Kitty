@@ -1,5 +1,5 @@
 // story.cpp — D308, D309, D311, D340: see story.h.
-#include "story.h"
+#include "story_later.h"
 #include "font.h"
 #include <cstring>
 
@@ -143,7 +143,7 @@ static const u8 k_box[STORY_CORES][2] = { { 12, 0 }, { 25, 4 }, { 25, 9 }, { 0, 
 constexpr float RING_X = 8.0f, RING_Y = 36.0f;
 
 // The text with {rooms} filled in.
-static void fill(char* out, const char* s, u32 rooms) {
+void story_fill(char* out, const char* s, u32 rooms) {
     const char* at = std::strstr(s, "{rooms}");
     if (!at) { std::memcpy(out, s, len_of(s) + 1u); return; }
     u32 n = (u32)(at - s);
@@ -154,7 +154,7 @@ static void fill(char* out, const char* s, u32 rooms) {
     std::memcpy(out + n, at + 7, len_of(at + 7) + 1u);
 }
 
-u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect) {
+static u32 page_1985(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect) {
     static UiFrame f = {};                                  // off the AROS stack
     u32 total = 0;
     bool fits = true;
@@ -244,11 +244,23 @@ u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u3
     }
     for (u32 i = 0; i < p.lines; i++) {
         char t[STORY_TEXT + 4];
-        fill(t, p.text[i], rooms);
+        story_fill(t, p.text[i], rooms);
         line(x, text + (float)i * step, t, WHITE);
     }
     line(x0 + 8.0f, end, more, BLUE);
     if (side) line(x0 + 8.0f, end + 13.0f, "Fire: go on", ORANGE);
     else line((float)UI_W - 96.0f, end, "Fire: go on", ORANGE);
     return fits ? total : 0u;
+}
+
+u32 story_era(u32 part, u32 look) {
+    if (part == PART_OPENING || part == PART_BOSS1) return 1;
+    if (part == PART_README) return STORY_ERAS;                       // she reads it at the end
+    if (part >= PART_CORE && part < PART_FREE) return part - PART_CORE + 1u;
+    if (part >= PART_FREE && part < PART_FRED) return part - PART_FREE + 1u;
+    return look < 1u ? 1u : look > STORY_ERAS ? STORY_ERAS : look;
+}
+
+u32 story_frame(const StoryPage& p, u32 era, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect) {
+    return era < 2u ? page_1985(p, n, count, rooms, out, cap, nrect) : story_later(p, era, n, count, rooms, out, cap, nrect);
 }

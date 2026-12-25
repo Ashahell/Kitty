@@ -768,22 +768,29 @@ static void test_story() {
     u32 most = 0, out = 0;
     for (u32 part = 0; part < PART_COUNT; part++) {
         for (u32 i = 0; i < story_count(s, part); i++) {
-            u32 nr = 0, k = story_frame(*story_page(s, part, i), i, story_count(s, part), 12, q, STORY_QUADS, &nr);
-            if (!k || !nr) out++;
+          for (u32 era = 1; era <= STORY_ERAS; era++) {      // D341: Frederick has them all, and a new page may
+            u32 nr = 0, k = story_frame(*story_page(s, part, i), era, i, story_count(s, part), 12, q, STORY_QUADS, &nr);
+            if (!k || !nr) { out++; std::printf("part %u page %u era %u: nothing\n", part, i, era); }
             if (k > most) most = k;
             for (u32 g = 0; g < k; g++) {
-                if (q[g].x0 < 0.0f || q[g].x1 > (float)UI_W || q[g].y0 < 0.0f || q[g].y1 > (float)UI_H || q[g].x1 <= q[g].x0) out++;
+                if (q[g].x0 < 0.0f || q[g].x1 > (float)UI_W || q[g].y0 < 0.0f || q[g].y1 > (float)UI_H || q[g].x1 <= q[g].x0 || q[g].y1 <= q[g].y0 || q[g].pal > 15) {
+                    if (!out++) std::printf("part %u page %u era %u: quad %u\n", part, i, era, g);
+                }
             }
+          }
         }
     }
     std::printf("story: at most %u quads\n", most);
     check(out == 0, "D308: every page fits");
-    u32 nr0 = 0, k0 = story_frame(*story_page(s, 0, 0), 0, 6, 12, q, STORY_QUADS, &nr0), blue = 0, other = 0;
+    u32 nr0 = 0, k0 = story_frame(*story_page(s, 0, 0), 1, 0, 6, 12, q, STORY_QUADS, &nr0), blue = 0, other = 0;
     for (u32 g = 0; g < k0; g++) { blue += q[g].pal == 8 ? 1u : 0u; other += q[g].pal != 7 && q[g].pal != 8 && q[g].pal != 13 ? 1u : 0u; }
     check(blue > 0 && other == 0, "D340: only Workbench 1.x's colours");
+    bool grows = story_era(PART_OPENING, 1) == 1 && story_era(PART_BOSS1, 1) == 1 && story_era(PART_README, 4) == 5;
+    for (u32 c = 0; c < STORY_CORES; c++) grows = grows && story_era(PART_CORE + c, 1) == c + 1u && (c == 4u || story_era(PART_FREE + c, 1) == c + 1u);
+    check(grows && story_era(PART_FRED, 1) == 1 && story_era(PART_DISK1, 4) == 4, "D341: each Core's pages are of its time, Frederick's of the game's");
     check(!story_page(s, PART_OPENING, story_count(s, PART_OPENING)), "D311: after the last page there is none");
     u32 nr = 0;
-    check(story_frame(*story_page(s, 0, 0), 0, 1, 1, q, 20, &nr) == 0, "D311: too few quads: nothing");
+    check(story_frame(*story_page(s, 0, 0), 1, 0, 1, 1, q, 20, &nr) == 0 && story_frame(*story_page(s, 0, 0), 5, 0, 1, 1, q, 20, &nr) == 0, "D311: too few quads: nothing");
 
     auto refuse = [&](const char* t, u32 line, const char* what) { check(story_parse(s, t, std::strlen(t)) == line && s.count == 0, what); };
     refuse("", 1, "D311: an empty file");

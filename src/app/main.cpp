@@ -680,8 +680,9 @@ static void render_page(RunArgs& a, u32 tick) {
     r_splash_want(r, false);
     UiFrame uf;
     if (page) {
-        r_page_colours(r);
-        u32 nr = 0, nq = story_frame(*page, a.scene_page, story_count(g_story, scene_part(a)), a.chapter->count, g_art_q, ART_QUADS_MAX, &nr);
+        u32 era = story_era(scene_part(a), a.menu_level);    // D341
+        r_page_colours(r, STORY_COLOUR[era - 1]);
+        u32 nr = 0, nq = story_frame(*page, era, a.scene_page, story_count(g_story, scene_part(a)), a.chapter->count, g_art_q, ART_QUADS_MAX, &nr);
         r_append_quads(r, g_art_q, nr, nq);
     } else if (a.scene_on == SC_DISK) {
         u32 nr = 0, nq = boing_frame(a.boing, g_art_q, ART_QUADS_MAX, &nr);

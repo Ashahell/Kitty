@@ -1,5 +1,5 @@
 #pragma once
-// story.h — D311: the story's pages, read from data/story/*.story (its head says how a page is
+// story.h — D311, D341: the story's pages, read from data/story/*.story (its head says how a page is
 // written), and how they are drawn. Pure: no platform, no render, no allocation.
 #include "menu.h"
 
@@ -26,6 +26,11 @@ u32 story_count(const Story& s, u32 part);
 const StoryPage* story_page(const Story& s, u32 part, u32 n);   // the part's page n, or 0
 
 // The page's quads, rects first: the return is how many, *nrect how many of them are rects. 0 when they
-// do not fit. D340: a README of the 1980s in a text viewer's window. n of count is the page's place in its part. With kathy and fred their picture is under it.
-constexpr u32 STORY_QUADS = 800;
-u32 story_frame(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect);
+// do not fit. n of count is the page's place in its part. With kathy and fred their picture is under it.
+// D340, D341: the page is a README of its time, and the times go on with the Cores: 1 a text viewer of the 1980s,
+// 2 Workbench 2's help window, 3 a page in a web browser of the 1990s, 4 a sheet in a document viewer, 5 a dark
+// page of today. story_era: a part's time; look is the game's look (1..4), for the parts that belong to no Core.
+constexpr u32 STORY_QUADS = 800, STORY_ERAS = 5;
+extern const u8 STORY_COLOUR[STORY_ERAS][16][3];
+u32 story_era(u32 part, u32 look);
+u32 story_frame(const StoryPage& p, u32 era, u32 n, u32 count, u32 rooms, UiQuad* out, u32 cap, u32* nrect);

@@ -744,7 +744,15 @@ build/tests/obj/menu.o: src/ui/menu.cpp src/ui/menu.h src/ui/font.h src/include/
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
-build/tests/obj/story.o: src/ui/story.cpp src/ui/story.h src/ui/menu.h src/ui/font.h
+build/tests/obj/story.o: src/ui/story.cpp src/ui/story.h src/ui/story_later.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/story_later.o: src/ui/story_later.cpp src/ui/story_later.h src/ui/story.h src/ui/type.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/type.o: src/ui/type.cpp src/ui/type.h src/ui/font.h
 	@mkdir -p $(dir $@)
 	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
 
@@ -766,7 +774,7 @@ build/tests/t-boing: build/tests/t-boing.o build/tests/obj/boing.o build/tests/o
 	g++ $^ -o $@
 TESTS += build/tests/t-boing
 
-build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/story.o build/tests/obj/settings.o
+build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/story.o build/tests/obj/story_later.o build/tests/obj/type.o build/tests/obj/settings.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
 
@@ -1751,6 +1759,12 @@ test-ubsan:
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
 	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/story.cpp \
 	    -o build/tests-ubsan/obj/story.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/story_later.cpp \
+	    -o build/tests-ubsan/obj/story_later.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/ui/type.cpp \
+	    -o build/tests-ubsan/obj/type.o
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Itools $(INC_TEST) \
 	    -c tests/t-menu.cpp -o build/tests-ubsan/t-menu.o
 	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
@@ -1759,7 +1773,7 @@ test-ubsan:
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
 	    tests/t-boing.cpp build/tests-ubsan/obj/boing.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-boing
-	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o build/tests-ubsan/obj/story.o \
+	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o build/tests-ubsan/obj/story.o build/tests-ubsan/obj/story_later.o build/tests-ubsan/obj/type.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
 	# M3r (D209): the splash decoder under UBSan — pure data, so it links with

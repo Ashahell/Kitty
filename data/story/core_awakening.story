@@ -7,8 +7,8 @@
 ;                      picture: none, modules (nobody waits), frozen (the ring), core (its module is
 ;                      the goal), free (its module is free), kathy, fred,
 ;                      note (a frame of letters)
-; The game draws a page as a README of the 1980s in a text viewer (owner, 2026-12-25): letters only, no
-; pictures but Kathy's and Frederick's. The file names in the window are in src/ui/story.cpp.
+; The game draws a page as a README of its Core's time, from the 1980s to today (owner, 2026-12-25): no
+; pictures but Kathy's and Frederick's. The file names in the window are in src/ui/story.cpp and story_later.cpp.
 ;
 ; TITLE text           once in a page
 ; TEXT text            a line; TEXT alone is an empty one. {rooms} is the number of rooms in the Core.

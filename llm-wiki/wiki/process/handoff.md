@@ -57,7 +57,9 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
     door puzzle; doors say what they shut. Open: rooms 4 and 5, where the owner needed four restarts each: slower guards and a hint.
 13. **M5r, a real Boing! ball and the first boss (D334 to D340, [record](../../raw/reviews/2026-12-25-m5r-boing-and-the-first-boss.md)):** built and
     tested, on `main` since `865b978`, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
-    Chapters 2 to 5 have none yet. The next free decision number is D341.
+    Chapters 2 to 5 have none yet.
+14. **M5s, the story's pages grow with the chapters (D341, [record](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)):** built and
+    tested, not pushed yet, not on AROS. The owner approved the looks. The next free decision number is D342.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.

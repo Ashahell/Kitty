@@ -310,7 +310,7 @@ bool r_append_quads(RendCtx& r, const UiQuad* q, u32 nrect, u32 nquad) {
             RVert& w = r.vmap[v0 + k * 4u + c];
             w.p[0] = ux[c]; w.p[1] = uy[c]; w.p[2] = 0.0f;
             w.q[0] = ux[c]; w.q[1] = uy[c]; w.q[2] = 0.0f;
-            w.c[0] = qd.pal; w.c[1] = 255; w.c[2] = 0; w.c[3] = 0;
+            w.c[0] = qd.pal; w.c[1] = (u8)(255u - qd.pad[c / 2u]); w.c[2] = 0; w.c[3] = 0;
             w.uv[0] = uu[c]; w.uv[1] = uv[c];
         }
         u16* ix = r.imap + i0 + k * 6u;
@@ -345,14 +345,12 @@ bool r_append_ui(RendCtx& r, const UiFrame& f) {
     return r_append_quads(r, f.quads, f.nrect, f.nquad);
 }
 
-// D340: Workbench 1.x's orange, blue and white in the entries the story's pages draw with, for this frame
-// only: the next frame's update_ubo writes r.pal again.
-void r_page_colours(RendCtx& r) {
-    static const float c[3][3] = { { 1.0f, 0.533f, 0.0f }, { 0.0f, 0.333f, 0.667f }, { 1.0f, 1.0f, 1.0f } };
-    static const u8 slot[3] = { 7, 8, 13 };
+// D340, D341: a page's own colours in entries 0..15, for this frame only: the next frame's update_ubo writes
+// r.pal again.
+void r_page_colours(RendCtx& r, const u8 (*rgb)[3]) {
     if (r.skip_frame || !r.umap) return;
     UboData* u = (UboData*)r.umap;
-    for (u32 i = 0; i < 3u; i++) for (u32 k = 0; k < 3u; k++) u->pal[slot[i]][k] = c[i][k];
+    for (u32 i = 0; i < 16u; i++) for (u32 k = 0; k < 3u; k++) u->pal[i][k] = (float)rgb[i][k] / 255.0f;
 }
 
 // M3r D207: draw the uploaded splash over the whole render target. It goes

@@ -5,7 +5,7 @@
 #include "selftest.h"
 #include "wsi.h"
 #include "modules.h"
-#include "font.h"
+#include "type.h"
 
 static char g_spv[512] = "build/spv";
 static Plat* g_plat = 0;
@@ -570,6 +570,14 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
         // PIPE_ALPHA's LESS_OR_EQUAL test rejects every face behind it.
         parts[8].ba.colorWriteMask = 0;
     }
+    if (r.font_view) {                               // D341: the smooth letters' edges; the 8x8 ones are opaque
+        VkPipelineColorBlendAttachmentState& ba = parts[9].ba;
+        ba.blendEnable = VK_TRUE;
+        ba.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    }
     VkPipeline created[10];
     memset(created, 0, sizeof created);
     rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, n, ci, 0, created));
@@ -842,7 +850,8 @@ static void upload_texture(RendCtx& r) {
 // a host-visible staging buffer into an image laid out for sampling. The
 // atlas is opaque white on transparent black, so B8G8R8A8_UNORM's channel
 // order is irrelevant: 255 and 0 read the same in every byte slot.
-static u8 g_font_atlas[FONT_ATLAS_BYTES];
+// D341: the texture is type.h's now: that atlas in its corner, and the smooth letters under it.
+static u8 g_font_atlas[TYPE_TEX_BYTES] = {};
 
 static void font_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
     VkBuffer st = (VkBuffer)(size_t)user;
@@ -852,8 +861,8 @@ static void font_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
     memset(&region, 0, sizeof region);
     region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.imageSubresource.layerCount = 1;
-    region.imageExtent.width = FONT_ATLAS_W;
-    region.imageExtent.height = FONT_ATLAS_H;
+    region.imageExtent.width = TYPE_TEX_W;
+    region.imageExtent.height = TYPE_TEX_H;
     region.imageExtent.depth = 1;
     r.api.CmdCopyBufferToImage(cb, st, r.font, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
     rv_barrier(r, cb, r.font, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
@@ -862,14 +871,14 @@ static void font_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
 }
 
 static void upload_font(RendCtx& r) {
-    font_atlas_build(g_font_atlas);
+    type_texture(g_font_atlas);
     VkBuffer st = 0;
     VkDeviceMemory stm = 0;
-    rv_buffer(r, (VkDeviceSize)FONT_ATLAS_BYTES, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &st, &stm,
+    rv_buffer(r, (VkDeviceSize)TYPE_TEX_BYTES, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &st, &stm,
               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
     void* map = 0;
     rv_chk(r, "vkMapMemory", r.api.MapMemory(r.dev, stm, 0, VK_WHOLE_SIZE, 0, &map));
-    if (map) memcpy(map, g_font_atlas, FONT_ATLAS_BYTES);
+    if (map) memcpy(map, g_font_atlas, TYPE_TEX_BYTES);
     r.api.UnmapMemory(r.dev, stm);
     rv_one_shot(r, font_upload_fn, (void*)(size_t)st);
     rv_destroy_buffer(r, st, stm);
@@ -1620,7 +1629,7 @@ static void setup_resources(RendCtx* r) {
 
     // M3o D190: the font atlas image, uploaded before pipelines and
     // descriptors are written so binding 2 and PIPE_TEXT can point at it.
-    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, FONT_ATLAS_W, FONT_ATLAS_H,
+    rv_image(*r, VK_FORMAT_B8G8R8A8_UNORM, TYPE_TEX_W, TYPE_TEX_H,
              VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
              &r->font, &r->font_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
     vi.image = r->font;
