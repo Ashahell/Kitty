@@ -726,24 +726,11 @@ char map_at(const HubDef& hd, i32 x, i32 y) {
 
 float unit(float f) { return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f; }
 
-// How much of its height a thing on x0, y0, x1, y1 keeps: it sinks as far as it would hide her.
-// `eaves` is its height at its edges and `ridge` in the middle. On the screen a height of 1 covers
-// what is 1 / 0.4472 further back, counted in x + y (rv_build_vp).
-float stands(const Village& v, float x0, float y0, float x1, float y1, float eaves, float ridge) {
-    float c = v.kx - v.ky, lo = x0 - y1, hi = x1 - y0;              // her column, and its columns
-    float out = c < lo ? lo - c : c > hi ? c - hi : 0.0f;
-    c = c < lo ? lo : c > hi ? hi : c;
-    float far_ = 2.0f * (y0 + c > x0 ? y0 + c : x0) - c, near_ = 2.0f * (y1 + c < x1 ? y1 + c : x1) - c, her = v.kx + v.ky;
-    if (her >= near_) return 1.0f;                                  // she is before it
-    float a = eaves - (far_ - her) * 0.4472136f, b = ridge - ((far_ + near_) / 2.0f - her) * 0.4472136f;
-    return 1.0f - 0.86f * unit((a > b ? a : b) / 0.7f) * unit(1.0f - out / 0.5f);
-}
-
 float house_height(u32 k) { return 0.85f + 0.22f * (float)(k % 3u); }      // to the eaves
 
-// A house on w_ by h_ cells, its door to the left on the screen; k chooses its looks, f its height.
-void art_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, float f, const IsoEra& e) {
-    float h = house_height(k) * f, top = h + 0.7f * f;
+// A house on w_ by h_ cells, its door to the left on the screen; k chooses its looks.
+void art_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, const IsoEra& e) {
+    float h = house_height(k), top = h + 0.7f;
     u8 wall = (k & 1u) ? e.cap : e.wall, roof = (k % 3u) ? e.roof_a : e.roof_b;
     float x0 = x + 0.12f, y0 = y + 0.12f, x1 = x + w_ - 0.12f, y1 = y + h_ - 0.2f;
     u8 lit = &e == &k_town ? 23 : 7;
@@ -756,31 +743,31 @@ void art_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, float f,
     add_top(r, x0 - 0.08f, y0 - 0.08f, x1, y1, h, roof, 140);           // the roof's far side, over its ridge
     if (ax) add_roof(r, true, 0.0f, 0.0f, x0 - 0.08f, x1 + 0.08f, y0 - 0.08f, y1 + 0.1f, h, top, roof);
     else add_roof(r, false, 0.0f, 0.0f, y0 - 0.08f, y1 + 0.08f, x0 - 0.08f, x1 + 0.1f, h, top, roof);
-    add_box(r, x0 + 0.25f, y0 + 0.25f, x0 + 0.47f, y0 + 0.47f, h, top + 0.16f * f, 3);
+    add_box(r, x0 + 0.25f, y0 + 0.25f, x0 + 0.47f, y0 + 0.47f, h, top + 0.16f, 3);
     float m = (x0 + x1) / 2.0f, n = (y0 + y1) / 2.0f;
-    add_box(r, m - 0.16f, y1, m + 0.16f, y1 + 0.03f, 0.0f, 0.52f * f, e.trim);
+    add_box(r, m - 0.16f, y1, m + 0.16f, y1 + 0.03f, 0.0f, 0.52f, e.trim);
     add_box(r, m - 0.22f, y1, m + 0.22f, y1 + 0.16f, 0.0f, 0.07f, 2);   // the step
     for (u32 i = 0; i < 2; i++) {
         float a = i ? m + 0.32f : m - 0.6f, b = i ? n + 0.14f : n - 0.42f;
-        add_box(r, a, y1, a + 0.28f, y1 + 0.02f, 0.32f * f, 0.6f * f, lit);
-        add_box(r, a - 0.04f, y1, a + 0.32f, y1 + 0.06f, 0.25f * f, 0.32f * f, e.trim);
-        add_box(r, x1, b, x1 + 0.02f, b + 0.28f, 0.32f * f, 0.6f * f, lit);
-        add_box(r, x1, b - 0.04f, x1 + 0.06f, b + 0.32f, 0.25f * f, 0.32f * f, e.trim);
+        add_box(r, a, y1, a + 0.28f, y1 + 0.02f, 0.32f, 0.6f, lit);
+        add_box(r, a - 0.04f, y1, a + 0.32f, y1 + 0.06f, 0.25f, 0.32f, e.trim);
+        add_box(r, x1, b, x1 + 0.02f, b + 0.28f, 0.32f, 0.6f, lit);
+        add_box(r, x1, b - 0.04f, x1 + 0.06f, b + 0.32f, 0.25f, 0.32f, e.trim);
     }
 }
 
-void art_tree(IsoRoom& r, float x, float y, u32 k, float f, u32 era) {
+void art_tree(IsoRoom& r, float x, float y, u32 k, u32 era) {
     static const u8 leaf[4] = { 6, 6, 6, 19 };
     float s = 0.86f + 0.09f * (float)(k % 4u), cx = x + 0.5f, cy = y + 0.5f;
-    add_block(r, cx, cy, 2, 0.0f, 0.35f * f, k_wood[era - 1]);
+    add_block(r, cx, cy, 2, 0.0f, 0.35f, k_wood[era - 1]);
     if (k & 1u) {                      // round, or a fir
         float w = 0.42f * s;
-        add_slab(r, cx - w, cy - w, cx + w, cy + w, 0.3f * f, 0.95f * s * f, 0.08f, leaf[era - 1]);
-        add_slab(r, cx - 0.7f * w, cy - 0.7f * w, cx + 0.7f * w, cy + 0.7f * w, 0.95f * s * f, 1.3f * s * f, 0.12f, leaf[era - 1]);
+        add_slab(r, cx - w, cy - w, cx + w, cy + w, 0.3f, 0.95f * s, 0.08f, leaf[era - 1]);
+        add_slab(r, cx - 0.7f * w, cy - 0.7f * w, cx + 0.7f * w, cy + 0.7f * w, 0.95f * s, 1.3f * s, 0.12f, leaf[era - 1]);
     } else {
         for (u32 i = 0; i < 3; i++) {
-            float w = (0.46f - 0.12f * (float)i) * s, z = (0.28f + 0.4f * (float)i) * s * f;
-            add_slab(r, cx - w, cy - w, cx + w, cy + w, z, z + 0.46f * s * f, 0.7f * w, leaf[era - 1]);
+            float w = (0.46f - 0.12f * (float)i) * s, z = (0.28f + 0.4f * (float)i) * s;
+            add_slab(r, cx - w, cy - w, cx + w, cy + w, z, z + 0.46f * s, 0.7f * w, leaf[era - 1]);
         }
     }
 }
@@ -896,7 +883,7 @@ void art_village_cell(const Village& v, i32 x, i32 y, u32 tick) {
         return;
     }
     if (g != 3) add_top(r, fx, fy, fx + 1.0f, fy + 1.0f, 0.02f, k_grass[g], (u8)(k_grass_shade[g] + (odd ? 0 : 12)));
-    if (c == 'T') art_tree(r, fx, fy, k, stands(v, fx + 0.1f, fy + 0.1f, fx + 0.9f, fy + 0.9f, 1.0f, 1.2f), v.era);
+    if (c == 'T') art_tree(r, fx, fy, k, v.era);
     else if (c == 'L') art_lamp(r, fx, fy, e);
     else if (c == 'H') {
         add_slab(r, fx + 0.08f, fy + 0.08f, fx + 0.92f, fy + 0.92f, 0.0f, 0.42f, 0.08f, g == 3 ? 19 : k_grass[g]);
@@ -912,8 +899,7 @@ void art_village_cell(const Village& v, i32 x, i32 y, u32 tick) {
         while (map_at(v.hd, x + w_, y) == c) w_++;
         while (map_at(v.hd, x, y + h_) == c) h_++;
         u32 look = (u32)(c - 'a') * 5u + 1u;
-        float h = house_height(look), f = stands(v, fx, fy, fx + (float)w_, fy + (float)h_, h, h + 0.7f);
-        art_house(r, fx, fy, (float)w_, (float)h_, look, f, e);
+        art_house(r, fx, fy, (float)w_, (float)h_, look, e);
     }
 }
 
@@ -975,24 +961,23 @@ void art_building(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, c
     }
 }
 
-// D319: the SMP Heart in the square: the portal of its hall, dark while it is closed. It sinks when it would hide her.
+// D319: the SMP Heart in the square: the portal of its hall, dark while it is closed.
 void art_heart(const Village& v, float x, float y, bool open, bool won, u32 tick) {
     IsoRoom& r = v.r;
     const bool town = v.era == 4;
-    float cx = x + 0.5f, z = -1.9f * (1.0f - stands(v, x - 0.4f, y - 0.1f, x + 1.4f, y + 0.25f, 1.85f, 1.85f));
+    float cx = x + 0.5f, cz = 0.86f;
     u8 stone = town ? 18 : open ? 4 : 3, dark = town ? 17 : 12;
     add_box(r, x - 0.5f, y - 0.14f, x + 1.5f, y + 0.42f, 0.0f, 0.1f, open ? 2 : dark);
     for (u32 i = 0; i < 2; i++) {
         float a = i ? cx + 0.68f : cx - 0.9f;
-        add_box(r, a, y - 0.06f, a + 0.22f, y + 0.28f, 0.1f + z, 1.58f + z, stone);
-        add_box(r, a + 0.05f, y + 0.28f, a + 0.17f, y + 0.31f, 1.2f + z, 1.36f + z, !open ? 12 : won ? 6 : town ? 23 : 7);
+        add_box(r, a, y - 0.06f, a + 0.22f, y + 0.28f, 0.1f, 1.58f, stone);
+        add_box(r, a + 0.05f, y + 0.28f, a + 0.17f, y + 0.31f, 1.2f, 1.36f, !open ? 12 : won ? 6 : town ? 23 : 7);
     }
-    add_box(r, cx - 0.98f, y - 0.1f, cx + 0.98f, y + 0.32f, 1.58f + z, 1.76f + z, stone);
-    add_box(r, cx - 0.68f, y, cx + 0.68f, y + 0.08f, 0.1f + z, 1.58f + z, dark);
-    float cz = 0.86f + z;
+    add_box(r, cx - 0.98f, y - 0.1f, cx + 0.98f, y + 0.32f, 1.58f, 1.76f, stone);
+    add_box(r, cx - 0.68f, y, cx + 0.68f, y + 0.08f, 0.1f, 1.58f, dark);
     if (open && town) {
         portal_disc(r, cx, y + 0.1f, cz, 0.62f, 22, 22, 22);
-        hall_light_at(r.s, cx, y + 0.95f, 0.9f, 0.16f, 0.48f, 1.0f, 3.2f * unit(1.0f + z));
+        hall_light_at(r.s, cx, y + 0.95f, 0.9f, 0.16f, 0.48f, 1.0f, 3.2f * unit(1.0f));
     } else if (open) portal_disc(r, cx, y + 0.1f, cz, 0.62f, v.era == 1 ? 8 : k_blue[v.era - 1], 10, 13, tick / 6u);
     else portal_disc(r, cx, y + 0.1f, cz, 0.62f, 3, 12, 3);
     r.s->portal[0] = cx;

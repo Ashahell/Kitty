@@ -719,6 +719,20 @@ static void test_art_hub() {
             }
         std::printf("village era=%u most=%u\n", era, most);
         check(same && most <= most_tris, "D317: from everywhere it fits the arrays, the budget and the depth range");
+        // D342: the house at 2,5 is as high with her behind it as with her in the square. put's half way back is undone.
+        float high[2] = {};
+        for (u32 at = 0; at < 2; at++) {
+            g.kitty.x = at ? 1 : 6;
+            g.kitty.y = at ? 4 : 6;
+            iso_hub(w, h, hf, d, g, 0, 0, &s, era);
+            for (u32 i = 0; i < s.nv; i++) {
+                const float* q = s.v[i].p;
+                float back = (q[0] + q[1] + 2.0f * q[2] - 15.0f) / 3.7888544f;
+                float x = (q[0] + back - s.ox) / s.scale, y = (q[1] + back - s.oy) / s.scale, z = (q[2] + 0.8944272f * back) / s.scale;
+                if (x > 2.1f && x < 3.9f && y > 5.1f && y < 6.9f && z > high[at]) high[at] = z;
+            }
+        }
+        check(high[0] > 1.4f && high[1] > high[0] - 0.01f && high[1] < high[0] + 0.01f, "D342: a house stays put when it hides her");
         hub_kitty_init(g.kitty, d, 0);
     }
     fine_case(w, h, hf, d, g);

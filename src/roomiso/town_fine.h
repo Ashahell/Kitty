@@ -437,58 +437,58 @@ void ivy(IsoRoom& r, bool to_x, float at, float u0, float u1, float z1, u32 seed
     }
 }
 
-void fine_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, float f, u32 tick) {
-    float h = house_height(k) * f, x0 = x + 0.12f, y0 = y + 0.12f, x1 = x + w_ - 0.12f, y1 = y + h_ - 0.2f;
+void fine_house(IsoRoom& r, float x, float y, float w_, float h_, u32 k, u32 tick) {
+    float h = house_height(k), x0 = x + 0.12f, y0 = y + 0.12f, x1 = x + w_ - 0.12f, y1 = y + h_ - 0.2f;
     bool plaster = k & 1u, ax = ((k >> 1) & 1u) == 0;
     u8 wall = plaster ? 18 : 17, roof = (k % 3u) ? 21 : 20;
-    soft_box(r, x0 - 0.045f, y0 - 0.045f, x1 + 0.045f, y1 + 0.045f, 0.0f, 0.11f * f, 0.02f, 18);
+    soft_box(r, x0 - 0.045f, y0 - 0.045f, x1 + 0.045f, y1 + 0.045f, 0.0f, 0.11f, 0.02f, 18);
     u32 from = r.s->nv;
     wall_x(r, x1, y0, y1, 0.0f, h, wall);
     wall_y(r, y1, x0, x1, 0.0f, h, wall);
     plastered(r, from);
     if (plaster) {                                                    // timber
         const float t = 0.055f;
-        soft_box(r, x1 - t, y1 - t, x1 + 0.018f, y1 + 0.018f, 0.1f * f, h, 0.01f, 20);
-        soft_box(r, x0, y1 - t, x0 + t, y1 + 0.018f, 0.1f * f, h, 0.01f, 20);
-        soft_box(r, x1 - t, y0, x1 + 0.018f, y0 + t, 0.1f * f, h, 0.01f, 20);
+        soft_box(r, x1 - t, y1 - t, x1 + 0.018f, y1 + 0.018f, 0.1f, h, 0.01f, 20);
+        soft_box(r, x0, y1 - t, x0 + t, y1 + 0.018f, 0.1f, h, 0.01f, 20);
+        soft_box(r, x1 - t, y0, x1 + 0.018f, y0 + t, 0.1f, h, 0.01f, 20);
         soft_box(r, x0, y1 - t, x1, y1 + 0.016f, h - 0.06f, h, 0.01f, 20);
         soft_box(r, x1 - t, y0, x1 + 0.016f, y1, h - 0.06f, h, 0.01f, 20);
         soft_box(r, x1 - t, y0, x1 + 0.014f, y1, 0.68f * h, 0.68f * h + 0.045f, 0.01f, 20);
         soft_box(r, x0, y1 - t, x1, y1 + 0.014f, 0.68f * h, 0.68f * h + 0.045f, 0.01f, 20);
     } else {                                                          // corner stones
-        for (u32 i = 0; (float)(i + 1) * 0.13f * f + 0.1f * f < h; i++) {
-            float z = 0.1f * f + 0.13f * f * (float)i, a = (i & 1u) ? 0.15f : 0.09f, b = (i & 1u) ? 0.09f : 0.15f;
-            soft_box(r, x1 - a, y1 - b, x1 + 0.02f, y1 + 0.02f, z, z + 0.12f * f, 0.012f, 18);
+        for (u32 i = 0; (float)(i + 1) * 0.13f + 0.1f < h; i++) {
+            float z = 0.1f + 0.13f * (float)i, a = (i & 1u) ? 0.15f : 0.09f, b = (i & 1u) ? 0.09f : 0.15f;
+            soft_box(r, x1 - a, y1 - b, x1 + 0.02f, y1 + 0.02f, z, z + 0.12f, 0.012f, 18);
         }
     }
     from = r.s->nv;
-    if (ax) fine_roof(r, true, x0, x1, y0, y1, h, 0.72f * f, 0.1f, roof, wall);
-    else fine_roof(r, false, y0, y1, x0, x1, h, 0.72f * f, 0.1f, roof, wall);
+    if (ax) fine_roof(r, true, x0, x1, y0, y1, h, 0.72f, 0.1f, roof, wall);
+    else fine_roof(r, false, y0, y1, x0, x1, h, 0.72f, 0.1f, roof, wall);
     plastered(r, from);
-    float cx = x0 + 0.24f, cy = y0 + 0.24f, top = h + 0.86f * f;       // the chimney
+    float cx = x0 + 0.24f, cy = y0 + 0.24f, top = h + 0.86f;       // the chimney
     soft_box(r, cx, cy, cx + 0.2f, cy + 0.2f, h, top, 0.01f, 17);
     soft_box(r, cx - 0.025f, cy - 0.025f, cx + 0.225f, cy + 0.225f, top, top + 0.05f, 0.015f, 18);
     tube(r, cx + 0.1f, cy + 0.1f, top + 0.05f, top + 0.14f, 0.055f, 0.045f, 8, 21);
     float m = (x0 + x1) / 2.0f, n = (y0 + y1) / 2.0f;
-    soft_box(r, m - 0.17f, y1, m + 0.17f, y1 + 0.03f, 0.05f, 0.57f * f, 0.015f, 18);
-    soft_box(r, m - 0.125f, y1 + 0.01f, m + 0.125f, y1 + 0.045f, 0.05f, 0.52f * f, 0.01f, 20);
-    ball(r, { m + 0.085f, y1 + 0.055f, 0.28f * f }, 0.014f, 7, 6, 4);
+    soft_box(r, m - 0.17f, y1, m + 0.17f, y1 + 0.03f, 0.05f, 0.57f, 0.015f, 18);
+    soft_box(r, m - 0.125f, y1 + 0.01f, m + 0.125f, y1 + 0.045f, 0.05f, 0.52f, 0.01f, 20);
+    ball(r, { m + 0.085f, y1 + 0.055f, 0.28f }, 0.014f, 7, 6, 4);
     soft_box(r, m - 0.23f, y1, m + 0.23f, y1 + 0.18f, 0.0f, 0.05f, 0.015f, 18);
     // A little roof over the door, and a lantern beside it.
-    quad(r, { m - 0.24f, y1, 0.72f * f }, { m + 0.24f, y1, 0.72f * f }, { m + 0.24f, y1 + 0.2f, 0.61f * f }, { m - 0.24f, y1 + 0.2f, 0.61f * f }, unit3({ 0.0f, 0.5f, 1.0f }), roof);
-    quad(r, { m - 0.24f, y1 + 0.2f, 0.61f * f }, { m + 0.24f, y1 + 0.2f, 0.61f * f }, { m + 0.24f, y1 + 0.2f, 0.58f * f }, { m - 0.24f, y1 + 0.2f, 0.58f * f }, k_left, 20);
-    quad(r, { m + 0.24f, y1, 0.72f * f }, { m + 0.24f, y1 + 0.2f, 0.61f * f }, { m + 0.24f, y1 + 0.2f, 0.58f * f }, { m + 0.24f, y1, 0.66f * f }, k_right, 20);
-    tube(r, m + 0.2f, y1 + 0.05f, 0.4f * f, 0.48f * f, 0.022f, 0.028f, 6, 23);
+    quad(r, { m - 0.24f, y1, 0.72f }, { m + 0.24f, y1, 0.72f }, { m + 0.24f, y1 + 0.2f, 0.61f }, { m - 0.24f, y1 + 0.2f, 0.61f }, unit3({ 0.0f, 0.5f, 1.0f }), roof);
+    quad(r, { m - 0.24f, y1 + 0.2f, 0.61f }, { m + 0.24f, y1 + 0.2f, 0.61f }, { m + 0.24f, y1 + 0.2f, 0.58f }, { m - 0.24f, y1 + 0.2f, 0.58f }, k_left, 20);
+    quad(r, { m + 0.24f, y1, 0.72f }, { m + 0.24f, y1 + 0.2f, 0.61f }, { m + 0.24f, y1 + 0.2f, 0.58f }, { m + 0.24f, y1, 0.66f }, k_right, 20);
+    tube(r, m + 0.2f, y1 + 0.05f, 0.4f, 0.48f, 0.022f, 0.028f, 6, 23);
     const u8 shut[3] = { 27, 20, 27 };
     for (u32 i = 0; i < 2; i++) {
         float a = i ? m + 0.46f : m - 0.46f, b = i ? n + 0.27f : n - 0.27f;
         if (a - 0.23f > x0 && a + 0.23f < x1) {
-            window(r, false, y1, a, 0.3f * f, 0.6f * f, 0.105f, 23, shut[k % 3u]);
-            soft_box(r, a - 0.14f, y1 + 0.01f, a + 0.14f, y1 + 0.09f, 0.2f * f, 0.27f * f, 0.012f, 20);
-            draw_plant(r, 7, a, y1 + 0.05f, 0.26f * f, 0.95f, f, i, 0.0f);
-            for (u32 q = 0; q < 4; q++) blossom(r, { a - 0.1f + 0.066f * (float)q, y1 + 0.085f + 0.012f * (float)(q & 1u), 0.31f * f + 0.012f * (float)((q * 3u + k) % 3u) }, 0.026f, (k + i) & 1u ? 14 : 11, 0.0f);
+            window(r, false, y1, a, 0.3f, 0.6f, 0.105f, 23, shut[k % 3u]);
+            soft_box(r, a - 0.14f, y1 + 0.01f, a + 0.14f, y1 + 0.09f, 0.2f, 0.27f, 0.012f, 20);
+            draw_plant(r, 7, a, y1 + 0.05f, 0.26f, 0.95f, 1.0f, i, 0.0f);
+            for (u32 q = 0; q < 4; q++) blossom(r, { a - 0.1f + 0.066f * (float)q, y1 + 0.085f + 0.012f * (float)(q & 1u), 0.31f + 0.012f * (float)((q * 3u + k) % 3u) }, 0.026f, (k + i) & 1u ? 14 : 11, 0.0f);
         }
-        if (b - 0.22f > y0 && b + 0.22f < y1) window(r, true, x1, b, 0.3f * f, 0.6f * f, 0.1f, 23, shut[k % 3u]);
+        if (b - 0.22f > y0 && b + 0.22f < y1) window(r, true, x1, b, 0.3f, 0.6f, 0.1f, 23, shut[k % 3u]);
     }
     if (k % 4u == 1) ivy(r, true, x1, y0 + 0.02f, y1 - 0.02f, h, k * 97u, 70);
     else if (k % 4u == 2) ivy(r, false, y1, x0 + 0.5f * (x1 - x0), x1, 0.9f * h, k * 31u, 50);
@@ -622,7 +622,7 @@ void fine_place(IsoRoom& r, u32 kind, float x, float y, bool open, bool won, u32
 // The portal on the square, in a ring of stones.
 void fine_heart(const Village& v, float x, float y, bool open, bool won) {
     IsoRoom& r = v.r;
-    float cx = x + 0.5f, z = -2.1f * (1.0f - stands(v, x - 0.4f, y - 0.1f, x + 1.4f, y + 0.25f, 1.85f, 1.95f)), cz = 0.98f + z;
+    float cx = x + 0.5f, cz = 0.98f;
     soft_box(r, x - 0.6f, y - 0.2f, x + 1.6f, y + 0.6f, 0.0f, 0.07f, 0.02f, 18);
     soft_box(r, x - 0.45f, y - 0.14f, x + 1.45f, y + 0.44f, 0.07f, 0.15f, 0.02f, 18);
     for (u32 i = 0; i < 18; i++) {
@@ -638,7 +638,7 @@ void fine_heart(const Village& v, float x, float y, bool open, bool won) {
             quad(r, o + P3{ -0.035f, 0, 0 }, o + P3{ 0, 0, 0.035f }, o + P3{ 0.035f, 0, 0 }, o + P3{ 0, 0, -0.035f }, k_left, !open ? 12 : won ? 6 : 26);
         }
     }
-    if (open) hall_light_at(r.s, cx, y + 1.0f, 0.95f, 0.16f, 0.48f, 1.0f, 3.4f * unit(1.0f + z));
+    if (open) hall_light_at(r.s, cx, y + 1.0f, 0.95f, 0.16f, 0.48f, 1.0f, 3.4f);
     portal_disc(r, cx, y + 0.12f, cz, 0.64f, open ? 22 : 3, open ? 22 : 12, open ? 22 : 3);
     r.s->portal[0] = cx;
     r.s->portal[1] = cz;
@@ -766,10 +766,10 @@ void fine_cell(const Village& v, i32 x, i32 y, u32 tick) {
     if (street || quay) return;
     float wind = 0.022f * cat_wave((float)((tick + k * 13u) % 250u) / 125.0f);
     if (c == 'T') {
-        float f = stands(v, fx + 0.1f, fy + 0.1f, fx + 0.9f, fy + 0.9f, 1.0f, 1.3f), s = 0.98f + 0.07f * (float)(k % 4u);
+        float s = 0.98f + 0.07f * (float)(k % 4u);
         u32 kind = k % 5u;
-        tube(r, fx + 0.5f, fy + 0.5f, 0.0f, 0.6f * f, 0.065f, 0.045f, 6, 20, false);
-        draw_plant(r, kind, fx + 0.5f, fy + 0.5f, 0.0f, s, s * f, (k & 1u) != 0, wind);
+        tube(r, fx + 0.5f, fy + 0.5f, 0.0f, 0.6f, 0.065f, 0.045f, 6, 20, false);
+        draw_plant(r, kind, fx + 0.5f, fy + 0.5f, 0.0f, s, s, (k & 1u) != 0, wind);
         if (shown) grass(v, fx, fy, k * 977u + 5u, 2, tick);
     } else if (c == 'H') draw_plant(r, 5, fx + 0.5f, fy + 0.5f, 0.0f, 1.05f, 1.0f, (k & 1u) != 0, wind);
     else if (c == '*') {
@@ -788,8 +788,7 @@ void fine_cell(const Village& v, i32 x, i32 y, u32 tick) {
         while (map_at(v.hd, x + w_, y) == c) w_++;
         while (map_at(v.hd, x, y + h_) == c) h_++;
         u32 look = (u32)(c - 'a') * 5u + 1u;
-        float h = house_height(look), f = stands(v, fx, fy, fx + (float)w_, fy + (float)h_, h, h + 0.72f);
-        fine_house(r, fx, fy, (float)w_, (float)h_, look, f, tick);
+        fine_house(r, fx, fy, (float)w_, (float)h_, look, tick);
     } else if (shown) grass(v, fx, fy, k * 977u + 5u, 3, tick);
 }
 

@@ -574,6 +574,10 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
             d.w = is->draw[i].w;
             d.alpha = 1.0f;
         }
+        if (hub) {                       // D342: a house before her does not hide her
+            scene.draws[scene.ndraw] = scene.draws[scene.ndraw - 1];
+            scene.draws[scene.ndraw++].pipe = PIPE_OUTLINE;
+        }
     } else {
         scene.nv = 0;
         scene.ni = 0;

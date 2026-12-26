@@ -311,7 +311,7 @@ static void create_render_pass(RendCtx& r, u32 w, u32 h) {
     att[1].format = VK_FORMAT_D32_SFLOAT;
     att[1].samples = VK_SAMPLE_COUNT_1_BIT;
     att[1].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    att[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    att[1].storeOp = VK_ATTACHMENT_STORE_OP_STORE;     // D343: rp_on goes on with it
     att[1].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     att[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     att[1].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -335,12 +335,15 @@ static void create_render_pass(RendCtx& r, u32 w, u32 h) {
     memset(dep, 0, sizeof dep);
     dep[0].srcSubpass = VK_SUBPASS_EXTERNAL;
     dep[0].dstSubpass = 0;
-    dep[0].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
-                          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    // D343: also what rp_on waits for. The two passes share the framebuffer and the pipelines,
+    // so their dependencies must be the same.
+    dep[0].srcStageMask = VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
     dep[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
                           VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-    dep[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
-                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    dep[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    dep[0].dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     dep[1].srcSubpass = 0;
     dep[1].dstSubpass = VK_SUBPASS_EXTERNAL;
     dep[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -358,6 +361,12 @@ static void create_render_pass(RendCtx& r, u32 w, u32 h) {
     ci.dependencyCount = 2;
     ci.pDependencies = dep;
     rv_chk(r, "vkCreateRenderPass", r.api.CreateRenderPass(r.dev, &ci, 0, &r.rp));
+    if (r.behind_view) {                                       // D343
+        att[0].loadOp = att[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        att[0].initialLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+        att[1].initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        rv_chk(r, "vkCreateRenderPass", r.api.CreateRenderPass(r.dev, &ci, 0, &r.rp_on));
+    }
 
     VkImageView views[2];
     views[0] = r.img_view;
@@ -529,22 +538,23 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
     // PIPE_TEXT (pip[9]) from FS_text (fs[5]); the tier probe has no font and
     // keeps exactly its five pipelines. The chosen indices are sparse when
     // the optional sets are absent, so the list gathers them before create.
-    u32 idx_list[10];
+    u32 idx_list[12];
     u32 n = 0;
     for (u32 i = 0; i < 5u; i++) idx_list[n++] = i;
     if (r.look.lit) { idx_list[n++] = PIPE_LIT_FLAT; idx_list[n++] = PIPE_LIT_NOCULL; }
     if (r.look.alpha) { idx_list[n++] = PIPE_ALPHA; idx_list[n++] = PIPE_ALPHA_Z; }
-    if (r.font_view) idx_list[n++] = PIPE_TEXT;
-    VkGraphicsPipelineCreateInfo ci[10];
+    if (r.font_view) { idx_list[n++] = PIPE_TEXT; idx_list[n++] = PIPE_HIDDEN; idx_list[n++] = PIPE_OUTLINE; }
+    VkGraphicsPipelineCreateInfo ci[12];
     memset(ci, 0, sizeof ci);
-    PipeParts parts[10];
+    PipeParts parts[12];
     memset(parts, 0, sizeof parts);
-    u32 fs_idx[10] = {0, 0, 1, 2, 3, 4, 4, 2, 2, 5};   // [7]/[8] reuse FS_dither, [9] FS_text
-    VkCullModeFlags cull[10] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+    u32 fs_idx[12] = {0, 0, 1, 2, 3, 4, 4, 2, 2, 5, 0, 6};   // [7]/[8] reuse FS_dither, [9] FS_text
+    VkCullModeFlags cull[12] = {VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
                                 VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
                                 VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE, VK_CULL_MODE_BACK_BIT,
-                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE};
-    bool depth[10] = {true, true, true, true, false, true, true, true, true, false};   // [7] test+write; write turned off below
+                                VK_CULL_MODE_BACK_BIT, VK_CULL_MODE_NONE,
+                                VK_CULL_MODE_NONE, VK_CULL_MODE_NONE};
+    bool depth[12] = {true, true, true, true, false, true, true, true, true, false, true, true};   // [7] test+write; write turned off below
     for (u32 k = 0; k < n; k++) {
         u32 i = idx_list[k];
         fill_pipe_ci(r, &ci[k], r.fs[fs_idx[i]], VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, cull[i], depth[i], w, h, &parts[i]);
@@ -578,7 +588,10 @@ void rv_create_pipelines(RendCtx& r, u32 w, u32 h) {
         ba.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         ba.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     }
-    VkPipeline created[10];
+    parts[10].ds.depthCompareOp = parts[11].ds.depthCompareOp = VK_COMPARE_OP_GREATER;   // D342: only behind something
+    parts[10].ba.colorWriteMask = 0;
+    parts[11].ds.depthWriteEnable = VK_FALSE;
+    VkPipeline created[12];
     memset(created, 0, sizeof created);
     rv_chk(r, "vkCreateGraphicsPipelines", r.api.CreateGraphicsPipelines(r.dev, 0, n, ci, 0, created));
     for (u32 k = 0; k < n; k++) r.pip[idx_list[k]] = created[k];
@@ -907,7 +920,7 @@ static void splash_upload_fn(RendCtx& r, VkCommandBuffer cb, void* user) {
                VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
 }
 
-void rv_splash_binding(RendCtx& r, VkImageView view) {
+static void rv_bind_image(RendCtx& r, u32 binding, VkImageView view) {
     VkDescriptorImageInfo ii;
     memset(&ii, 0, sizeof ii);
     ii.sampler = r.samp;
@@ -917,7 +930,7 @@ void rv_splash_binding(RendCtx& r, VkImageView view) {
     memset(&w, 0, sizeof w);
     w.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
     w.dstSet = r.dset;
-    w.dstBinding = 1;
+    w.dstBinding = binding;
     w.descriptorCount = 1;
     w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     w.pImageInfo = &ii;
@@ -964,6 +977,8 @@ bool r_splash_upload(RendCtx& r, const u8* rgba, u32 w, u32 h) {
     return true;
 }
 
+void rv_splash_binding(RendCtx& r, VkImageView view) { rv_bind_image(r, 1, view); }
+
 static void write_descriptors(RendCtx& r) {
     VkDescriptorBufferInfo bi;
     memset(&bi, 0, sizeof bi);
@@ -1009,6 +1024,7 @@ static void write_descriptors(RendCtx& r) {
         nw = 3;
     }
     r.api.UpdateDescriptorSets(r.dev, nw, w, 0, 0);
+    if (r.behind_view) rv_bind_image(r, 3, r.behind_view);     // D343
 }
 
 // ---- D18: the 64x64 tier probe: one scratch scene with the five pipeline
@@ -1547,6 +1563,14 @@ static void make_target(RendCtx& r) {
     vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
     rv_chk(r, "vkCreateImageView", r.api.CreateImageView(r.dev, &vi, 0, &r.depth_view));
 
+    rv_image(r, VK_FORMAT_B8G8R8A8_UNORM, r.look.w, r.look.h, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+             &r.behind, &r.behind_mem, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    vi.image = r.behind;
+    vi.format = VK_FORMAT_B8G8R8A8_UNORM;
+    vi.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    rv_chk(r, "vkCreateImageView", r.api.CreateImageView(r.dev, &vi, 0, &r.behind_view));
+    if (r.dset) rv_bind_image(r, 3, r.behind_view);            // on a change of look; the first time write_descriptors does it
+
     create_render_pass(r, r.look.w, r.look.h);
 
     rv_buffer(r, (VkDeviceSize)r.look.w * r.look.h * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &r.rbuf, &r.rmem,
@@ -1564,7 +1588,7 @@ static void setup_resources(RendCtx* r) {
 
     make_target(*r);
 
-    VkDescriptorSetLayoutBinding b[3];
+    VkDescriptorSetLayoutBinding b[4];
     memset(b, 0, sizeof b);
     b[0].binding = 0;
     b[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
@@ -1578,10 +1602,12 @@ static void setup_resources(RendCtx* r) {
     b[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     b[2].descriptorCount = 1;
     b[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    b[3] = b[2];
+    b[3].binding = 3;     // D343: the picture without the figure (FS_behind)
     VkDescriptorSetLayoutCreateInfo dl;
     memset(&dl, 0, sizeof dl);
     dl.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    dl.bindingCount = 3;
+    dl.bindingCount = 4;
     dl.pBindings = b;
     rv_chk(*r, "vkCreateDescriptorSetLayout", r->api.CreateDescriptorSetLayout(r->dev, &dl, 0, &r->dsl));
 
@@ -1662,7 +1688,7 @@ static void setup_resources(RendCtx* r) {
     ps[0].type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     ps[0].descriptorCount = 1;
     ps[1].type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    ps[1].descriptorCount = 2;     // M3o D190: the 8x8 checker (binding 1) + font atlas (binding 2)
+    ps[1].descriptorCount = 3;     // M3o D190: the 8x8 checker (binding 1) + font atlas (binding 2); D343: binding 3
     VkDescriptorPoolCreateInfo pci2;
     memset(&pci2, 0, sizeof pci2);
     pci2.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -1690,7 +1716,7 @@ static void setup_resources(RendCtx* r) {
     // L4 run 7/8 and a TRANSP ALPHA L4 run 7/10.
     u32 n_shaders = 5, n_pipes = 5;
     if (r->look.lit) { r->fs[4] = load_shader(*r, "FS_lit"); n_shaders++; }
-    if (r->font_view) { r->fs[5] = load_shader(*r, "FS_text"); n_shaders++; }
+    if (r->font_view) { r->fs[5] = load_shader(*r, "FS_text"); r->fs[6] = load_shader(*r, "FS_behind"); n_shaders += 2; }
 
     u64 p0 = now_us();
     rv_create_pipelines(*r, r->look.w, r->look.h);   // the viewport takes the internal size
@@ -1698,7 +1724,7 @@ static void setup_resources(RendCtx* r) {
     r->pipe_ms = (float)(p1 - p0) / 1000.0f;
     if (r->look.lit) n_pipes += 2;                   // the two lit twins were built too
     if (r->look.alpha) n_pipes += 2;                 // M3k D171: PIPE_ALPHA and PIPE_ALPHA_Z were built too
-    if (r->font_view) n_pipes += 1;                  // M3o D190: PIPE_TEXT
+    if (r->font_view) n_pipes += 3;                  // M3o D190: PIPE_TEXT; D342: the outline's two
     RV_LOGF("shaders=%u pipelines=%u pipeline_ms=%.3f", n_shaders, n_pipes, (double)r->pipe_ms);
 
     VkCommandBufferAllocateInfo cba;
@@ -1754,6 +1780,12 @@ RendCtx* r_init_wsi(Alloc a, Tier want, TierPick* pick, Plat& plat) {
     return r;
 }
 
+static void drop_behind(RendCtx& r) {
+    if (r.rp_on) { r.api.DestroyRenderPass(r.dev, r.rp_on, 0); r.rp_on = 0; }
+    if (r.behind_view) { r.api.DestroyImageView(r.dev, r.behind_view, 0); r.behind_view = 0; }
+    rv_destroy_image(r, r.behind, r.behind_mem);
+}
+
 // M4k D273: change the look of a running renderer between two frames. The window,
 // the swapchain, the scene and the textures stay; the look target's own objects
 // (the internal image and its view, the depth image and its view, the render pass
@@ -1765,11 +1797,12 @@ bool r_relook(RendCtx& r, const RenderLook& lk) {
         lk.linear == r.look.linear && lk.lit == r.look.lit && lk.points == r.look.points &&
         lk.alpha == r.look.alpha && lk.fog == r.look.fog) return true;
     if (r.dev) rv_chk(r, "vkDeviceWaitIdle", r.api.DeviceWaitIdle(r.dev));
-    for (u32 i = 0; i < 10u; i++) {
+    for (u32 i = 0; i < 12u; i++) {
         if (r.pip[i]) { r.api.DestroyPipeline(r.dev, r.pip[i], 0); r.pip[i] = 0; }
     }
     if (r.fb) { r.api.DestroyFramebuffer(r.dev, r.fb, 0); r.fb = 0; }
     if (r.rp) { r.api.DestroyRenderPass(r.dev, r.rp, 0); r.rp = 0; }
+    drop_behind(r);
     if (r.img_view) { r.api.DestroyImageView(r.dev, r.img_view, 0); r.img_view = 0; }
     if (r.depth_view) { r.api.DestroyImageView(r.dev, r.depth_view, 0); r.depth_view = 0; }
     rv_destroy_image(r, r.img, r.img_mem);
@@ -1809,11 +1842,11 @@ void r_shutdown(RendCtx& r) {
     // M3k D171: pip[7]/pip[8] are PIPE_ALPHA and PIPE_ALPHA_Z, built only when
     // look.alpha; M3o D190: pip[9] is PIPE_TEXT, built only when font_view is
     // set. The null guard keeps every shorter path a no-op over the extras.
-    for (u32 i = 0; i < 10; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
+    for (u32 i = 0; i < 12; i++) if (r.pip[i]) r.api.DestroyPipeline(r.dev, r.pip[i], 0);
     if (r.playout) r.api.DestroyPipelineLayout(r.dev, r.playout, 0);
     // M3i D162: destroy whatever was created (fs[4] under L4, else zero);
     // M3o D190: fs[5] when the font atlas loaded its shader.
-    for (u32 i = 0; i < 6; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
+    for (u32 i = 0; i < 7; i++) if (r.fs[i]) r.api.DestroyShaderModule(r.dev, r.fs[i], 0);
     if (r.vs) r.api.DestroyShaderModule(r.dev, r.vs, 0);
     rv_destroy_buffer(r, r.vbuf, r.vmem);
     rv_destroy_buffer(r, r.ibuf, r.imem);
@@ -1821,6 +1854,7 @@ void r_shutdown(RendCtx& r) {
     rv_destroy_buffer(r, r.rbuf, r.rmem);
     if (r.fb) r.api.DestroyFramebuffer(r.dev, r.fb, 0);
     if (r.rp) r.api.DestroyRenderPass(r.dev, r.rp, 0);
+    drop_behind(r);
     if (r.img_view) r.api.DestroyImageView(r.dev, r.img_view, 0);
     if (r.depth_view) r.api.DestroyImageView(r.dev, r.depth_view, 0);
     rv_destroy_image(r, r.img, r.img_mem);

@@ -92,10 +92,13 @@ static void identity(float* m) {
 
 struct PushData { float model[16]; float tint[4]; float params[4]; };
 
+static void draw_outline(RendCtx& r, const RDraw& d);
+
 static void draw_one(RendCtx& r, const RDraw& d, bool zpass = false) {
     // M3o D190: PIPE_TEXT = 9 needs the 4-bit mask; the old 7 mask would alias
     // it to PIPE_NOCULL and draw the glyphs through FS_flat.
     u8 pipe = (u8)(d.pipe & 15u);
+    if (pipe == PIPE_OUTLINE) { draw_outline(r, d); return; }
     // M3i D162: under an L4 (lit) profile the flat and no-cull draws light per
     // pixel through their lit twin (PIPE_LIT_FLAT / PIPE_LIT_NOCULL); every other
     // draw binds exactly what it binds today. A scene's RDraw::pipe never holds
@@ -136,6 +139,62 @@ static void draw_one(RendCtx& r, const RDraw& d, bool zpass = false) {
     r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                            0, (u32)sizeof pc, &pc);
     r.api.CmdDrawIndexed(r.cb, d.count, 1, d.first, 0, 0);
+}
+
+// D343: before draw i of the scene: when the next one is its outline, the picture so far around the
+// middle, where the figure is, goes to binding 3. Copying needs the render pass closed for a moment.
+static void take_behind(RendCtx& r, const RScene* s, u32 i) {
+    if (i + 1 >= s->ndraw || (u8)(s->draws[i + 1].pipe & 15u) != PIPE_OUTLINE || !r.rp_on) return;
+    r.api.CmdEndRenderPass(r.cb);                              // leaves the picture as a source for copies
+    rv_barrier(r, r.cb, r.behind, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
+    VkImageCopy c;
+    memset(&c, 0, sizeof c);
+    c.srcSubresource.aspectMask = c.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    c.srcSubresource.layerCount = c.dstSubresource.layerCount = 1;
+    c.srcOffset.x = c.dstOffset.x = (i32)(r.look.w * 3u / 8u);
+    c.srcOffset.y = c.dstOffset.y = (i32)(r.look.h / 4u);
+    c.extent.width = r.look.w / 4u;
+    c.extent.height = r.look.h * 3u / 8u;
+    c.extent.depth = 1;
+    r.api.CmdCopyImage(r.cb, r.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, r.behind, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+    rv_barrier(r, r.cb, r.behind, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT);
+    VkRenderPassBeginInfo rb;
+    memset(&rb, 0, sizeof rb);
+    rb.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    rb.renderPass = r.rp_on;
+    rb.framebuffer = r.fb;
+    rb.renderArea.extent.width = r.look.w;
+    rb.renderArea.extent.height = r.look.h;
+    r.api.CmdBeginRenderPass(r.cb, &rb, VK_SUBPASS_CONTENTS_INLINE);
+}
+
+// D342: the outline of a figure where something stands before it, in a shade of that. First its own
+// shape goes far back into the depth buffer, unseen, wherever it is behind something; then its
+// eight neighbours a pixel of 320x256 away are drawn where they too are behind something, so
+// only the edge is left. FS_behind takes its colour from what stands there. After the figure's own draw: neither half touches what is seen of it.
+static void draw_outline(RendCtx& r, const RDraw& d) {
+    if (!r.pip[PIPE_HIDDEN] || !r.pip[PIPE_OUTLINE]) return;
+    PushData pc;
+    memset(&pc, 0, sizeof pc);
+    pc.params[0] = d.w;
+    for (u32 i = 0; i < 9; i++) {
+        if (i < 2) {
+            r.cur_pipe = r.pip[i ? PIPE_OUTLINE : PIPE_HIDDEN];
+            r.api.CmdBindPipeline(r.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, r.cur_pipe);
+        }
+        static const signed char at[9][2] = { {0, 0}, {-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1} };
+        // Along (1, 1, 0.8944) only the depth changes (rv_build_vp): the shape goes back, its
+        // neighbours come a little nearer, so the ground at the feet is not before them.
+        const float right = 0.0437f * (float)at[i][0], up = 0.078f * (float)at[i][1], near_ = i ? 0.18f : -0.8f;
+        identity(pc.model);
+        pc.model[12] = right + near_;
+        pc.model[13] = -right + near_;
+        pc.model[14] = up + 0.8944272f * near_;
+        r.api.CmdPushConstants(r.cb, r.playout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, (u32)sizeof pc, &pc);
+        r.api.CmdDrawIndexed(r.cb, d.count, 1, d.first, 0, 0);
+    }
 }
 
 void r_begin(RendCtx& r, const RenderState* st, u32 frame_index) {
@@ -248,6 +307,7 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
         for (u32 i = 0; i < s->ndraw; i++) {
             u8 pp = (u8)(s->draws[i].pipe & 15u);
             if (pp == PIPE_UI || pp == PIPE_TEXT || pp == PIPE_DITHER) continue;
+            take_behind(r, s, i);
             draw_one(r, s->draws[i]);
         }
         for (u32 i = 0; i < s->ndraw; i++) {
@@ -263,6 +323,7 @@ void r_draw(RendCtx& r, const DrawList& dl, size_t n) {
     for (u32 i = 0; i < s->ndraw; i++) {
         u8 pp = (u8)(s->draws[i].pipe & 15u);
         if (pp == PIPE_UI || pp == PIPE_TEXT) continue;   // both are r_overlay's
+        take_behind(r, s, i);
         draw_one(r, s->draws[i]);
     }
 }

@@ -33,7 +33,10 @@ struct RDraw { u32 first; u32 count; u32 key; u8 pipe; u8 pad[3]; float w; float
 // built only when the font image exists (the tier probe keeps its 5).
 enum { PIPE_FLAT = 0, PIPE_NOCULL = 1, PIPE_TEX = 2, PIPE_DITHER = 3, PIPE_UI = 4,
        PIPE_LIT_FLAT = 5, PIPE_LIT_NOCULL = 6, PIPE_ALPHA = 7,
-       PIPE_ALPHA_Z = 8, PIPE_TEXT = 9 };
+       PIPE_ALPHA_Z = 8, PIPE_TEXT = 9,
+       // D342: a figure's outline where something stands before it (draw_outline). A scene's
+       // draw may hold PIPE_OUTLINE; PIPE_HIDDEN is its first half. Built with the font's.
+       PIPE_HIDDEN = 10, PIPE_OUTLINE = 11 };
 
 // M3j D166: one point light, in world units: a position (x, y, z), the radius
 // the light fades to nothing at (FS_lit's windowed falloff, D168), a linear rgb
@@ -150,6 +153,11 @@ struct RendCtx {
     VkDeviceMemory depth_mem;
     VkImageView depth_view;
     VkRenderPass rp;
+    // D343: rp again without its clears, to go on after take_behind; and the picture it took.
+    VkRenderPass rp_on;
+    VkImage behind;
+    VkDeviceMemory behind_mem;
+    VkImageView behind_view;
     VkFramebuffer fb;
 
     VkDescriptorSetLayout dsl;
@@ -191,8 +199,8 @@ struct RendCtx {
     // M3o D190: fs[5] is FS_text, loaded with the font atlas; pip[9] is
     // PIPE_TEXT, built only when font_view exists. pip[9] stays 0 in the probe
     // and in a run without a font image.
-    VkShaderModule fs[6];
-    VkPipeline pip[10];
+    VkShaderModule fs[7];      // fs[6]: FS_behind, with the font's
+    VkPipeline pip[12];
 
     VkBuffer vbuf, ibuf, ubuf, rbuf, sbuf;
     VkDeviceMemory vmem, imem, umem, rmem, smem;

@@ -59,7 +59,10 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
     tested, on `main` since `865b978`, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
     Chapters 2 to 5 have none yet.
 14. **M5s, the story's pages grow with the chapters (D341, [record](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)):** built and
-    tested, not pushed yet, not on AROS. The owner approved the looks. The next free decision number is D342.
+    tested, not pushed yet, not on AROS. The owner approved the looks.
+15. **M5t, houses stay put and Kathy's outline shows through (D342, D343, [record](../../raw/reviews/2026-12-26-m5t-her-outline.md)):** built and
+    tested, not pushed yet, not on AROS. The owner approved the outline. The record also has their first win of Level Seven, and two changes to it offered but not
+    decided. The next free decision number is D344.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.

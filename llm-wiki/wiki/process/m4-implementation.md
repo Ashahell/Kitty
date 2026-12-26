@@ -503,6 +503,12 @@ Chapter 1 keeps the README of the 1980s; the pages of Chapters 2 to 5 are a Work
 viewer and a dark page of today, with a second, smooth lettering (D341). The owner approved the looks. Built and tested, not pushed yet, not on AROS. Record:
 [M5s](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)
 
+## M5t — Kathy's outline through the houses (built 2026-12-26)
+
+Houses and trees in the village no longer sink; where one hides Kathy, her outline shows through, a lighter or darker shade of what hides her,
+in all styles (D342, D343). The owner approved it. Built and
+tested, not pushed yet, not on AROS. Record: [M5t](../../raw/reviews/2026-12-26-m5t-her-outline.md)
+
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
 Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.
