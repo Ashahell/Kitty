@@ -593,6 +593,33 @@ static void test_boss() {
     }
     std::printf("boss: door a hits in %u moments, %u to %u, caught in %u\n", hits, first, last, lost);
     check(hits == last - first + 1 && hits >= 33 && hits <= 36 && lost > 0, "D335: one window of 0.7 s, then it has her");
+    // D345: the x is green while the wall would hit. FIRE counts a tick after it is pressed, so both ends
+    // are one tick late; pressed 0.3 s after it turned, it hits.
+    u32 wrong = 0, green = 0;
+    bool before = false;                               // the press of one tick earlier hit
+    for (u32 wait = 60; wait < 260; wait++) {
+        char go[48];
+        std::snprintf(go, sizeof go, "E*40 -*%u E*1", wait);
+        play(room, go, 1);
+        bool aim = !w.player.lose && sim_boss_aim(w, 0);
+        if (aim && !green++) {
+            feed(g_ps, "-*15 -!*1 -*1");
+            check(session_boss_left(w) == 2, "D345: 0.3 s later it still hits");
+            play(room, go, 1);
+        }
+        feed(g_ps, "-!*1 -*1");
+        wrong += aim != before;
+        before = session_boss_left(w) == 2;
+    }
+    check(!wrong && green == hits, "D345: green is a hit, red is a miss");
+    play(room, "E*30 -*1", 1);
+    w.ent[0].x = 10 << 16;
+    w.ent[0].y = 2 << 16;
+    w.ent[0].phase = 0;
+    check(!sim_boss_aim(w, 0), "D345: not green while she is not at the door");
+    // D346: after going back it rests four seconds, not one and a half.
+    sim_boss_home(w);
+    check(w.ent[0].phase == 200 && w.ent[0].x == 7 * 65536 && w.ent[0].y == 4 * 65536, "D346: the long rest");
     // Forbid stops the task beside it, not the boss.
     play(room, "E*8 -!*60", 1);
     i32 task = w.ent[1].y;

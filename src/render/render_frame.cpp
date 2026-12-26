@@ -495,12 +495,15 @@ static void blit_to_swapchain(RendCtx& r) {
     range.layerCount = 1;
     VkImage sc = r.sc_img[r.image_index];
     rv_barrier(r, r.cb, sc, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-               VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-               0, VK_ACCESS_TRANSFER_WRITE_BIT);
+               VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,   // D344: r_present's wait_stage,
+               0, VK_ACCESS_TRANSFER_WRITE_BIT);                                 // so it waits for the acquire
     VkClearColorValue black;
     memset(&black, 0, sizeof black);
     black.float32[3] = 1.0f;
     r.api.CmdClearColorImage(r.cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+    rv_barrier(r, r.cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,   // D344: the picture after the black
+               VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
     u32 w = r.sc_ext.width, h = r.sc_ext.height;
     /* The picture is centred in the platform's area, at the swapchain's top left:
      * on AROS the swapchain is larger than the area (D61). */

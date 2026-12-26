@@ -37,10 +37,10 @@ chapter styles".
 - The AROS build links, `aros_lint` 0 ERR. Not run on AROS or the Dell.
 - **Open, older than this round:** with the layer's synchronisation check on (`VK_LAYER_VALIDATE_SYNC=1`; no gate has it), every frame reports
   two hazards in showing the finished picture in the window: `vkCmdBlitImage` after `vkCmdClearColorImage` without a barrier, and the
-  swapchain image's first transition not waiting for the acquire. Seen on a build without the outline too. Not fixed.
+  swapchain image's first transition not waiting for the acquire. Seen on a build without the outline too. Fixed in M5u (D344).
 
 ## Level Seven, played by hand (the owner, same day)
 
 Won with one life of nine left, by shutting the boss in. Seven times caught by the boss, once by the guard; the guard knocked out four times.
 Nine walls dropped: eight missed, so the boss was never dazed and its pounce is still untried by hand. Offered, not decided: the cross
-lights up when a wall would hit, and a longer rest after a catch.
+lights up when a wall would hit, and a longer rest after a catch. Both built in M5v.

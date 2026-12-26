@@ -354,7 +354,17 @@ static void boss_home(Entity& e) {
 }
 
 void sim_boss_home(World& w) {
-    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind == E_BOSS) boss_home(w.ent[i]);
+    for (u32 i = 0; i < MAX_ENTITIES; i++) if (w.ent[i].kind == E_BOSS) {
+        boss_home(w.ent[i]);
+        w.ent[i].phase = BOSS_LONG_REST;
+    }
+}
+
+bool sim_boss_aim(const World& w, u32 i) {
+    const RequesterRec& q = w.req[i];
+    const Entity* b = sim_boss(w);
+    return b && q.id && q.seal && !(q.state & REQ_RESOLVED) && w.player.cell_x == q.x && w.player.cell_y == q.y &&
+           boss_near(*b, q.seal & 0xFFFFu, q.seal >> 16, 65536);
 }
 
 static void boss_hurt(Entity& e) {

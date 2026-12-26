@@ -1467,7 +1467,8 @@ bool iso_room(const World& w, u32 w_, u32 h_, const AsMesh* cat, u32 tick, IsoSc
         bool res = (q.state & REQ_RESOLVED) != 0;
         if (e && q.seal && !res) {               // D331: the cell its Cancel shuts
             float sx = (float)(q.seal & 0xFFFFu) + 0.5f, sy = (float)(q.seal >> 16) + 0.5f;
-            add_block(r, sx, sy, (q.state & REQ_OPEN) && (w.head.tick / 12u) % 2u == 0 ? 7 : 3, 0.0f, 0.05f, 14);
+            bool aim = sim_boss_aim(w, i);       // D345
+            add_block(r, sx, sy, aim ? 8 : (q.state & REQ_OPEN) && (w.head.tick / 12u) % 2u == 0 ? 7 : 3, 0.0f, 0.05f, aim ? 29 : 14);
         }
         if (e) { art_requester(r, (float)q.x + 0.5f, (float)q.y + 0.5f, res); continue; }
         u8 pal = res ? 3 : 11;

@@ -94,6 +94,7 @@ enum EntKind : u32 { E_NONE=0, E_BLOCK, E_PATROL, E_BOSS };
 // gone. phase: the ticks it still rests in its lair (node: x | y << 16), harmless. state: walls that hit it.
 // D339: dir, of a boss or a patrol: the ticks it is still out, harmless and in its place.
 constexpr u32 BOSS_HITS = 3, BOSS_REST = 75, OUT_TICKS = 150;
+constexpr u32 BOSS_LONG_REST = 200;                // D346: after she went back in time
 
 // Gate kinds (§8.1 gatetype; forkjoin joins at the FORK gate).
 enum GateKind : u32 { G_SEMA=0, G_MUTEX, G_REQUESTER, G_FORKJOIN };
@@ -343,7 +344,8 @@ inline u32 crc32c_update(u32 crc, const void* data, size_t n) {
 bool sim_wall_at(const World&, u32 x, u32 y);
 const Entity* sim_boss(const World&);              // D335: the boss while it lives, or 0
 bool sim_boss_shut(const World&);                  // D337: walls keep it from the exit for good
-void sim_boss_home(World&);                        // D336: into its lair, to rest
+void sim_boss_home(World&);                        // D336: into its lair, for the long rest (D346)
+bool sim_boss_aim(const World&, u32 i);            // D345: she stands at door i, and its wall would hit now
 void sim_wall_set(World&, u32 x, u32 y, bool on);
 
 // ---------------------------------------------------------------------------

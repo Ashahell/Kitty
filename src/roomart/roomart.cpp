@@ -180,8 +180,10 @@ bool art_room(const World& w, u32 w_, u32 h_, u32 era, bool recording, ArtFrame*
             u32 sx = q.seal & 0xFFFFu, sy = q.seal >> 16;
             static const u8 x5[5][4] = { { 3, 3, 5, 5 }, { 7, 3, 9, 5 }, { 5, 5, 7, 7 }, { 3, 7, 5, 9 }, { 7, 7, 9, 9 } };
             bool lit = (q.state & REQ_OPEN) && (w.head.tick / 12u) % 2u == 0;
-            if (lit) add_part(v, cell_x(v, sx), cell_y(v, sy), 1, 1, 11, 11, 24);
-            for (const u8* p : x5) add_part(v, cell_x(v, sx), cell_y(v, sy), p[0], p[1], p[2], p[3], lit ? ec.w : 24);
+            bool aim = sim_boss_aim(w, i);              // D345: before a boss only the x blinks, and the cell is green when its wall would hit
+            if (aim) add_part(v, cell_x(v, sx), cell_y(v, sy), 0, 0, 12, 12, 29);
+            else if (lit && !sim_boss(w)) add_part(v, cell_x(v, sx), cell_y(v, sy), 1, 1, 11, 11, 24);
+            for (const u8* p : x5) add_part(v, cell_x(v, sx), cell_y(v, sy), p[0], p[1], p[2], p[3], lit || aim ? ec.w : 24);
         }
         const char* const* sprite = (q.state & REQ_RESOLVED) ? k_open : k_ask;
         draw_sprite(v, cell_x(v, q.x), cell_y(v, q.y), sprite, ec.w, ec);

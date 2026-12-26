@@ -504,7 +504,8 @@ static const char* bottom_line(const RunArgs& a) {
             return a.chaps ? "all rooms done. fire: go on" : "chapter finished";
         }
         u32 hits = session_boss_left(w);                                  // D335
-        if (a.session->req_open) return hits ? "fire when it is on the red x!" : "left/right: choose, fire: ok";   // D331
+        if (a.session->req_open && hits) return sim_boss_aim(w, a.session->req_open - 1) ? "now! fire!" : "fire when the x turns green";   // D345
+        if (a.session->req_open) return "left/right: choose, fire: ok";   // D331
         if (session_shut_in(w)) { rt_fmt(back, sizeof back, !lives_on(a) ? (hits ? "it got away! %s: go back" : "shut in! %s: go back") : hits && left > 1 ? "it got away! %s: 1 life, back" : left > 1 ? "shut in! %s: 1 life, go back" : "shut in, last life! %s: give up", key); return back; }
         if (hits && sim_boss_shut(w)) return "it is shut in! go to the exit";   // D337
         if (hits && sim_boss(w)->dir) return "it is dazed! jump on it: fire";   // D339

@@ -61,8 +61,12 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
 14. **M5s, the story's pages grow with the chapters (D341, [record](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)):** built and
     tested, not pushed yet, not on AROS. The owner approved the looks.
 15. **M5t, houses stay put and Kathy's outline shows through (D342, D343, [record](../../raw/reviews/2026-12-26-m5t-her-outline.md)):** built and
-    tested, not pushed yet, not on AROS. The owner approved the outline. The record also has their first win of Level Seven, and two changes to it offered but not
-    decided. The next free decision number is D344.
+    tested, not pushed yet, not on AROS. The owner approved the outline. The record also has their first win of Level Seven, and two changes to it, built in M5v.
+16. **M5u, two timing faults in showing the picture fixed (D344, [record](../../raw/reviews/2026-12-26-m5u-showing-the-picture.md)):** built and
+    tested, not pushed yet, not on AROS. M4k and M4l now check the order of reads and writes too.
+17. **M5v, Level Seven: the x turns green when a wall would hit, and a longer rest after going back (D345, D346, [record](../../raw/reviews/2026-12-26-m5v-level-seven-green-x.md)):**
+    built and tested, not pushed yet, not on AROS, not played by hand yet. Chapters 2 to 5 get their bosses once the owner finds this one right.
+    The next free decision number is D347.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.

@@ -509,6 +509,16 @@ Houses and trees in the village no longer sink; where one hides Kathy, her outli
 in all styles (D342, D343). The owner approved it. Built and
 tested, not pushed yet, not on AROS. Record: [M5t](../../raw/reviews/2026-12-26-m5t-her-outline.md)
 
+## M5u — Two timing faults in showing the picture (built 2026-12-26)
+
+The window's image now waits for the acquire, and the picture for the black before it (D344). Built and tested, not pushed yet, not on
+AROS. Record: [M5u](../../raw/reviews/2026-12-26-m5u-showing-the-picture.md)
+
+## M5v — Level Seven: the green x and a longer rest (built 2026-12-26)
+
+The asked door's x turns green while its wall would hit the boss (D345); after going back in time the boss rests four seconds (D346). Built
+and tested, not pushed yet, not on AROS, not played by hand yet. Record: [M5v](../../raw/reviews/2026-12-26-m5v-level-seven-green-x.md)
+
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 
 Owner decision: continue M4 milestone work into M5 per GDD v3 milestone table.

@@ -110,8 +110,8 @@ TEXT Nothing but a wall.
 PAGE boss1 none
 TITLE Two ways to stop it
 TEXT It comes to you the shortest way.
-TEXT Wait at a door until it stands
-TEXT on the red x. Then press FIRE,
+TEXT Wait at a door until the red x
+TEXT turns green. Then press FIRE,
 TEXT and the wall falls on it.
 TEXT
 TEXT Three hits, and it is gone.

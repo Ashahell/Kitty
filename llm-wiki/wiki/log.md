@@ -1684,3 +1684,13 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-26-m5t-her-outline.md (D342, D343)
 - Updated: Handoff: start here
+
+## [2026-12-26] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-26-m5u-showing-the-picture.md (D344)
+- Updated: Handoff: start here
+
+## [2026-12-26] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-26-m5v-level-seven-green-x.md (D345, D346)
+- Updated: Handoff: start here
