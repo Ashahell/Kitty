@@ -5,6 +5,12 @@
   skill. AROS builds go only through the Makefile after `. Docs/Development/aros-env.sh`.
 - When the task touches AROS drivers, libraries, loading or public interfaces, or builds an AROS
   binary, load the `aros-architecture` skill and follow its guardrails.
+- When you change what is freed, or how tasks or threads wait for each other (locks, signals, new
+  tasks), your report needs a paragraph that starts with `Lifetime test:` and names a test that
+  fails without your change, the memory checker it ran under (AddressSanitizer), and, if tasks or
+  locks are involved, several tasks at once with forced delays where a task switch can happen.
+  Claim only what you ran. If none is possible: `Lifetime test: none (<reason>)`. The launcher
+  checks this on your finished patch.
 - Spend your time on code. After the session a script runs every gate on your patch (`tools/gates.sh`:
   lint, all suites, hashes, UBSan, rooms, replays, frames, the AROS builds, aros_lint, stack). Run
   only the quick check the task names, and more only where the task asks for it.

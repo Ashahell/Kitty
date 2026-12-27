@@ -27,7 +27,9 @@
 #      it at 100000 characters;
 #   4. writes DIR/stop_report.txt, the evidence for why the run ended: exit code, h2run's last
 #      lines, the patch's files, the trajectory's end, and the Basalt server's last completions
-#      when $BASALT_LOG names its log (end=length = a reply cut at the output cap);
+#      when $BASALT_LOG names its log (end=length = a reply cut at the output cap). It also holds
+#      the AROS guard's verdict on changes.patch (archguard.py --report, read with the run's
+#      report.md): an ERROR there means the patch is not ready to merge;
 #   5. runs tools/gates.sh on the run's changes.patch, in the same sandbox, also after a timeout:
 #      the model writes code, this script checks it, and no tokens go into gates. A script
 #      <round>_gates.sh beside the brief <round>_opencode_prompt.md runs as this round's own
@@ -146,6 +148,14 @@ unset NVIDIA_API_KEY
     tail -n 5 "$out/h2run.log" 2>/dev/null || echo "(no h2run.log)"
     echo; echo "== changes.patch files"
     grep '^diff --git' "$out/changes.patch" 2>/dev/null | sed 's/^diff --git a\///; s/ b\/.*//' | grep . || echo "(none)"
+    echo; echo "== archguard on changes.patch, with the run's report"
+    if [ -s "$out/changes.patch" ]; then
+        find "$out/harvest" -name 'report*.md' -exec cat {} + > "$out/report_text.md" 2>/dev/null || true
+        python3 -I "$HOME/.claude/skills/aros-architecture/archguard.py" "$out/changes.patch" \
+            --report "$out/report_text.md" || true
+    else
+        echo "(no patch)"
+    fi
     echo; echo "== trajectory.txt: $(wc -c 2>/dev/null < "$out/trajectory.txt" || echo 0) bytes; last 80 lines"
     tail -n 80 "$out/trajectory.txt" 2>/dev/null || echo "(no trajectory)"
     if [ -n "${BASALT_LOG:-}" ] && [ -r "$BASALT_LOG" ]; then
@@ -154,6 +164,7 @@ unset NVIDIA_API_KEY
         grep ' done ' "$BASALT_LOG" | tail -n 10
     fi
 } > "$out/stop_report.txt" 2>&1
+grep -E '^\[(ERROR|SUMMARY)\]' "$out/stop_report.txt" || true
 echo "h2_dispatch_launch: exit $rc; stop report in $out/stop_report.txt"
 if [ $gates = 1 ] && [ -s "$out/changes.patch" ]; then
     own=${task%_opencode_prompt.md}_gates.sh
