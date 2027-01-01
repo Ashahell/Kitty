@@ -18,6 +18,9 @@ void mod_load(Audio&, const u8* mod, size_t n);
 void mod_mute(Audio&, u8 channel, bool muted);
 void mod_seek(Audio&, u32 position);
 void mod_free(Audio&);
+struct Sfx { u8 wave, slide, vol, n; u16 ms; u16 hz[5]; };   // n notes of ms each; vol 0..64 (D349)
+void sfx_play(Audio&, const Sfx& s);       // s stays where it is until it is over
+void sfx_mix(Audio&, i16* buf, u32 frames);
 void mod_order(Audio&, u8 order);          // from the start of a place in the order table (D304)
 struct GuruCtx;
 void guru_report(GuruCtx&, const char* file, u32 line, const char* msg);

@@ -2,6 +2,7 @@
 ROOM r31_join_intro 14 5 ch3
 SEED 0x31
 PAR 130 2 1
+HINT hold fire: record a clone
 GRID
 ##############
 #............#

@@ -15,6 +15,7 @@ GDD v3 (`Docs/Development/kitty_core_awakening_design_v3.md`) is the current gam
   - "Until one leaves" at a Semaphore Gate means: until a cat with a place steps on the gate's exit pad (owner, 2026-12-25).
   - Of the finale (3.3) the last room, the warm reboot and the credits are built (M5b), and so are steps 1 to 3 and FORBID in the last room (M5c). The Contribs do not hold locks in the room yet. The scenes have music since M5d, and the swarm thins it. The splash has a theme since M5e. The premise (3.1) and the module per Core (3.2) are told in the game since M5g, with more backstory since M5h.
   - The player is Kathy, Kitty's ancestor, where this page and the GDD say Kitty, and C, not "the previous Kitty", wrote the old notes ([decision](../../raw/project/2026-12-25-c-wrote-the-old-notes.md)) (owner, 2026-12-25, [decision](../../raw/project/2026-12-25-player-is-kathy-and-long-game.md)).
+  - The owner wants a fuller story, more chapters and bosses that are minigames, upgraded for a price ([decisions](../../raw/project/2026-12-26-story-chapters-and-minigames.md), 2026-12-26; this replaces "no currency" in §6). Proposal, not judged yet: [storyline, draft 2](../../raw/game-design/2026-12-26-storyline-draft-2.md).
 - **§4:** the look level comes from the chapter and the device tier from the startup self-test. The two are independent.
   - Both tiers show the same level in each chapter.
   - NVK only adds resolution, frame rate and anti-aliasing.

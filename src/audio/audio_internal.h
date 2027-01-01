@@ -58,6 +58,15 @@ struct ModState {
 
 constexpr u32 FADE_TICKS = 40;
 
+// D349: sounds over the music. A sound is up to five notes, each a wave that dies away; it slides to the
+// next note's pitch when slide is set.
+enum SfxWave : u8 { SW_SQUARE = 0, SW_TRI, SW_NOISE };
+struct SfxVoice {
+    const Sfx* s;     // 0: silent
+    u32 at, phase, noise;
+};
+constexpr u32 SFX_VOICES = 4;
+
 struct Audio {
     u32 rate;
     u16 channels;
@@ -66,6 +75,8 @@ struct Audio {
     GuruCtx* g;
     ModState mp;
     bool opened;
+    SfxVoice voice[SFX_VOICES];
+    u32 sfx_n;        // sounds started, for the log and for taking turns
     u32 fade;         // ticks of a fade that are left; at 1 it is silent (D306)
 };
 

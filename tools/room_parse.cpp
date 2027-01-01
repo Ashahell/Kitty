@@ -605,6 +605,15 @@ bool chapter_parse_file(const char* path, ChapterDef* out) {
                 break;
             }
             std::snprintf(r.room[r.count++], CHAPTER_PATH_LEN, "%s", tok[1]);
+        } else if (std::strcmp(tok[0], "CLICKS") == 0) {     // D362
+            if (!seen) { ok = fail("CLICKS before CHAPTER"); break; }
+            if (nt != 2 || tok[1][0] < '1' || tok[1][0] > '9' || tok[1][1]) { ok = fail("CLICKS takes a level, 1 to 9"); break; }
+            if (r.count >= CHAPTER_MAX_ROOMS) { ok = fail("too many rooms"); break; }
+            std::snprintf(r.room[r.count++], CHAPTER_PATH_LEN, "clicks:%c", tok[1][0]);
+        } else if (std::strcmp(tok[0], "FLAGS") == 0) {
+            if (!seen || r.count) { ok = fail("FLAGS comes after CHAPTER, before its rooms"); break; }
+            if (nt != 2 || tok[1][0] < '1' || tok[1][0] > '9' || tok[1][1]) { ok = fail("FLAGS takes 1 to 9"); break; }
+            r.first = (u32)(tok[1][0] - '0');
         } else {
             ok = fail("unknown word '%s'", tok[0]);
             break;
@@ -624,8 +633,8 @@ int chapter_bit(const ChapterDef& c, u32 room) {
     if (std::strlen(c.name) != 3 || c.name[0] != 'c' || c.name[1] != 'h') return -1;
     int ch = c.name[2] - '0';
     if (ch < 1 || ch > 5) return -1;
-    if (room > 11 || room >= c.count) return -1;
-    return (ch - 1) * 12 + (int)room;
+    if (c.first + room > 11 || room >= c.count) return -1;
+    return (ch - 1) * 12 + (int)(c.first + room);
 }
 
 // M4f (D253): the room a chapter resumes at — the first whose flag is not
@@ -647,4 +656,8 @@ u32 chapter_won(const ChapterDef& c, u64 flags) {
         if (bit >= 0 && ((flags >> bit) & 1ull)) n++;
     }
     return n;
+}
+
+u32 chapter_clicks(const ChapterDef& c, u32 room) {
+    return room < c.count && std::strncmp(c.room[room], "clicks:", 7) == 0 ? (u32)(c.room[room][7] - '0') : 0u;
 }

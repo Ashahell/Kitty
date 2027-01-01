@@ -774,6 +774,80 @@ build/tests/t-boing: build/tests/t-boing.o build/tests/obj/boing.o build/tests/o
 	g++ $^ -o $@
 TESTS += build/tests/t-boing
 
+# D347: the digging game, as Boing!.
+build/tests/obj/dig.o: src/disk/dig.cpp src/disk/dig.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-dig.o: tests/t-dig.cpp src/disk/dig.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-dig: build/tests/t-dig.o build/tests/obj/dig.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-dig
+
+# D353: The Screens, as the digging game.
+build/tests/obj/screens.o: src/disk/screens.cpp src/disk/screens.h src/disk/screens_levels.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/obj/screens_hint.o: src/disk/screens_hint.cpp src/disk/screens.h src/disk/screens_levels.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-screens.o: tests/t-screens.cpp src/disk/screens.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-screens: build/tests/t-screens.o build/tests/obj/screens.o build/tests/obj/screens_hint.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-screens
+
+# D356: The Lost Clicks, as the digging game.
+build/tests/obj/clicks.o: src/disk/clicks.cpp src/disk/clicks.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-clicks.o: tests/t-clicks.cpp src/disk/clicks.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-clicks: build/tests/t-clicks.o build/tests/obj/clicks.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-clicks
+
+# D367: The Beam, as the digging game.
+build/tests/obj/beam.o: src/disk/beam.cpp src/disk/beam.h src/disk/beam_levels.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-beam.o: tests/t-beam.cpp src/disk/beam.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-beam: build/tests/t-beam.o build/tests/obj/beam.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-beam
+
+# D369: Copper Run, as the digging game.
+build/tests/obj/copper.o: src/disk/copper.cpp src/disk/copper.h src/roomart/sprites.h src/ui/menu.h src/ui/font.h
+	@mkdir -p $(dir $@)
+	g++ $(ENGINE_FLAGS) $(RELEASE_FLAGS) $(INC_SIM) -fwrapv -c $< -o $@
+
+build/tests/t-copper.o: tests/t-copper.cpp src/disk/copper.h src/ui/menu.h
+	@mkdir -p $(dir $@)
+	g++ -std=c++20 -O2 -g -Wall -Wextra -Werror -Isrc/disk $(INC_TEST) -c $< -o $@
+
+build/tests/t-copper: build/tests/t-copper.o build/tests/obj/copper.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/settings.o
+	@mkdir -p build/tests
+	g++ $^ -o $@
+TESTS += build/tests/t-copper
+
 build/tests/t-menu: build/tests/t-menu.o build/tests/obj/font.o build/tests/obj/menu.o build/tests/obj/story.o build/tests/obj/story_later.o build/tests/obj/type.o build/tests/obj/settings.o
 	@mkdir -p build/tests
 	g++ $^ -o $@
@@ -1115,7 +1189,7 @@ tests: $(TESTS)
 
 test: $(TESTS)
 	@f=0; \
-	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-boing t-splash t-assets t-palcheck t-roomview t-roomiso t-roomart t-fuzz; do \
+	for t in t-modplay t-vkresult t-tier t-selftest t-pacing t-guru t-rtfmt t-sim t-snapshot t-input t-level t-flowfield t-save t-session t-hub t-seq t-look t-settings t-menu t-boing t-dig t-screens t-clicks t-beam t-copper t-splash t-assets t-palcheck t-roomview t-roomiso t-roomart t-fuzz; do \
 	  if [ "$$t" = t-modplay ]; then build/tests/$$t tests/fixtures/test.mod > build/tests/$$t.log 2>&1; else build/tests/$$t > build/tests/$$t.log 2>&1; fi; \
 	  rc=$$?; echo "$$t rc=$$rc"; [ $$rc = 0 ] || f=1; \
 	done; exit $$f
@@ -1773,6 +1847,39 @@ test-ubsan:
 	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
 	    tests/t-boing.cpp build/tests-ubsan/obj/boing.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-boing
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/dig.cpp \
+	    -o build/tests-ubsan/obj/dig.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-dig.cpp build/tests-ubsan/obj/dig.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-dig
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/screens.cpp \
+	    -o build/tests-ubsan/obj/screens.o
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/screens_hint.cpp \
+	    -o build/tests-ubsan/obj/screens_hint.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-screens.cpp build/tests-ubsan/obj/screens.o build/tests-ubsan/obj/screens_hint.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-screens
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/clicks.cpp \
+	    -o build/tests-ubsan/obj/clicks.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-clicks.cpp build/tests-ubsan/obj/clicks.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-clicks
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/beam.cpp \
+	    -o build/tests-ubsan/obj/beam.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-beam.cpp build/tests-ubsan/obj/beam.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-beam
+	g++ -std=c++20 -fno-exceptions -fno-rtti -ffp-contract=off -Wall -Wextra -Werror -O1 -g \
+	    -fsanitize=undefined -fno-sanitize-recover -fwrapv $(INC_SIM) -c src/disk/copper.cpp \
+	    -o build/tests-ubsan/obj/copper.o
+	g++ -std=c++20 -O1 -g -fsanitize=undefined -fno-sanitize-recover -Isrc/disk $(INC_TEST) \
+	    tests/t-copper.cpp build/tests-ubsan/obj/copper.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o \
+	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-copper
 	g++ build/tests-ubsan/t-menu.o build/tests-ubsan/obj/font.o build/tests-ubsan/obj/menu.o build/tests-ubsan/obj/story.o build/tests-ubsan/obj/story_later.o build/tests-ubsan/obj/type.o \
 	    build/tests-ubsan/obj/settings.o -o build/tests-ubsan/t-menu \
 	    -fsanitize=undefined -fno-sanitize-recover -Wl,--as-needed
@@ -1876,6 +1983,11 @@ test-ubsan:
 	build/tests-ubsan/t-settings
 	build/tests-ubsan/t-menu
 	build/tests-ubsan/t-boing
+	build/tests-ubsan/t-dig
+	build/tests-ubsan/t-screens
+	build/tests-ubsan/t-clicks
+	build/tests-ubsan/t-beam
+	build/tests-ubsan/t-copper
 	build/tests-ubsan/t-splash
 	build/tests-ubsan/t-palcheck
 	build/tests-ubsan/t-roomview

@@ -16,6 +16,10 @@
   (`BOSS_LONG_REST`). After a hit or a daze it is still 1.5 s. Measured standing still at the first door: caught again 6.7 s after going
   back; by the shorter rest that was 4.2 s.
 - The room, the guard, the boss's speed, the pounce and both ways to win are unchanged.
+- **Played by the owner on 2026-12-26: won with six lives left** (one the time before). First wall hit, and the pounce on the dazed boss
+  worked, both for the first time by hand. Four of six walls missed; caught three times, never again within eight seconds.
+- **Open, a shortcut:** the last wall missed, the boss caught her, and going back put the boss in its lair with that wall undone.
+  Dropped again at once, it shut the boss in and won. Proposed: after going back the doors work only once the boss has left its lair.
 - Checks: t-session (green against the hit at 200 moments, not green away from the door, the rest); m5q has a run "rest" (green in the
   picture, at least 280 ticks until the next catch). Nine gates 9 of 9; live gates M4g to M4l, M4n, M4o, M4p, M5g, M5j, M5q pass; M4m not
   run. AROS build passes, aros_lint 0 ERR 0 WARN. Not run on AROS or the Dell. **Not played by hand yet.**

@@ -218,6 +218,35 @@ int main(int argc, char** argv) {
         g_fail = 1;
     }
 
+    {   // D349: a sound is heard, ends by itself, and never wraps round
+        static const Sfx loud = { 0, 0, 64, 2, 40, { 440, 880 } }, slide = { 2, 1, 64, 5, 20, { 900, 60, 700, 80, 400 } }, tri = { 1, 1, 64, 2, 40, { 1000, 50 } };
+        static Audio fx;
+        static i16 out[960 * 2];
+        std::memset(&fx, 0, sizeof fx);
+        fx.rate = 48000;
+        static Audio low;
+        static i16 under[960 * 2];
+        std::memset(&low, 0, sizeof low);
+        low.rate = 48000;
+        for (Audio* x : { &fx, &low }) { sfx_play(*x, loud); sfx_play(*x, slide); sfx_play(*x, tri); }
+        u32 heard = 0, wrapped = 0, ticks = 0;
+        for (; ticks < 20; ticks++) {                    // the same sounds over a high and over no level
+            for (i16& v : out) v = 30000;
+            for (i16& v : under) v = 0;
+            sfx_mix(fx, out, 960);
+            sfx_mix(low, under, 960);
+            u32 other = 0;
+            for (u32 i = 0; i < 960 * 2; i++) { other += out[i] != 30000; wrapped += out[i] < under[i]; }
+            if (!other) break;
+            heard++;
+        }
+        check("sfx_heard_and_over", heard == 5 && ticks == 5);
+        check("sfx_no_wrap", wrapped == 0);
+        for (i16& v : out) v = 123;
+        sfx_mix(fx, out, 960);
+        check("sfx_silent_adds_nothing", out[0] == 123 && out[1919] == 123);
+    }
+
     const char* bad[4] = { "bad_len0.mod", "bad_len129.mod",
                            "bad_trunc_pattern.mod", "bad_trunc_sample.mod" };
     const char* names[4] = { "reject_len0", "reject_len129",

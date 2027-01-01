@@ -1694,3 +1694,60 @@
 - Disposition: Update
 - Raw: raw/reviews/2026-12-26-m5v-level-seven-green-x.md (D345, D346)
 - Updated: Handoff: start here
+
+## [2026-12-26] ingest | Game design v3
+- Disposition: Update
+- Raw: raw/project/2026-12-26-story-chapters-and-minigames.md; raw/game-design/2026-12-26-storyline-draft-1.md; raw/game-design/2026-12-26-storyline-draft-2.md
+- Updated: Handoff: start here
+
+## [2026-12-26] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-26-m5w-digging-rough-version.md (D347)
+- Updated: Handoff: start here
+
+## [2026-12-26] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-26-m5x-digging-built-out.md (D348, D349)
+- Updated: Handoff: start here
+
+## [2026-12-26] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-26-m5y-digging-boss-in-room-12.md (D350)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-27-m5z-level-sevens-floppy.md (D351)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-27-m6a-names-and-pages-of-draft-2.md (D352)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-27-m6b-the-screens-rough-version.md (D353)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-27-m6b-the-screens-rough-version.md (D355)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-27-m6c-the-lost-clicks.md (D356 to D361)
+- Raw: raw/reviews/2026-12-27-m6d-the-lost-clicks-is-chapter-2.md (D362 to D365)
+- Updated: Handoff: start here
+
+## [2026-12-28] ingest | M4 implementation
+- Disposition: Update
+- Raw: raw/reviews/2026-12-28-m6e-the-beam-rough-version.md (D366 to D369)
+- Updated: Handoff: start here
+
+## [2026-12-27] ingest | Wiki branch practice
+- Disposition: Update
+- Raw: raw/process/2026-12-27-main-push-ce91ed7.md
+- Updated: Handoff: start here
+- Updated: M4 implementation

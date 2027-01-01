@@ -38,13 +38,15 @@ void room_compile(const RoomSource& src, RoomBin* out, u16 room_id);
 
 // M4e (D249): a chapter — the rooms played in order. CHAPTER name comes
 // first and once (the room parser's id rule); then ROOM path, 1 to 32
-// times. `;` starts a comment and blank lines are skipped.
+// times. D362: CLICKS n is a level of The Lost Clicks in a room's place (its path reads "clicks:n"), and
+// FLAGS n leaves the chapter's first n flags alone (older rooms had them). `;` starts a comment and blank lines are skipped.
 constexpr u32 CHAPTER_MAX_ROOMS = 32;
 constexpr u32 CHAPTER_PATH_LEN = 96;
 
 struct ChapterDef {
     char name[24];
     u32 count;
+    u32 first;                   // D362: the flag of its first room
     char room[CHAPTER_MAX_ROOMS][CHAPTER_PATH_LEN];
 };
 
@@ -66,3 +68,6 @@ u32 chapter_resume(const ChapterDef& c, u64 flags);
 // M4i (D264): how many of the chapter's rooms are won. A chapter is finished when
 // that is c.count.
 u32 chapter_won(const ChapterDef& c, u64 flags);
+
+// D362: which level of The Lost Clicks a chapter's room is, from 1; 0 for a room.
+u32 chapter_clicks(const ChapterDef& c, u32 room);

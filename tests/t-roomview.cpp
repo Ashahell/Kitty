@@ -736,6 +736,9 @@ static void test_chapter_parse() {
     long_text[lo] = 0;
     chapter_refuses_text("ch_long_line.chapter", long_text, "a line longer than its buffer is refused");
 
+    chapter_refuses_text("ch_clicks_0.chapter", "CHAPTER c\nCLICKS 0\n", "D362: CLICKS 0 is refused");
+    chapter_refuses_text("ch_clicks_12.chapter", "CHAPTER c\nCLICKS 12\n", "D362: CLICKS 12 is refused");
+    chapter_refuses_text("ch_flags_late.chapter", "CHAPTER c\nCLICKS 1\nFLAGS 3\n", "D362: FLAGS after a room is refused");
     chapter_refuses_text("ch_chap_0.chapter", "CHAPTER\nROOM tests/rooms/r01_corridor.room\n",
                          "CHAPTER with no value is refused");
     chapter_refuses_text("ch_chap_2.chapter", "CHAPTER ch1 extra\nROOM tests/rooms/r01_corridor.room\n",
@@ -814,13 +817,19 @@ static void test_chapter_flags() {
 
 // --- the chapter files of the game (D264) --------------------------------------
 static void test_game_chapters() {
-    static const char* const first[] = { "r01_corridor", "r21_fork_intro", "r31_join_intro", "r24_lock", "r51_sema_intro" };
+    static const char* const first[] = { "r01_corridor", 0, "r31_join_intro", "r24_lock", "r51_sema_intro" };
     for (u32 i = 0; i < 5; i++) {
         char path[64], room[64];
         std::snprintf(path, sizeof path, "data/chapters/ch%u.chapter", i + 1);
         std::snprintf(room, sizeof room, "tests/rooms/%s.room", first[i]);
         ChapterDef c;
         check(chapter_parse_file(path, &c), path);
+        if (!first[i]) {                             // D362: Chapter 2 is The Lost Clicks, after three flags of older rooms
+            check(c.count == 7 && c.first == 3 && chapter_clicks(c, 0) == 1 && chapter_clicks(c, 6) == 7 && !chapter_clicks(c, 7), "D362: its levels");
+            check(chapter_bit(c, 0) == 15 && chapter_bit(c, 6) == 21 && !chapter_won(c, 0x7fffull) && chapter_won(c, 0x3f8000ull) == 7, "D362: and their flags");
+            continue;
+        }
+        check(!chapter_clicks(c, 0), "a room is no level");
         check(c.count == (i == 0 ? 12u : i == 2 ? 4u : i == 4 ? 5u : 3u) && !std::strcmp(c.room[0], room), "D264: its rooms");
         check(chapter_bit(c, 0) == (int)i * 12, "D264: its name gives it its own flags");
     }

@@ -68,8 +68,7 @@ struct MenuState {
     u8 hub;             // M4i D267: 1: a room of the whole game plays, and WORKBENCH leaves it
     u8 game;            // the game being played, 0..2
     u8 state[3];        // MenuGame
-    u8 won[3], rooms;   // rooms won in each game, of the chapter's
-    char chapter[4];
+    u8 at[3];           // D366: the chapter each game is in
     char key[KEY_COUNT][10];
 };
 
@@ -106,6 +105,9 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out);
 
 // M4i (D266): two centred lines under the hub, letters shown as capitals. Added after a
 // frame's last rect.
+// D351: Frederick's disks to choose from: have and sel by disk, sel == SHELF_DISKS is the way back.
+constexpr u32 SHELF_DISKS = 3;
+void shelf_frame(u32 have, u32 sel, UiFrame* out);
 void caption_frame(const char* line1, const char* line2, UiFrame* out);
 
 // M3z (D246): add the requester dialog to a frame that holds rects only.

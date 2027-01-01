@@ -239,11 +239,8 @@ static void row_text(const MenuState& m, const Settings& s, u32 row, bool select
         if (row >= 3u) break;
         label = "SLOT ";
         if (m.state[row] == MENU_GAME_USED) {
-            put(t->value, sizeof t->value, m.chapter);
-            put(t->value, sizeof t->value, " ");
-            put_num(t->value, sizeof t->value, m.won[row]);
-            put(t->value, sizeof t->value, "/");
-            put_num(t->value, sizeof t->value, m.rooms);
+            put(t->value, sizeof t->value, "CHAPTER ");
+            put_num(t->value, sizeof t->value, m.at[row]);
         } else value = m.state[row] == MENU_GAME_BAD ? "DAMAGED" : "EMPTY";
         break;
     case MENU_ERASE: label = row ? "ERASE SLOT " : "KEEP SLOT "; break;
@@ -301,6 +298,25 @@ void menu_frame(const MenuState& m, const Settings& s, UiFrame* out) {
     for (u32 i = 0; i < 3u; i++) centred(kFooterY0 + (float)i * kFooterStep, hint[i]);
 }
 
+void shelf_frame(u32 have, u32 sel, UiFrame* out) {
+    static const char* const name[SHELF_DISKS + 1] = { "FF 1121  Boing!", "FF 1122  Digging", "FF 1123  The Lost Clicks", "Back to the village" };
+    static const char* const about[SHELF_DISKS + 1] = { "Hit the floppies with the ball", "Dig for bytes, and mind the blocks", "Get them home, past the wild pointer", "" };
+    out->nrect = out->nquad = 0;
+    frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, 0);
+    frame_rect(out, 24.0f, 40.0f, 296.0f, 42.0f, 7);
+    // D364: only the disks he has. How many are still lost, and where, he does not say.
+    auto here = [&](u32 i) { return i == SHELF_DISKS || (have >> i & 1u); };
+    float y = 69.0f;
+    for (u32 i = 0; i < sel; i++) if (i < SHELF_DISKS && here(i)) y += 28.0f;
+    if (sel <= SHELF_DISKS && here(sel)) frame_rect(out, 24.0f, y, 296.0f, y + 18.0f, 2);
+    auto mid = [&](float y, const char* t, u8 pal) { page_text(out, ((float)UI_W - (float)(text_len(t) * FONT_GLYPH_W)) / 2.0f, y, t, pal); };
+    mid(24.0f, "Frederick's disks", 7);
+    y = 74.0f;
+    for (u32 i = 0; i <= SHELF_DISKS; i++) if (here(i)) { page_text(out, 40.0f, y, name[i], 13); y += 28.0f; }
+    if (sel <= SHELF_DISKS && here(sel)) mid(180.0f, about[sel], 4);
+    mid(231.0f, "up/down: choose   fire: start", 7);
+}
+
 void caption_frame(const char* line1, const char* line2, UiFrame* out) {
     if (!out) return;
     char t[2][40] = {};
@@ -346,8 +362,8 @@ bool reboot_frame(u32 tick, UiFrame* out) {
         return true;
     }
     frame_rect(out, 0.0f, 0.0f, (float)UI_W, (float)UI_H, MENU_PAL_PANEL);
-    static const char* const line[7] = { "EXEC       RESIDENT", "INTUITION  RESIDENT", "GRAPHICS   RESIDENT",
-                                         "DOS        RESIDENT", "LAYERS     RESIDENT", "ALL CORES ONLINE", "ALL SAVES KEPT" };
+    static const char* const line[7] = { "EXEC       RESIDENT", "GRAPHICS   RESIDENT", "LAYERS     RESIDENT",   // D352: the order AROS starts them in
+                                         "INTUITION  RESIDENT", "DOS        RESIDENT", "ALL TASKS READY", "ALL SAVES KEPT" };
     for (u32 i = 0; i < 7u && tick >= FIRST + LINE * i; i++) {
         frame_text(out, 84.0f, 64.0f + 16.0f * (float)i + (i >= 5u ? 8.0f : 0.0f), line[i], i >= 5u ? MENU_PAL_HILITE : MENU_PAL_TEXT);
     }

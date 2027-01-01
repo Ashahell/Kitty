@@ -16,6 +16,11 @@
 #include "sim_types.h"
 #include "platform.h"
 #include "boing.h"
+#include "dig.h"
+#include "screens.h"
+#include "clicks.h"
+#include "beam.h"
+#include "copper.h"
 
 constexpr u32 DISK_MAGIC      = 0x4449534b;           // 'DISK'
 constexpr u32 DISK_VERSION    = 1;

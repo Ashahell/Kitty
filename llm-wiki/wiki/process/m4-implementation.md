@@ -500,24 +500,74 @@ tested, on `main` since `865b978`, not on AROS. Record: [M5r](../../raw/reviews/
 ## M5s — the story's pages grow with the chapters (built 2026-12-25)
 
 Chapter 1 keeps the README of the 1980s; the pages of Chapters 2 to 5 are a Workbench 2 help window, a web page of the 1990s, a document
-viewer and a dark page of today, with a second, smooth lettering (D341). The owner approved the looks. Built and tested, not pushed yet, not on AROS. Record:
+viewer and a dark page of today, with a second, smooth lettering (D341). The owner approved the looks. Built and tested, on `main` since `ce91ed7`, not on AROS. Record:
 [M5s](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)
 
 ## M5t — Kathy's outline through the houses (built 2026-12-26)
 
 Houses and trees in the village no longer sink; where one hides Kathy, her outline shows through, a lighter or darker shade of what hides her,
 in all styles (D342, D343). The owner approved it. Built and
-tested, not pushed yet, not on AROS. Record: [M5t](../../raw/reviews/2026-12-26-m5t-her-outline.md)
+tested, on `main` since `ce91ed7`, not on AROS. Record: [M5t](../../raw/reviews/2026-12-26-m5t-her-outline.md)
 
 ## M5u — Two timing faults in showing the picture (built 2026-12-26)
 
-The window's image now waits for the acquire, and the picture for the black before it (D344). Built and tested, not pushed yet, not on
+The window's image now waits for the acquire, and the picture for the black before it (D344). Built and tested, on `main` since `ce91ed7`, not on
 AROS. Record: [M5u](../../raw/reviews/2026-12-26-m5u-showing-the-picture.md)
 
 ## M5v — Level Seven: the green x and a longer rest (built 2026-12-26)
 
 The asked door's x turns green while its wall would hit the boss (D345); after going back in time the boss rests four seconds (D346). Built
-and tested, not pushed yet, not on AROS, not played by hand yet. Record: [M5v](../../raw/reviews/2026-12-26-m5v-level-seven-green-x.md)
+and tested, on `main` since `ce91ed7`, not on AROS, not played by hand yet. Record: [M5v](../../raw/reviews/2026-12-26-m5v-level-seven-green-x.md)
+
+### M5w: a rough digging game (2026-12-26)
+
+Three small levels and Level Seven as a digging game, started with `kitty --dig`; the present fight stays (D347). Built and tested, not pushed yet,
+not on AROS, not played by hand yet. Record: [M5w](../../raw/reviews/2026-12-26-m5w-digging-rough-version.md)
+
+### M5x: the digging game built out (2026-12-26)
+
+The owner called M5w fun. Seven levels, a second half for the boss (D348), sounds (D349). Built and tested, not pushed yet, not on AROS,
+not played by hand yet. Record: [M5x](../../raw/reviews/2026-12-26-m5x-digging-built-out.md)
+
+### M5y: the digging boss in room 12 (2026-12-26)
+
+Chapter 1's last room is now the digging Level Seven, with the chapter's lives (D350). Built and tested, not pushed yet, not on AROS,
+not played by hand from the chapter yet. Record: [M5y](../../raw/reviews/2026-12-26-m5y-digging-boss-in-room-12.md)
+
+### M5z: Level Seven's floppy, Frederick's shelf (2026-12-27)
+
+The boss leaves the digging game's floppy; Frederick has a shelf to choose from, and Boing! no longer starts over after a win (D351). Built and
+tested, not pushed yet, not on AROS. Record: [M5z](../../raw/reviews/2026-12-27-m5z-level-sevens-floppy.md)
+
+### M6a: draft 2's names, pages and notes (2026-12-27)
+
+Chapters 1 to 5 tell storyline draft 2 in the old rooms (D352). The owner approved the text. Built and tested, not pushed yet, not on AROS.
+Record: [M6a](../../raw/reviews/2026-12-27-m6a-names-and-pages-of-draft-2.md)
+
+### M6b: The Screens, a rough version (2026-12-27)
+
+Seven puzzles with windows and a sliding screen, on their own with `--screens` (D353), and H for a hint (D354). Intuition sleeps, so Kathy pushes everything by hand, until it wakes after the last level (D355). Built and tested, not pushed yet, not on AROS.
+Record: [M6b](../../raw/reviews/2026-12-27-m6b-the-screens-rough-version.md)
+
+### M6c: The Lost Clicks, a rough version (2026-12-27)
+
+Three levels in the spirit of Lemmings, on their own with `--clicks` (D356): Kathy gets clicks and key presses to the right program, which is Intuition's own work. Meant for Chapter 2;
+after the owner's first try with a queue, a circle warning, a clearer bottom line and a calmer start (D357), and with a boss, The Pointer (D359). The Screens is set aside for Chapter 4. Built and tested, not pushed yet, not on AROS.
+Record: [M6c](../../raw/reviews/2026-12-27-m6c-the-lost-clicks.md)
+
+### M6d: The Lost Clicks is Chapter 2 (2026-12-27)
+
+Chapter 2 opens The Lost Clicks from the shop, level by level, with a save after each, pages before the first level and the boss, and the floppy FF 1123 for Frederick's shelf (D362). Six levels and the boss; levels 4 to 6 each add a rule (D363).
+Built and tested, not pushed yet; not run on AROS or the Dell.
+
+Record: [M6d](../../raw/reviews/2026-12-27-m6d-the-lost-clicks-is-chapter-2.md)
+
+### M6e: The Beam, a rough version (2026-12-28)
+
+Chapter 3's game: Kathy falls through the picture ahead of the beam that draws it (`src/disk/beam.cpp`, `--beam [1-4]`, D367), and its boss, Copper Run (`src/disk/copper.cpp`, D369). The game no longer
+counts rooms for the player; save slots show the chapter (D366). Not in the story yet.
+
+Record: [M6e](../../raw/reviews/2026-12-28-m6e-the-beam-rough-version.md)
 
 ## M5 — Chapters 4–5 + finale (started `44f8fd7`, 2026-12-19)
 

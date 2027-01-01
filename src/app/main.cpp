@@ -61,6 +61,14 @@ struct Opts {
     bool menu_open;        // M3o D191: start with the settings menu open (render/test hook)
     const char* seq;         // M3q: play a .kseq cutscene (demo/test hook)
     const char* splash;      // M3r D208: a .ksplash boot splash to show before the game, or 0
+    bool dig;                // D347: --game that opens the rough digging game, at dig_level
+    u32 dig_level;
+    bool screens;            // D353: --game that opens The Screens' rough version, at screens_level
+    u32 screens_level;
+    bool clicks;             // D356: --game that opens The Lost Clicks' rough version, at clicks_level
+    u32 clicks_level;
+    bool beam;               // D367: --game that opens The Beam's rough version, at beam_level
+    u32 beam_level;
     bool no_story;           // D308: a fresh game without the story's pages (test hook)
     bool title;              // D306: started without arguments: the splash of the game's era, until a key
     const char* skin;        // M3s D214: a .kskin skin package to draw the kitties from, or 0
@@ -177,6 +185,26 @@ static void render_frame(RendCtx& r, RScene& s, u32 tick, const MenuState* menu,
         if (strcmp(a, "--plant-key-off") == 0) { o.plant_key_off = true; continue; }  // D163
         if (strcmp(a, "--plant-alpha-off") == 0) { o.plant_alpha_off = true; continue; }  // D173 (debug)
         if (strcmp(a, "--plant-loader-fail") == 0) { o.plant_loader_fail = true; continue; }
+        if (strcmp(a, "--dig") == 0) {
+            o.game = o.dig = true;
+            if (i + 1 < argc && argv[i + 1][0] >= '1' && argv[i + 1][0] <= '7' && !argv[i + 1][1]) o.dig_level = (u32)(argv[++i][0] - '1');
+            continue;
+        }   // D347
+        if (strcmp(a, "--clicks") == 0) {
+            o.game = o.clicks = true;
+            if (i + 1 < argc && argv[i + 1][0] >= '1' && argv[i + 1][0] <= '7' && !argv[i + 1][1]) o.clicks_level = (u32)(argv[++i][0] - '1');
+            continue;
+        }
+        if (strcmp(a, "--beam") == 0) {
+            o.game = o.beam = true;
+            if (i + 1 < argc && argv[i + 1][0] >= '1' && argv[i + 1][0] <= '4' && !argv[i + 1][1]) o.beam_level = (u32)(argv[++i][0] - '1');
+            continue;
+        }   // D367
+        if (strcmp(a, "--screens") == 0) {
+            o.game = o.screens = true;
+            if (i + 1 < argc && argv[i + 1][0] >= '1' && argv[i + 1][0] <= '7' && !argv[i + 1][1]) o.screens_level = (u32)(argv[++i][0] - '1');
+            continue;
+        }   // D353
         if (strcmp(a, "--no-story") == 0) { o.no_story = true; continue; }   // D308
         if (strcmp(a, "--game") == 0) { o.game = true; continue; }   // M4i D266
         if (strcmp(a, "--iso") == 0) { o.iso = true; continue; }   // M4j D270
@@ -346,9 +374,15 @@ static_assert(sizeof(IsoVert) == sizeof(RVert), "IsoVert must be RVert's shape")
 // D302); after it the warm reboot and the credits (D298, D299).
 enum SceneId : u8 { SC_NONE = 0, SC_SWARM, SC_README, SC_CONTRIBS, SC_REBOOT, SC_CREDITS,
                     SC_DISK,                           // D316: one of Frederick's disks plays
-                    SC_OPENING, SC_CORE, SC_FREED, SC_FRED, SC_BOSS };   // D308, D309, D315: story_frame's pages
+                    SC_DIG,                            // D347: the digging game
+                    SC_SHELF,                          // D351: which of Frederick's disks
+                    SC_SCREENS,                        // D353: The Screens, a rough version (--screens)
+                    SC_CLICKS,                         // D356: The Lost Clicks, a rough version (--clicks)
+                    SC_BEAM,                           // D367: The Beam, a rough version (--beam)
+                    SC_OPENING, SC_CORE, SC_FREED, SC_FRED, SC_BOSS,
+                    SC_PUSH };                         // D308, D309, D315, D355: story_frame's pages
 // D314: Progress.stripes has a bit for each of Frederick's disks that was found, authors for each played.
-constexpr u32 DISK_1 = 1u;                // FF #1121, Boing!
+constexpr u32 DISK_1 = 1u, DISK_2 = 2u, DISK_3 = 4u, DISKS = DISK_1 | DISK_2 | DISK_3;   // FF #1121, Boing!; #1122, the digging game (D351); #1123, The Lost Clicks (D362)
 constexpr u64 STORY_SEEN = 1ull << 60;    // progress flag: past the five chapters' twelve each
 constexpr u32 SWARM_CLONES = 3, SWARM_TICKS = 200, CONTRIBS_TICKS = 450;
 
@@ -432,6 +466,15 @@ struct RunArgs {
     u32 scene_page;
     BoingState boing;       // D316
     bool kick;              // a fresh FIRE for it
+    DigGame dig;            // D347
+    ScrGame scr;            // D353; dig_back and dig_again are its keys too
+    ClkGame clk;                 // D356
+    BeamGame beam;                       // D367: The Beam
+    CopGame cop;                         // D369: its boss, beam.level BEAM_BOSS
+    u32 shelf;              // D351: the disk that is chosen
+    u8 shelf_dir;           // the arrow of the last tick
+    bool scr_help, help_down;   // D354: H, for The Screens
+    bool dig_back, dig_again;   // fresh presses for it
     u32 found;              // D314: ticks the line about the floppy still shows
     bool story;             // D308: a fresh game and the Cores have their pages
     bool sound;             // a windowed game has its own music (D304), until a sound device fails
@@ -463,9 +506,11 @@ static bool scene_alone(const RunArgs& a) { return a.scene_on && a.scene_on != S
 
 // D330: lives count in the game, in a chapter that is not finished yet. The story's own room and
 // the rooms of a finished chapter are free.
+static bool lives_count(const RunArgs& a) {
+    return a.chaps && a.chapter && !a.in_hub && !a.room_log && !chapter_clicks(*a.chapter, a.chapter_i) && chapter_won(*a.chapter, a.progress.flags) < a.chapter->count;
+}
 static bool lives_on(const RunArgs& a) {
-    return a.chaps && a.chapter && !a.in_hub && !a.room_log && !a.scene_on &&
-           chapter_won(*a.chapter, a.progress.flags) < a.chapter->count;
+    return !a.scene_on && lives_count(a);
 }
 
 // M4n D283, D284: the line under the picture while a player plays, or 0. A room that is
@@ -497,11 +542,9 @@ static const char* bottom_line(const RunArgs& a) {
         if (w.player.lose) { rt_fmt(back, sizeof back, "fire: again  %s: go back", key); return back; }
         if (w.player.win) {
             if (!a.chapter) return "fire: play again";
-            static char done[40];                    // D310
-            rt_fmt(done, sizeof done, "room %u of %u done. fire: next", a.chapter_i + 1, a.chapter->count);
-            if (a.chapter_i + 1 < a.chapter->count) return done;
+            if (a.chapter_i + 1 < a.chapter->count) return "room done. fire: next";   // D366: not how many there are
             if (last_room(a)) return "fire: warm reboot";
-            return a.chaps ? "all rooms done. fire: go on" : "chapter finished";
+            return a.chaps ? "room done. fire: go on" : "chapter finished";
         }
         u32 hits = session_boss_left(w);                                  // D335
         if (a.session->req_open && hits) return sim_boss_aim(w, a.session->req_open - 1) ? "now! fire!" : "fire when the x turns green";   // D345
@@ -601,7 +644,7 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
         if (line) line_frame(line, &uf);
         int p = hub_kitty_place(g.kitty, *hub->hd);
         if (!hub->scene_on && hub_at_fred(g.kitty, *hub->hd)) {
-            caption_frame("Frederick", hub->progress.stripes & DISK_1 ? "fire: play Boing!" : "fire: talk", &uf);
+            caption_frame("Frederick", !(hub->progress.stripes & DISKS) ? "fire: talk" : hub->progress.stripes & DISKS & ~hub->progress.authors ? "fire: a floppy for him!" : "fire: play his disks", &uf);
         }
         if (hub->scene_on == SC_CREDITS) credits_frame(hub->scene_tick, &uf);
         else if (hub->scene_on == SC_CONTRIBS) {
@@ -611,8 +654,8 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
             char name[40], does[40] = {};            // D310: what is behind the door, and what for
             const StoryCore& sc = STORY_CORE[(u32)p % STORY_CORES];
             if (g.ch[p].open) {
-                rt_fmt(name, sizeof name, "%s %u/%u", sc.name, g.ch[p].won, g.ch[p].rooms);
-                rt_fmt(does, sizeof does, g.ch[p].won < g.ch[p].rooms ? "fire: free %s" : "%s is free", sc.module);
+                rt_fmt(name, sizeof name, "%s", sc.name);
+                rt_fmt(does, sizeof does, g.ch[p].won < g.ch[p].rooms ? "fire: wake %s" : "%s is awake", sc.module);
             } else rt_fmt(name, sizeof name, "%s is closed", sc.name);
             caption_frame(name, does, &uf);
         }
@@ -660,12 +703,19 @@ static void render_room(RendCtx& r, RScene& scene, Session& sess, RoomGhost& gho
     r_present(r);
 }
 
+// D351: a disk she has and he has not told about yet, or 0.
+static u32 disk_told(const RunArgs& a) {
+    u32 d = a.progress.stripes & DISKS & ~a.progress.authors;
+    return d & (~d + 1u);                // the lowest
+}
+
 // D311: the pages' part that shows, and its page.
 static u32 scene_part(const RunArgs& a) {
     u32 c = (u32)(a.chapter - a.chaps);
-    if (a.scene_on == SC_FRED) return a.progress.stripes & DISK_1 ? PART_DISK1 : PART_FRED;
+    if (a.scene_on == SC_FRED) { u32 d = disk_told(a); return d == DISK_1 ? PART_DISK1 : d == DISK_2 ? PART_DISK2 : d ? PART_DISK3 : PART_FRED; }
     if (a.scene_on == SC_README) return PART_README;
-    if (a.scene_on == SC_BOSS) return PART_BOSS1;          // the only one so far
+    if (a.scene_on == SC_BOSS) return c == 1u ? PART_BOSS2 : PART_BOSS1;
+    if (a.scene_on == SC_PUSH) return a.scr.done ? PART_MOVES : PART_PUSH;
     return a.scene_on == SC_CORE ? PART_CORE + c : a.scene_on == SC_FREED ? PART_FREE + c : (u32)PART_OPENING;
 }
 
@@ -692,6 +742,25 @@ static void render_page(RunArgs& a, u32 tick) {
     } else if (a.scene_on == SC_DISK) {
         u32 nr = 0, nq = boing_frame(a.boing, g_art_q, ART_QUADS_MAX, &nr);
         r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_DIG) {
+        u32 nr = 0, nq = dig_frame(a.dig, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_SCREENS) {
+        r_page_colours(r, SCR_COLOUR);
+        u32 nr = 0, nq = scr_frame(a.scr, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_CLICKS) {
+        r_page_colours(r, CLK_COLOUR);
+        u32 nr = 0, nq = clk_frame(a.clk, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_BEAM) {
+        const bool boss = a.beam.level == BEAM_BOSS;
+        r_page_colours(r, boss ? COP_COLOUR : BEAM_COLOUR);
+        u32 nr = 0, nq = boss ? cop_frame(a.cop, g_art_q, ART_QUADS_MAX, &nr) : beam_frame(a.beam, g_art_q, ART_QUADS_MAX, &nr);
+        r_append_quads(r, g_art_q, nr, nq);
+    } else if (a.scene_on == SC_SHELF) {
+        shelf_frame(a.progress.stripes, a.shelf, &uf);
+        r_append_ui(r, uf);
     } else if (reboot_frame(a.scene_tick, &uf)) r_append_ui(r, uf);
     UIRects ui;
     std::memset(&ui, 0, sizeof ui);
@@ -728,6 +797,30 @@ static bool disk_lies(const RunArgs& a) {      // only in the game, and until it
     return a.chaps && a.room_src->disk && !(a.progress.stripes & DISK_1);
 }
 
+// M4f D254: a win in a chapter remembers the room — its flag is set once and the save written. A
+// failure keeps the flag in memory, so the next win writes it too; a bit already set writes nothing.
+static void room_won(RunArgs& a) {
+    int bit = chapter_bit(*a.chapter, a.chapter_i);
+    if (bit < 0 || (a.progress.flags >> bit) & 1ull) return;
+    a.progress.flags |= 1ull << (u32)bit;
+    if (a.scene_on == SC_DIG && !(a.progress.stripes & DISK_2)) {     // D351
+        a.progress.stripes |= DISK_2;
+        a.dig.prize = 1;
+        LOGF(*a.plat, "disk_found n=2");
+    }
+    if (a.scene_on == SC_CLICKS && a.clk.level == CLK_BOSS && !(a.progress.stripes & DISK_3)) {   // D362
+        a.progress.stripes |= DISK_3;
+        a.clk.prize = 1;
+        LOGF(*a.plat, "disk_found n=3");
+    }
+    if (chapter_won(*a.chapter, a.progress.flags) == a.chapter->count) lives_set(a.progress, LIVES);   // D330
+    if (sv_save(*a.plat, a.save_root, a.progress, a.game)) {
+        LOGF(*a.plat, "progress_saved flags=%016llx", (unsigned long long)a.progress.flags);
+    } else {
+        LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
+    }
+}
+
 static void room_safe(RunArgs& a);
 static void room_step(RunArgs& a) {
     Session& s = *a.session;
@@ -750,22 +843,7 @@ static void room_step(RunArgs& a) {
         if (a.hint) a.hint--;
         if (s.retry) room_reset(a);
     }
-    // M4f D254: a win in a chapter remembers the room — its flag is set
-    // once and the save written. A failure keeps the flag in memory, so the
-    // next win writes it too; a bit already set writes nothing.
-    if (s.world.player.win && a.chapter) {
-        int bit = chapter_bit(*a.chapter, a.chapter_i);
-        if (bit >= 0 && !((a.progress.flags >> bit) & 1ull)) {
-            a.progress.flags |= 1ull << (u32)bit;
-            if (chapter_won(*a.chapter, a.progress.flags) == a.chapter->count) lives_set(a.progress, LIVES);   // D330
-            if (sv_save(*a.plat, a.save_root, a.progress, a.game)) {
-                LOGF(*a.plat, "progress_saved flags=%016llx",
-                     (unsigned long long)a.progress.flags);
-            } else {
-                LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
-            }
-        }
-    }
+    if (s.world.player.win && a.chapter) room_won(a);
     // D314: she walks over the floppy; the save has it at once, also when the room is lost after it.
     const RoomSource& src = *a.room_src;
     if (disk_lies(a) && s.world.player.cell_x == src.disk_x && s.world.player.cell_y == src.disk_y) {
@@ -820,11 +898,22 @@ static void hub_fill(RunArgs& a) {
     }
 }
 
+// D362: Chapter 2 was three clone rooms, with its first three flags. Who won those has the chapter.
+static void progress_old(const RunArgs& a, Progress& p) {
+    if (a.chap_n < 2 || !a.chaps[1].first) return;
+    const ChapterDef& c = a.chaps[1];
+    u64 old = ((1ull << c.first) - 1u) << 12;
+    if ((p.flags & old) == old) for (u32 i = 0; i < c.count; i++) p.flags |= 1ull << (u32)chapter_bit(c, i);
+    if (chapter_won(c, p.flags) == c.count) p.stripes |= DISK_3;
+}
+
 // Kitty in the hub, at the first open chapter that is not finished (the last one when
 // all are).
 static void hub_enter(RunArgs& a) {
     a.over = false;
     if (!lives_left(a.progress)) lives_set(a.progress, LIVES);
+    if (a.chaps[0].count > 11 && a.progress.flags >> 11 & 1u) a.progress.stripes |= DISK_2;   // D351: won before it left one
+    progress_old(a, a.progress);
     hub_fill(a);
     u32 at = 0;
     while (at + 1 < a.chap_n && a.hub_game.ch[at].won == a.hub_game.ch[at].rooms) at++;
@@ -962,19 +1051,19 @@ static void scene_music(RunArgs& a) {
     if (!a.scene_on || a.splash_on) return;      // after the splash, not over it
     bool first = a.sound && a.song != file, on = music_play(a, file);
     if (first) LOGF(*a.plat, "scene_music=%s", on ? "on" : "off");
-    const u8 order[] = { 8, 0, 2, 3, 4, 5, 3, 2, 2, 5, 3, 0 };   // by SceneId, see tools/gen_ending_mod.py
+    const u8 order[] = { 8, 0, 2, 3, 4, 5, 3, 0, 3, 3, 3, 2, 2, 5, 3, 0, 3 };   // by SceneId, see tools/gen_ending_mod.py
     if (on) mod_order(*a.au, order[a.scene_on]);
 }
 
 // D334: Frederick has told about Boing!; from now on he starts it at once.
-static void disk_mine(RunArgs& a) {
-    if (a.progress.authors & DISK_1) return;
-    a.progress.authors |= DISK_1;
+static void disk_mine(RunArgs& a, u32 disk) {
+    if (a.progress.authors & disk) return;
+    a.progress.authors |= disk;
     if (a.save_root && !sv_save(*a.plat, a.save_root, a.progress, a.game)) LOGF(*a.plat, "progress_save_failed root=%s", a.save_root);
 }
 
 static void scene_go(RunArgs& a, u8 id) {
-    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "disk", "opening", "core", "freed", "fred", "boss" };
+    static const char* const name[] = { "none", "swarm", "readme", "contribs", "reboot", "credits", "disk", "dig", "shelf", "screens", "clicks", "beam", "opening", "core", "freed", "fred", "boss", "push" };
     if (id == SC_SWARM) {
         const char* why = room_open("data/story/swarm.room", *a.room_src, *a.room_bin, a.ghost->w);
         if (why) {
@@ -998,17 +1087,40 @@ static void scene_go(RunArgs& a, u8 id) {
             r.timer = 0;
         }
     }
-    bool plays = (id == SC_CORE && a.scene_on == SC_OPENING) || (id == SC_DISK && a.scene_on == SC_FRED);   // one piece for both
+    bool plays = (id == SC_CORE && a.scene_on == SC_OPENING) || (a.scene_on == SC_FRED && (id == SC_DISK || id == SC_SHELF)) || (a.scene_on == SC_SHELF && id == SC_DISK) ||
+                 (a.scene_on == SC_PUSH && id == SC_SCREENS) || (a.scene_on == SC_SCREENS && id == SC_PUSH);   // one piece for both
     scene_end(a);
     a.scene_on = id;
     a.scene_tick = a.scene_page = 0;
     if (id == SC_DISK) boing_init(a.boing);
+    if (id == SC_DIG) dig_init(a.dig);
+    if (id == SC_CLICKS) clk_init(a.clk);
+    if (id == SC_BEAM) { beam_load(a.beam, 0); cop_init(a.cop); }
+    if (id == SC_SHELF) {                        // the one played last, or the first she has
+        while (a.shelf < SHELF_DISKS && !(a.progress.stripes >> a.shelf & 1u)) a.shelf++;
+        if (a.shelf >= SHELF_DISKS) a.shelf = a.progress.stripes & DISK_1 ? 0 : a.progress.stripes & DISK_2 ? 1 : 2;
+        a.shelf_dir = 0xFF;                      // an arrow held on the way in counts when it is let go
+    }
     a.kick = false;
     LOGF(*a.plat, "scene=%s", name[id]);
     if (plays) a.au->fade = 0;
     else scene_music(a);
 }
 
+// D350: a chapter's last room with a boss is the digging game's Level Seven, with the chapter's lives.
+static void boss_go(RunArgs& a) {
+    scene_go(a, SC_DIG);
+    dig_boss(a.dig, lives_left(a.progress), lives_count(a));
+}
+
+// D362: a level of The Lost Clicks as the chapter's room. The music plays on from level to level.
+static void clicks_go(RunArgs& a, u32 level) {
+    if (a.scene_on != SC_CLICKS) scene_go(a, SC_CLICKS);
+    clk_init(a.clk, level - 1);
+    a.clk.chapter = 1;
+}
+
+static void dig_leave(RunArgs& a);
 // What comes after the scene that shows: by itself, or by FIRE.
 static void scene_next(RunArgs& a) {
     if (a.scene_on == SC_SWARM) scene_go(a, SC_README);
@@ -1027,22 +1139,203 @@ static void scene_next(RunArgs& a) {
     } else if (a.scene_on == SC_CORE) {
         scene_go(a, SC_NONE);
         room_goto(a, chapter_resume(*a.chapter, a.progress.flags));
-    } else if (a.scene_on == SC_FRED && (a.progress.stripes & DISK_1)) {
-        disk_mine(a);                                // D334: from now on he starts it at once
-        scene_go(a, SC_DISK);
+    } else if (a.scene_on == SC_FRED && disk_told(a)) {
+        u32 d = disk_told(a);
+        disk_mine(a, d);                             // D334: from now on it is on his shelf
+        a.shelf = d == DISK_1 ? 0 : d == DISK_2 ? 1 : 2;
+        scene_go(a, d == DISK_1 ? SC_DISK : d == DISK_2 ? SC_DIG : SC_CLICKS);
+    } else if (a.scene_on == SC_SHELF) {
+        if (a.shelf < SHELF_DISKS && !(a.progress.stripes >> a.shelf & 1u)) return;   // still lost
+        scene_go(a, a.shelf == 0 ? SC_DISK : a.shelf == 1 ? SC_DIG : a.shelf == 2 ? SC_CLICKS : SC_NONE);
     } else if (a.scene_on == SC_FREED) {
         scene_go(a, SC_NONE);
         hub_enter(a);
-    } else scene_go(a, SC_NONE);
+    } else if (a.scene_on == SC_BOSS && chapter_clicks(*a.chapter, a.chapter_i)) clicks_go(a, chapter_clicks(*a.chapter, a.chapter_i));
+    else if (a.scene_on == SC_BOSS) boss_go(a);
+    else if (a.scene_on == SC_PUSH) { if (a.scr.done) dig_leave(a); else scene_go(a, SC_SCREENS); }
+    else scene_go(a, SC_NONE);
 }
 
 // FIRE in a scene that is not played: on to the next. In Boing! it kicks the ball until all are caught.
+static void game_start(RunArgs& a);
+static void room_next(RunArgs& a);
+static void life_lose(RunArgs& a, const char* why);
+// Out of the digging game: to the village she plays it from.
+static void dig_leave(RunArgs& a) {
+    scene_go(a, SC_NONE);
+    if (!a.in_hub) game_start(a);
+}
+
+constexpr u32 WON_TICKS = 60;            // D351: a kick just after the last floppy does not leave Boing!
 static void scene_fire(RunArgs& a) {
+    if (a.scene_on == SC_SCREENS) { if (a.scr.done) dig_leave(a); return; }
+    if (a.scene_on == SC_BEAM) { if (a.beam.level == BEAM_BOSS && a.cop.done) dig_leave(a); return; }
+    if (a.scene_on == SC_CLICKS) {
+        if (a.clk.done && a.clk.chapter) { scene_end(a); room_next(a); }
+        else if (a.clk.done) dig_leave(a);
+        return;
+    }
+    if (a.scene_on == SC_DIG) {
+        if (a.dig.over) room_goto(a, 0);             // D330: the chapter's rooms are to be won again
+        else if (a.dig.done && a.dig.alone) { scene_end(a); room_next(a); }
+        else if (a.dig.done) dig_leave(a);
+        return;
+    }
     if (a.scene_on == SC_DISK && !boing_done(a.boing)) a.kick = true;
+    else if (a.scene_on == SC_DISK && a.scene_tick < WON_TICKS) return;
     else scene_next(a);
 }
 
+// D349: a sound per DigNoise. Square, triangle or noise; the pitches in Hz.
+static const Sfx k_dig_sfx[DN_COUNT] = {
+    { SW_NOISE, 1, 9, 2, 25, { 900, 500 } },                    // dig
+    { SW_SQUARE, 0, 14, 2, 45, { 988, 1319 } },                 // byte
+    { SW_TRI, 1, 40, 2, 55, { 150, 55 } },                      // a block lands
+    { SW_NOISE, 1, 14, 2, 50, { 260, 180 } },                   // push
+    { SW_NOISE, 1, 34, 3, 130, { 900, 300, 60 } },              // crushed
+    { SW_SQUARE, 0, 18, 4, 90, { 440, 370, 311, 220 } },        // caught
+    { SW_NOISE, 1, 28, 2, 100, { 1500, 200 } },                 // a guard bursts
+    { SW_SQUARE, 1, 24, 3, 90, { 620, 180, 90 } },              // the boss is hit
+    { SW_SQUARE, 1, 26, 5, 160, { 70, 180, 80, 240, 60 } },     // it breaks out
+    { SW_SQUARE, 0, 16, 3, 90, { 659, 784, 1047 } },            // the way out opens
+    { SW_SQUARE, 0, 18, 4, 100, { 523, 659, 784, 1047 } },      // out
+    { SW_TRI, 1, 12, 2, 45, { 110, 170 } },                     // the leak grows
+    { SW_SQUARE, 0, 16, 3, 40, { 523, 1047, 1568 } },           // the exchange
+    { SW_SQUARE, 0, 18, 5, 80, { 784, 988, 1175, 1568, 1976 } },// a life
+    { SW_SQUARE, 0, 20, 5, 170, { 523, 659, 784, 1047, 1319 } } // won
+};
+
+// D353: a sound per ScrNoise.
+static const Sfx k_scr_sfx[SN_COUNT] = {
+    { SW_NOISE, 1, 14, 4, 32, { 190, 420, 300, 150 } },         // she pushes: it sticks, and scrapes on
+    { SW_SQUARE, 1, 10, 2, 40, { 130, 98 } },                   // it can not
+    { SW_NOISE, 1, 24, 4, 65, { 260, 420, 120, 70 } },          // she lifts it, and it falls behind or before the others
+    { SW_SQUARE, 0, 14, 2, 45, { 988, 1319 } },                 // a message
+    { SW_SQUARE, 0, 16, 3, 90, { 659, 784, 1047 } },            // the way out opens
+    { SW_SQUARE, 0, 18, 4, 100, { 523, 659, 784, 1047 } },      // out
+    { SW_TRI, 0, 10, 2, 45, { 440, 330 } },                     // undo
+    { SW_SQUARE, 0, 20, 5, 170, { 523, 659, 784, 1047, 1319 } },// won
+    { SW_SQUARE, 0, 12, 2, 30, { 1760, 1319 } }                 // D355: a click, and the window goes by itself
+};
+
+static void scr_play(RunArgs& a) {
+    static const char* const name[] = { "", "level", "out", "undo", "again", "won", "hint", "wakes" };
+    session_keys(*a.session, scr_phase(a.scr), false);
+    scr_tick(a.scr, a.session->in.dir, (a.session->in.fire & FIRE_BIT) != 0, a.dig_back, a.dig_again, a.scr_help);
+    a.dig_back = a.dig_again = a.scr_help = false;
+    if (a.au->opened) for (u32 n = 0; n < SN_COUNT; n++) if (a.scr.noise >> n & 1u) sfx_play(*a.au, k_scr_sfx[n]);
+    if (a.scr.event) LOGF(*a.plat, "screens level=%u ticks=%u %s moves=%u", a.scr.level + 1u, a.scr.ticks, name[a.scr.event], a.scr.moves);
+    if (a.scr.done && a.story) scene_go(a, SC_PUSH);   // D355: Intuition wakes
+}
+
+// D356: a sound per ClkNoise.
+static const Sfx k_clk_sfx[KN_COUNT] = {
+    { SW_TRI, 0, 14, 2, 40, { 330, 440 } },                     // a sign turns
+    { SW_NOISE, 1, 18, 2, 45, { 300, 160 } },                   // the plank
+    { SW_SQUARE, 1, 12, 3, 50, { 196, 262, 330 } },             // the gate
+    { SW_SQUARE, 0, 12, 2, 40, { 1319, 1760 } },                // one is home
+    { SW_TRI, 1, 24, 2, 130, { 700, 90 } },                     // one falls
+    { SW_SQUARE, 1, 10, 2, 80, { 196, 147 } },                  // the wrong program
+    { SW_SQUARE, 0, 18, 4, 100, { 523, 659, 784, 1047 } },      // enough of them
+    { SW_SQUARE, 0, 16, 4, 110, { 330, 262, 220, 165 } },       // too many lost
+    { SW_TRI, 0, 10, 2, 45, { 440, 330 } },                     // again
+    { SW_SQUARE, 0, 20, 5, 170, { 523, 659, 784, 1047, 1319 } }, // won
+    { SW_NOISE, 1, 24, 2, 60, { 500, 120 } },                   // D359: the pointer pokes the board
+    { SW_SQUARE, 0, 18, 3, 45, { 392, 523, 880 } },             // she pounces
+    { SW_SQUARE, 0, 20, 5, 80, { 392, 523, 659, 784, 1047 } },  // she has it
+    { SW_TRI, 0, 24, 4, 200, { 262, 392, 523, 784 } }           // Intuition wakes
+};
+
+static void clk_play(RunArgs& a) {
+    static const char* const name[] = { "", "level", "out", "over", "again", "won" };
+    session_keys(*a.session, clk_phase(a.clk), false);
+    u32 lvl = a.clk.level, home = a.clk.home, lost = a.clk.lost, ticks = a.clk.ticks, caught = a.clk.ptr.hits;
+    clk_tick(a.clk, a.session->in.dir, (a.session->in.fire & FIRE_BIT) != 0, a.dig_again);
+    a.dig_back = a.dig_again = a.scr_help = false;
+    if (a.au->opened) for (u32 n = 0; n < KN_COUNT; n++) if (a.clk.noise >> n & 1u) sfx_play(*a.au, k_clk_sfx[n]);
+    if (a.clk.event) LOGF(*a.plat, "clicks level=%u %s home=%u lost=%u ticks=%u caught=%u", lvl + 1u, name[a.clk.event], home, lost, ticks, caught);
+    if (a.clk.chapter && a.clk.event == KE_OUT) room_won(a);                               // D362
+    if (a.clk.chapter && a.clk.event == KE_DONE && a.clk.level != CLK_BOSS) room_next(a);   // the boss waits for FIRE
+}
+
+// D367: a sound per BeamNoise.
+static const Sfx k_beam_sfx[BN_COUNT] = {
+    { SW_SQUARE, 1, 10, 2, 30, { 523, 392 } },                  // red
+    { SW_SQUARE, 1, 10, 2, 30, { 392, 523 } },                  // blue
+    { SW_TRI, 0, 10, 2, 40, { 294, 440 } },                     // a jump
+    { SW_SQUARE, 0, 14, 3, 45, { 784, 988, 1319 } },            // a line of the list
+    { SW_TRI, 0, 14, 3, 35, { 880, 1175, 880 } },               // the Copper
+    { SW_NOISE, 1, 26, 3, 90, { 420, 240, 100 } },              // caught
+    { SW_SQUARE, 0, 18, 4, 100, { 523, 659, 784, 1047 } },      // out
+    { SW_TRI, 0, 10, 2, 45, { 440, 330 } }                      // again
+};
+
+// D369: a sound per CopNoise.
+static const Sfx k_cop_sfx[PN_COUNT] = {
+    { SW_TRI, 1, 6, 2, 22, { 900, 600 } },                      // paint
+    { SW_SQUARE, 1, 9, 2, 28, { 660, 880 } },                   // a tile
+    { SW_SQUARE, 1, 7, 1, 30, { 165 } },                        // the wrong colour
+    { SW_SQUARE, 0, 14, 3, 45, { 784, 988, 1319 } },            // a column, or the brush
+    { SW_TRI, 1, 10, 2, 30, { 440, 587 } },                     // a blot of her colour
+    { SW_NOISE, 1, 26, 3, 80, { 420, 240, 100 } },              // one of the other
+    { SW_SQUARE, 0, 12, 3, 60, { 1175, 880, 1175 } },           // a brush comes
+    { SW_NOISE, 1, 18, 2, 60, { 240, 420 } },                   // it wipes a tile
+    { SW_SQUARE, 0, 16, 4, 110, { 330, 262, 220, 165 } },       // the beam is there
+    { SW_SQUARE, 0, 18, 4, 100, { 523, 659, 784, 1047 } },      // finished
+    { SW_SQUARE, 0, 20, 5, 170, { 523, 659, 784, 1047, 1319 } } // won
+};
+
+static void cop_play(RunArgs& a) {
+    static const char* const name[] = { "", "out", "over", "again", "won" };
+    const u32 held = a.session->keys.held, left = a.cop.left, ticks = a.cop.ticks, hits = a.cop.hits;
+    cop_tick(a.cop, held ? held : a.session->in.dir, (a.session->in.fire & FIRE_BIT) != 0, a.dig_again);
+    a.dig_back = a.dig_again = a.scr_help = false;
+    if (a.au->opened) for (u32 n = 0; n < PN_COUNT; n++) if (a.cop.noise >> n & 1u) sfx_play(*a.au, k_cop_sfx[n]);
+    if (a.cop.event) LOGF(*a.plat, "copper %s left=%u ticks=%u hits=%u", name[a.cop.event], left, ticks, hits);
+}
+
+static void beam_play(RunArgs& a) {
+    static const char* const name[] = { "", "level", "out", "caught", "again" };
+    session_keys(*a.session, 0, false);
+    if (a.beam.level == BEAM_BOSS) { cop_play(a); return; }
+    const u32 lvl = a.beam.level, run = a.beam.run, got = a.beam.got, all = a.beam.count, held = a.session->keys.held;
+    beam_tick(a.beam, held ? held : a.session->in.dir, (a.session->in.fire & FIRE_BIT) != 0, a.dig_again);   // two arrows at a time
+    a.dig_back = a.dig_again = a.scr_help = false;
+    if (a.au->opened) for (u32 n = 0; n < BN_COUNT; n++) if (a.beam.noise >> n & 1u) sfx_play(*a.au, k_beam_sfx[n]);
+    if (a.beam.event) LOGF(*a.plat, "beam level=%u %s list=%u/%u ticks=%u caught=%u row=%d", lvl + 1u, name[a.beam.event], got, all, run, a.beam.caught, a.beam.y / 256);
+}
+
+static void dig_play(RunArgs& a) {
+    static const char* const name[] = { "", "life_lost", "lives_out", "level", "boss_hit", "boss_shut_in", "won", "again", "all_bytes" };
+    session_keys(*a.session, dig_phase(a.dig), false);
+    u8 end = a.dig.s.end;
+    bool was = end != 0;
+    dig_tick(a.dig, a.session->in.dir, (a.session->in.fire & FIRE_BIT) != 0, a.dig_back, a.dig_again);
+    a.dig_back = a.dig_again = false;
+    const DigState& s = a.dig.s;
+    if (a.au->opened) for (u32 n = 0; n < DN_COUNT; n++) if (s.noise >> n & 1u) sfx_play(*a.au, k_dig_sfx[n]);
+    if (s.end && !end) LOGF(*a.plat, "dig level=%u tick=%u end=%s", s.level + 1u, s.tick, s.end == DIG_OUT ? "out" : s.end == DIG_CRUSHED ? "crushed" : "caught");
+    if (a.dig.event) LOGF(*a.plat, "dig level=%u tick=%u %s lives=%u bytes=%u hits=%u stage=%u sounds=%u", s.level + 1u, s.tick, name[a.dig.event], a.dig.lives, s.got, s.hits, s.stage + 1u, a.au->sfx_n);
+    if (!a.dig.alone) return;
+    u8 ev = a.dig.event;
+    if (a.dig.chapter && (ev == DE_LIFE || ev == DE_OVER || ev == DE_AGAIN)) life_lose(a, ev == DE_AGAIN ? "again" : was ? "caught" : "back");
+    if (s.end == DIG_OUT && !end) room_won(a);
+}
+
 static void scene_step(RunArgs& a) {
+    if (a.scene_on == SC_SHELF) {
+        session_keys(*a.session, 0, false);
+        u8 d = a.session->in.dir;
+        if (d && a.shelf_dir == 0) {
+            const u32 step = d & DIR_S ? 1u : d & DIR_N ? SHELF_DISKS : 0u;
+            do a.shelf = (a.shelf + step) % (SHELF_DISKS + 1); while (step && a.shelf < SHELF_DISKS && !(a.progress.stripes >> a.shelf & 1u));   // D364
+        }
+        if (!d || a.shelf_dir != 0xFF) a.shelf_dir = d;
+    }
+    if (a.scene_on == SC_DIG) dig_play(a);
+    if (a.scene_on == SC_SCREENS) scr_play(a);
+    if (a.scene_on == SC_CLICKS) clk_play(a);
+    if (a.scene_on == SC_BEAM) beam_play(a);
     if (a.scene_on == SC_DISK) {
         bool before = boing_done(a.boing);
         session_keys(*a.session, 0, false);
@@ -1050,7 +1343,8 @@ static void scene_step(RunArgs& a) {
         a.kick = false;
         if (!before && boing_done(a.boing)) {
             LOGF(*a.plat, "disk_won n=1 ticks=%u", a.boing.tick);
-            disk_mine(a);
+            disk_mine(a, DISK_1);
+            a.scene_tick = 0;
         }
     }
     if (a.scene_on == SC_SWARM) {        // it goes on once three of her are in, and time to see it
@@ -1059,7 +1353,7 @@ static void scene_step(RunArgs& a) {
         if (s.joins < SWARM_CLONES || session_recording(s)) { a.scene_tick = 0; return; }
     }
     a.scene_tick++;
-    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS, 0, 0, 0, 0, 0 };
+    const u32 len[] = { 0, SWARM_TICKS, 0, CONTRIBS_TICKS, REBOOT_TICKS, CREDITS_TICKS, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     if (len[a.scene_on] && a.scene_tick >= len[a.scene_on]) scene_next(a);
 }
 
@@ -1067,6 +1361,15 @@ static void scene_step(RunArgs& a) {
 static void room_goto(RunArgs& a, u32 i) {
     const ChapterDef& ch = *a.chapter;
     a.chapter_i = i;
+    if (u32 level = chapter_clicks(ch, i)) {         // D362
+        a.chapter_end = a.over = a.room_done = false;
+        LOGF(*a.plat, "chapter_room n=%u of=%u name=clicks_%u", i + 1, ch.count, level);
+        game_era(a);
+        int won = chapter_bit(ch, i);
+        if (a.story && level == CLK_BOSS + 1u && won >= 0 && !(a.progress.flags >> won & 1u)) scene_go(a, SC_BOSS);
+        else clicks_go(a, level);
+        return;
+    }
     scene_end(a);
     a.chapter_end = false;
     if (last_room(a) && !(a.progress.flags & STORY_SEEN)) { scene_go(a, SC_SWARM); return; }   // D301
@@ -1086,6 +1389,7 @@ static void room_goto(RunArgs& a, u32 i) {
     hint_start(a);
     int bit = chapter_bit(ch, i);                     // D335: a boss is told about until it is beaten
     if (a.story && sim_boss(a.session->world) && bit >= 0 && !(a.progress.flags >> bit & 1u)) scene_go(a, SC_BOSS);
+    else if (sim_boss(a.session->world)) boss_go(a);
 }
 
 // M4e D250: a win in a chapter starts the next room — open it, restart the
@@ -1166,9 +1470,8 @@ static void room_key(RunArgs& a, bool retry, bool rewind, bool fire) {
 // M4i D266: a fresh fire press in the hub enters the open chapter Kitty stands at.
 static void hub_fire(RunArgs& a) {
     if (hub_at_fred(a.hub_game.kitty, *a.hd)) {        // D315, D334: he talks once about a disk, and then just starts it
-        if (a.progress.authors & a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
-        else if (a.story) scene_go(a, SC_FRED);
-        else if (a.progress.stripes & DISK_1) scene_go(a, SC_DISK);
+        if (a.story && (disk_told(a) || !(a.progress.stripes & DISKS))) scene_go(a, SC_FRED);
+        else if (a.progress.stripes & DISKS) scene_go(a, SC_SHELF);
         return;
     }
     int p = hub_kitty_place(a.hub_game.kitty, *a.hd);
@@ -1211,25 +1514,19 @@ static void menu_fill(RunArgs& a) {
     MenuState& m = *a.menu;
     for (u8 i = 0; i < KEY_COUNT; i++) pl_key_name(*a.plat, a.keys->raw[i], m.key[i], sizeof m.key[i]);
     m.saves = a.chapter && a.save_root && chapter_bit(*a.chapter, 0) >= 0 ? 1 : 0;
-    m.hub = a.chaps && (!a.in_hub || a.scene_on == SC_DISK) ? 1 : 0;
+    m.hub = a.chaps && (!a.in_hub || a.scene_on == SC_DISK || a.scene_on == SC_DIG || a.scene_on == SC_SHELF || a.scene_on == SC_SCREENS || a.scene_on == SC_CLICKS || a.scene_on == SC_BEAM || a.scene_on == SC_PUSH) ? 1 : 0;
     if (!m.saves) return;
     const ChapterDef& ch = *a.chapter;
     m.game = (u8)a.game;
-    m.rooms = (u8)ch.count;
-    rt_fmt(m.chapter, sizeof m.chapter, "CH%c", ch.name[2]);
-    if (a.chaps) {                       // M4i D267: the whole game's rooms
-        rt_fmt(m.chapter, sizeof m.chapter, "ALL");
-        m.rooms = 0;
-        for (u32 i = 0; i < a.chap_n; i++) m.rooms = (u8)(m.rooms + a.chaps[i].count);
-    }
     for (u32 g = 0; g < SV_GAMES; g++) {
         Progress p = {};
         SvError err = {};
         bool ok = sv_load(*a.plat, a.save_root, &p, &err, g);
         if (g == a.game) { p = a.progress; ok = ok || p.flags; }
+        progress_old(a, p);
         m.state[g] = ok ? (p.flags ? MENU_GAME_USED : MENU_GAME_EMPTY) : err.line ? MENU_GAME_BAD : MENU_GAME_EMPTY;
-        m.won[g] = a.chaps ? 0 : (u8)chapter_won(ch, p.flags);
-        for (u32 i = 0; i < a.chap_n; i++) m.won[g] = (u8)(m.won[g] + chapter_won(a.chaps[i], p.flags));
+        m.at[g] = (u8)(ch.name[2] - '0');        // D366: the chapter it is in, not how many rooms
+        if (a.chaps) for (m.at[g] = 1; m.at[g] < a.chap_n && chapter_won(a.chaps[m.at[g] - 1], p.flags) == a.chaps[m.at[g] - 1].count;) m.at[g]++;
     }
 }
 
@@ -1245,7 +1542,8 @@ static void menu_do(RunArgs& a) {
         menu_fill(a);
         return;
     }
-    if (act == MENU_DO_HUB && a.scene_on == SC_DISK) { scene_go(a, SC_NONE); return; }
+    if (act == MENU_DO_HUB && (a.scene_on == SC_DISK || a.scene_on == SC_SHELF)) { scene_go(a, SC_NONE); return; }
+    if (act == MENU_DO_HUB && ((a.scene_on == SC_DIG && !a.dig.alone) || a.scene_on == SC_SCREENS || a.scene_on == SC_CLICKS || a.scene_on == SC_BEAM || a.scene_on == SC_PUSH)) { dig_leave(a); return; }
     if (act == MENU_DO_HUB && a.chaps && !a.in_hub) { hub_enter(a); return; }   // M4i D267
     if ((act != MENU_DO_LOAD && act != MENU_DO_NEW) || !a.chapter || m.arg >= SV_GAMES) return;
     Progress p = {};
@@ -1331,7 +1629,10 @@ static void room_events(const RunArgs& a, PlatEvent* ev, u32 count, bool menu_ha
     for (u32 i = 0; i < count; i++) {
         PlatEvent& e = ev[i];
         if (e.kind != PEV_KEY) continue;
-        if (e.raw != KEY_RAW_NONE) e.a = keys_lookup(*a.keys, e.raw);
+        if (e.raw != KEY_RAW_NONE) {
+            u8 k = keys_lookup(*a.keys, e.raw);
+            e.a = k == PLK_NONE && e.a == PLK_H ? (u8)PLK_H : k;   // D354: H stays H, unless the player gave it a task
+        }
         if (menu_had && e.b) e.a = PLK_NONE;
     }
 }
@@ -1480,6 +1781,7 @@ static void menu_art(RunArgs& a, bool fred) {
             // state is followed while paused too, or a fire held since
             // before the win would count.
             bool fire = room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
+            bool help = room_press(ev_copy, ev_count, PLK_H, &a.help_down);
             if (paused) {
                 session_quiet(*a.session);
             } else if (!a.room_log) {
@@ -1492,6 +1794,7 @@ static void menu_art(RunArgs& a, bool fred) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
+                if (a.scene_on == SC_DIG || a.scene_on == SC_SCREENS || a.scene_on == SC_CLICKS || a.scene_on == SC_BEAM) { a.dig_back |= rewind; a.dig_again |= retry; a.scr_help |= help; }   // D347
                 if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else room_key(a, retry, rewind, fire);   // M4e D250: win -> next, loss -> again
@@ -1592,6 +1895,7 @@ static void menu_art(RunArgs& a, bool fred) {
             // M4e D250: the chapter's fire press, as in run_frames — its
             // state is followed while paused too.
             bool fire = room_press(ev_copy, ev_count, PLK_FIRE, &a.fire_down);
+            bool help = room_press(ev_copy, ev_count, PLK_H, &a.help_down);
             if (paused) {
                 session_quiet(*a.session);
             } else if (!a.room_log) {
@@ -1601,6 +1905,7 @@ static void menu_art(RunArgs& a, bool fred) {
                 PlatEvents pe;
                 pe.sink = &rks;
                 session_poll(*a.session, &pe);
+                if (a.scene_on == SC_DIG || a.scene_on == SC_SCREENS || a.scene_on == SC_CLICKS || a.scene_on == SC_BEAM) { a.dig_back |= rewind; a.dig_again |= retry; a.scr_help |= help; }   // D347
                 if (scene_alone(a)) { if (fire) scene_fire(a); }   // M5b D298: skip
                 else if (a.in_hub) { if (fire) hub_fire(a); }   // M4i D266
                 else room_key(a, retry, rewind, fire);   // M4e D250: win -> next, loss -> again
@@ -1993,7 +2298,8 @@ struct EngineState {
                 return 2;
             }
             for (u32 i = 0; i < chap.count; i++) {
-                const char* why = room_open(chap.room[i], es->ssrc, es->srb, es->ghost.w);
+                u32 clicks = chapter_clicks(chap, i);        // D362: no file, and only in the game
+                const char* why = clicks ? (o.game && c && clicks <= CLK_LEVELS ? 0 : "clicks") : room_open(chap.room[i], es->ssrc, es->srb, es->ghost.w);
                 if (why) {
                     LOGF(plat, "room_refused path=%s reason=%s", chap.room[i], why);
                     pl_shutdown(plat, 2);
@@ -2335,7 +2641,16 @@ struct EngineState {
     }
     ra.seq_tick = 0;
     if (room_mode) hint_start(ra);
-    if (ra.story && !ra.progress.flags) game_start(ra);  // D308
+    if (o.dig || o.screens || o.clicks || o.beam) {                // D347, D353, D356
+        ra.chapter = &ra.chaps[0];
+        ra.in_hub = false;
+        game_era(ra);
+        scr_init(ra.scr, o.screens_level);
+        scene_go(ra, o.dig ? SC_DIG : o.clicks ? SC_CLICKS : o.beam ? SC_BEAM : ra.story && !o.screens_level ? SC_PUSH : SC_SCREENS);
+        if (o.dig) dig_init(ra.dig, o.dig_level);
+        else if (o.clicks) clk_init(ra.clk, o.clicks_level);
+        else if (o.beam) beam_load(ra.beam, o.beam_level);
+    } else if (ra.story && !ra.progress.flags) game_start(ra);  // D308
 
     if (o.frames >= 0) {
         run_frames(ra, (u32)o.frames, ticks, frames);

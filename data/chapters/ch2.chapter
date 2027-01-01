@@ -1,5 +1,12 @@
-; M4i (D264): chapter 2, the Mirror: FORK. More rooms go at the end (D253: a flag is a position).
+; D362: chapter 2, The Screens: The Lost Clicks, and its boss, the wild pointer.
+; The first three flags belonged to the clone rooms (r21 to r23, D264),
+; so a save from before keeps its meaning. A flag is a position (D253).
 CHAPTER ch2
-ROOM tests/rooms/r21_fork_intro.room
-ROOM tests/rooms/r22_fork_puzzle.room
-ROOM tests/rooms/r23_fork_timing.room
+FLAGS 3
+CLICKS 1
+CLICKS 2
+CLICKS 3
+CLICKS 4
+CLICKS 5
+CLICKS 6
+CLICKS 7

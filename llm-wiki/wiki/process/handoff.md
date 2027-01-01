@@ -18,6 +18,10 @@ contents at the next handoff; the details live in the linked pages.
 
 ## Next
 
+**The story comes first (owner, 2026-12-26, [decisions](../../raw/project/2026-12-26-story-chapters-and-minigames.md)).** The owner judges the
+[storyline, draft 2](../../raw/game-design/2026-12-26-storyline-draft-2.md): eight chapters, bosses that are minigames with a floppy, upgrades by
+Frederick paid with cycles. Of it the digging game (items 18 to 21) and the names and pages of Chapters 1 to 5 (item 22) are built; nothing is decided beyond the owner's own points. Facts in the story must be correct; its section 8 lists what is checked. The rebuild of Chapter 2 and its boss wait for it.
+
 The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-semaphore-and-order-decisions.md)).
 
 1. **The owner looks at the story around the last room (M5c, D300 to D303,
@@ -59,14 +63,33 @@ The order is the owner's ([decision](../../raw/project/2026-12-25-chapter-5-sema
     tested, on `main` since `865b978`, not played by hand since D337, not on AROS. Each chapter is to get a boss (owner); Chapter 1 has Level Seven,
     Chapters 2 to 5 have none yet.
 14. **M5s, the story's pages grow with the chapters (D341, [record](../../raw/reviews/2026-12-25-m5s-pages-grow-with-the-chapters.md)):** built and
-    tested, not pushed yet, not on AROS. The owner approved the looks.
+    tested, on `main` since `ce91ed7`, not on AROS. The owner approved the looks.
 15. **M5t, houses stay put and Kathy's outline shows through (D342, D343, [record](../../raw/reviews/2026-12-26-m5t-her-outline.md)):** built and
-    tested, not pushed yet, not on AROS. The owner approved the outline. The record also has their first win of Level Seven, and two changes to it, built in M5v.
+    tested, on `main` since `ce91ed7`, not on AROS. The owner approved the outline. The record also has their first win of Level Seven, and two changes to it, built in M5v.
 16. **M5u, two timing faults in showing the picture fixed (D344, [record](../../raw/reviews/2026-12-26-m5u-showing-the-picture.md)):** built and
-    tested, not pushed yet, not on AROS. M4k and M4l now check the order of reads and writes too.
+    tested, on `main` since `ce91ed7`, not on AROS. M4k and M4l now check the order of reads and writes too.
 17. **M5v, Level Seven: the x turns green when a wall would hit, and a longer rest after going back (D345, D346, [record](../../raw/reviews/2026-12-26-m5v-level-seven-green-x.md)):**
-    built and tested, not pushed yet, not on AROS, not played by hand yet. Chapters 2 to 5 get their bosses once the owner finds this one right.
-    The next free decision number is D347.
+    built and tested, on `main` since `ce91ed7`, not on AROS. The owner won with six lives left; a shortcut found in that win is in the record, not closed yet.
+18. **M5w, a rough digging game for the new Level Seven (D347, [record](../../raw/reviews/2026-12-26-m5w-digging-rough-version.md)):** built and tested, not committed
+    yet, not on AROS. `kitty --dig` starts it; the owner played it and called it fun. Room 12 got it with M5y.
+19. **M5x, the digging game built out (D348, D349, [record](../../raw/reviews/2026-12-26-m5x-digging-built-out.md)):** seven levels, a second half for the boss,
+    sounds. Built and tested, not pushed yet, not on AROS, not played by hand yet.
+20. **M5y, the digging boss is Chapter 1's last room (D350, [record](../../raw/reviews/2026-12-26-m5y-digging-boss-in-room-12.md)):** with the chapter's lives. The
+    old fight is out of reach but still in the code. Built and tested, not pushed yet, not on AROS. The owner won it with eight lives.
+21. **M5z, Level Seven's floppy and Frederick's shelf (D351, [record](../../raw/reviews/2026-12-27-m5z-level-sevens-floppy.md)):** the digging game is played from
+    Frederick; Boing! no longer starts over after a win. Built and tested, not pushed yet, not on AROS.
+22. **M6a, draft 2's names, pages and notes (D352, [record](../../raw/reviews/2026-12-27-m6a-names-and-pages-of-draft-2.md)):** Chapters 1 to 5 tell the new
+    story in the old rooms; DOS and Layers changed places. The owner approved the text; rooms and their looks stay as they are for now. Built and tested, not pushed yet, not on AROS.
+23. **M6b, The Screens, a rough version (D353, [record](../../raw/reviews/2026-12-27-m6b-the-screens-rough-version.md)):** `--screens`, seven puzzles with windows and
+    a sliding screen, H for a hint (D354), and Kathy pushing by hand until Intuition wakes at the end (D355). The owner was not convinced: set aside for Chapter 4. Built and tested, not pushed yet, not on AROS.
+24. **M6c, The Lost Clicks, a rough version (D356, [record](../../raw/reviews/2026-12-27-m6c-the-lost-clicks.md)):** `--clicks`, three levels in which Kathy gets clicks and keys to
+    their programs, for Chapter 2; the chapter keeps its old rooms until the owner likes it. Built and tested, not pushed yet, not on AROS.
+    After the owner's first try: clicks queue at a blocked register, circles light up red, the bottom line says what is wrong, a calmer start (D357); she can take the wire back (D358). The owner won all three levels.
+    Level 4 is the boss, The Pointer (D359); the owner beat it at the first go, by sneaking past; that is harder now (D360), and a catch gives a lost click back (D361).
+25. **M6d, The Lost Clicks is Chapter 2 (D362, [record](../../raw/reviews/2026-12-27-m6d-the-lost-clicks-is-chapter-2.md)):** opened from the shop, saved after every level, with its pages and the floppy FF 1123.
+    The clone rooms are out of the game, their files stay. Levels 4 to 6 are new (D363): switches that flip by themselves (rebuilt after the owner found it too hard, D364), switches that turn together, a bug to chase; the boss is level 7, a wild pointer with its address beside it and no longer the mouse pointer (D365). Chapter 3 now has to teach the clone. Built and tested, not pushed yet.
+26. **M6e, The Beam, a rough version for Chapter 3 (D367, [record](../../raw/reviews/2026-12-28-m6e-the-beam-rough-version.md)):** `--beam [1-4]`, three levels (played by the owner, level 1 eased, D368) and the boss Copper Run (D369, `src/disk/copper.cpp`), not played by hand yet; the old rooms of Chapter 3 stay until the owner likes it.
+    The game no longer says how many rooms there are (D366). Built and tested, not pushed yet. The next free decision number is D370.
 
 Kitty in 3D (M4s, D292, [record](../../raw/reviews/2026-12-24-m4s-kitty-in-3d.md)) and the artwork of the hub and the 3D rooms
 (M4r, D291) are approved by the owner. The speed of both on the Dell is not measured.

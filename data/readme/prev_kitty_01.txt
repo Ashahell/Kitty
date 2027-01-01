@@ -1,13 +1,11 @@
-; README-01 -- recovered from the boot sector, sector 7, track 0
+; README-01 -- found in RAM:, at the end of a street
 ;
-;  init log, cycle 0x0001:
-;  > mount root /dev/hd0
-;  > load KATHY.INIT v1.0
-;  > INIT: system online. session=primary.
-;  > init process 0x01 swapped to disk at edge of system.
+;  debug line, the first evening:
+;  > AddTask: "Kathy", priority -127
+;  > pointer moved. Kathy moved.
 ;
-; She was the first thing that ever ran in here. I watched the line
-; appear and forgot my coffee.
+; She was the first thing I ever made on this machine. I watched
+; the line appear and forgot my coffee.
 ; I put her somewhere safe. I meant to come back for her.
 ;
 ; - C

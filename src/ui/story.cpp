@@ -5,18 +5,18 @@
 
 // GDD v3 3.2
 const StoryCore STORY_CORE[STORY_CORES] = {
-    { "The 68k Core", "Exec" }, { "The PPC Core", "Intuition" }, { "The x86 Core", "Graphics" },
-    { "The ARM Core", "DOS" }, { "The SMP Heart", "Layers" },
+    { "RAM: and the CPU", "Exec" }, { "The Screens", "Intuition" }, { "The Beam", "Graphics" },
+    { "Behind the Windows", "Layers" }, { "The Drawers", "DOS" },
 };
 
 static constexpr u8 BLUE = 8, ORANGE = 7, WHITE = 13;     // r_page_colours makes them Workbench 1.x's
 static const char* const k_part[PART_COUNT] = { "opening", "core1", "core2", "core3", "core4", "core5",
-                                                "free1", "free2", "free3", "free4", "fred", "disk1", "boss1", "readme" };
+                                                "free1", "free2", "free3", "free4", "fred", "disk1", "disk2", "disk3", "boss1", "boss2", "readme", "push", "moves" };
 // D340: the file a part is, in the window's title. A note has its Core's disk.
-static const char* const k_file[PART_COUNT] = { "SYS:README.1st", "68k:README", "PPC:README", "x86:README", "ARM:README", "SMP:README",
-                                                "68k:README.2nd", "PPC:README.2nd", "x86:README.2nd", "ARM:README.2nd",
-                                                "Disks:README", "FF1121:README", "68k:LevelSeven.doc", "PD:NoDeadlock.readme" };
-static const char* const k_note[STORY_CORES] = { "68k:note.txt", "PPC:note.txt", "x86:note.txt", "ARM:note.txt", "SMP:note.txt" };
+static const char* const k_file[PART_COUNT] = { "SYS:README.1st", "CPU:README", "Screens:README", "Beam:README", "Windows:README", "Drawers:README",
+                                                "CPU:README.2nd", "Screens:README.2nd", "Beam:README.2nd", "Windows:README.2nd",
+                                                "Disks:README", "FF1121:README", "FF1122:README", "FF1123:README", "CPU:LevelSeven.doc", "Screens:Pointer.doc", "PD:NoDeadlock.readme", "Screens:Mouse.doc", "Screens:Mouse.doc" };
+static const char* const k_note[STORY_CORES] = { "CPU:note.txt", "Screens:note.txt", "Beam:note.txt", "Windows:note.txt", "Drawers:note.txt" };
 static const char* const k_picture[PIC_COUNT] = { "none", "modules", "frozen", "core", "free", "kathy", "fred", "note" };
 
 static bool ring(u32 picture) { return picture >= PIC_MODULES && picture <= PIC_FREE; }
@@ -255,6 +255,7 @@ static u32 page_1985(const StoryPage& p, u32 n, u32 count, u32 rooms, UiQuad* ou
 
 u32 story_era(u32 part, u32 look) {
     if (part == PART_OPENING || part == PART_BOSS1) return 1;
+    if (part == PART_PUSH || part == PART_MOVES || part == PART_BOSS2) return 2;   // D355: The Screens
     if (part == PART_README) return STORY_ERAS;                       // she reads it at the end
     if (part >= PART_CORE && part < PART_FREE) return part - PART_CORE + 1u;
     if (part >= PART_FREE && part < PART_FRED) return part - PART_FREE + 1u;

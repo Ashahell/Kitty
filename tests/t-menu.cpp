@@ -249,10 +249,8 @@ static MenuState opened(bool saves) {
     MenuState m;
     menu_init(&m);
     m.saves = saves;
-    m.rooms = 12;
-    std::memcpy(m.chapter, "CH1", 4);
     m.state[0] = MENU_GAME_USED;
-    m.won[0] = 3;
+    m.at[0] = 3;
     m.state[2] = MENU_GAME_BAD;
     Settings s = settings_default();
     menu_key(m, s, PLK_ESC, 0);
@@ -398,7 +396,7 @@ static void menu_pages_checks() {
     Settings s = settings_default();
     s.res = SET_RES_REDUCED;
     MenuState m = opened(true);
-    for (u32 g = 0; g < 3; g++) { m.state[g] = MENU_GAME_USED; m.won[g] = 12; }
+    for (u32 g = 0; g < 3; g++) { m.state[g] = MENU_GAME_USED; m.at[g] = 5; }
     for (u32 i = 0; i < KEY_COUNT; i++) std::memcpy(m.key[i], "WWWWWWWWW", 10);
     bool fits = true, apart = true;
     u32 most = 0;
@@ -721,6 +719,12 @@ static void workbench_checks() {
     caption_frame("shop 1/3", "", &f);
     check(f.nquad == UI_QUAD_MAX, "D266: a full frame stays in bounds");
     caption_frame("a", "b", 0);    // must not dereference
+    for (u32 have = 0; have < 1u << SHELF_DISKS; have++) for (u32 sel = 0; sel <= SHELF_DISKS; sel++) {     // D351
+        shelf_frame(have, sel, &f);
+        bool in = f.nquad > f.nrect && f.nquad < UI_QUAD_MAX && f.nrect == (sel == SHELF_DISKS || (have >> sel & 1u) ? 3u : 2u);   // D364: no row for a disk he has not
+        for (u32 i = 0; i < f.nquad; i++) in = in && f.quads[i].x0 >= 0 && f.quads[i].x1 <= (float)UI_W && f.quads[i].y1 <= (float)UI_H;
+        check(in, "D351: Frederick's shelf fits");
+    }
 }
 
 // --- the ending (D298, D299) --------------------------------------------------------
@@ -738,7 +742,7 @@ static void test_ending() {
         if (f.nquad - f.nrect > most) most = f.nquad - f.nrect;
     }
     check(flips == 2, "D298: the screen is white once");
-    check(most == 5 * 19 + 16 + 14, "D298: every line of the report fits");
+    check(most == 5 * 19 + 15 + 14, "D298: every line of the report fits");
     check(!reboot_frame(REBOOT_TICKS, &f), "D298: and then it is over");
     u32 seen = 0, over = 0;
     for (u32 k = 0; k < CREDITS_TICKS; k++) {
@@ -785,7 +789,7 @@ static void test_story() {
     u32 nr0 = 0, k0 = story_frame(*story_page(s, 0, 0), 1, 0, 6, 12, q, STORY_QUADS, &nr0), blue = 0, other = 0;
     for (u32 g = 0; g < k0; g++) { blue += q[g].pal == 8 ? 1u : 0u; other += q[g].pal != 7 && q[g].pal != 8 && q[g].pal != 13 ? 1u : 0u; }
     check(blue > 0 && other == 0, "D340: only Workbench 1.x's colours");
-    bool grows = story_era(PART_OPENING, 1) == 1 && story_era(PART_BOSS1, 1) == 1 && story_era(PART_README, 4) == 5;
+    bool grows = story_era(PART_OPENING, 1) == 1 && story_era(PART_BOSS1, 1) == 1 && story_era(PART_BOSS2, 1) == 2 && story_era(PART_README, 4) == 5 && story_era(PART_PUSH, 4) == 2 && story_era(PART_MOVES, 1) == 2;
     for (u32 c = 0; c < STORY_CORES; c++) grows = grows && story_era(PART_CORE + c, 1) == c + 1u && (c == 4u || story_era(PART_FREE + c, 1) == c + 1u);
     check(grows && story_era(PART_FRED, 1) == 1 && story_era(PART_DISK1, 4) == 4, "D341: each Core's pages are of its time, Frederick's of the game's");
     check(!story_page(s, PART_OPENING, story_count(s, PART_OPENING)), "D311: after the last page there is none");

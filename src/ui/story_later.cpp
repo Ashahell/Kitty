@@ -15,7 +15,7 @@ const u8 STORY_COLOUR[STORY_ERAS][16][3] = {
     { {13,17,23}, {13,17,23}, {214,222,232}, {255,255,255}, {88,166,255}, {48,54,61}, {33,38,45}, {22,27,34}, {139,148,158}, {33,38,45}, {110,118,129}, {31,111,235}, {255,255,255}, {35,134,54}, {22,27,34}, {48,54,61} },
 };
 
-static const char* const k_disk[STORY_CORES] = { "68k", "PPC", "x86", "ARM", "SMP" };
+static const char* const k_disk[STORY_CORES] = { "CPU", "Screens", "Beam", "Windows", "Drawers" };
 
 namespace {
 // Rects first, then what is drawn with the font's texture: a rect after a letter is a mistake, and ok goes off.
@@ -227,7 +227,7 @@ static void page_1991(Pen& k, Page& g) {
     char t[40];
     u32 n = 0;
     put(t, n, k_disk[g.core]); put(t, n, g.note ? ":note.guide" : ":README.guide");
-    if (g.p.part >= PART_FRED) { n = 0; put(t, n, g.p.part == PART_DISK1 ? "Boing!.guide" : "Disks.guide"); }
+    if (g.p.part >= PART_FRED) { n = 0; put(t, n, g.p.part == PART_DISK1 ? "Boing!.guide" : g.p.part == PART_DISK2 ? "Digging.guide" : g.p.part == PART_DISK3 ? "Clicks.guide" : g.p.part == PART_BOSS2 ? "Pointer.guide" : g.p.part >= PART_PUSH ? "Mouse.guide" : "Disks.guide"); }
     k.old_text(x0 + 15.0f, y0 + 3.0f, t, BAR_INK);
     for (u32 i = 0; i < nb; i++) k.old_text(at[i], by + 3.0f, button[i], i % 3u ? DIM : TEXT_INK);
     k.old_text(x0 + 6.0f, ty, g.p.title, HEAD);
